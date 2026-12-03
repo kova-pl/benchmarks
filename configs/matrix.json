@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "shards": [
+    {
+      "id": "t0-compiler-build",
+      "tier": "T0",
+      "phase": "t0-t2",
+      "estimated_seconds": 180,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["workspace-50pkg"],
+      "description": "Self-host cold compile, 4 incremental cutoff modes, stripped section sizes, empty startup RSS"
+    },
+    {
+      "id": "t1a-modal-alloc",
+      "tier": "T1",
+      "phase": "t0-t2",
+      "estimated_seconds": 120,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["order-records"],
+      "description": "Small-object churn, ArenaMgr bump/reset, FrozenIsland freeze/thaw, SlotMap, LocalGcMgr"
+    },
+    {
+      "id": "t1b-dispatch-err",
+      "tier": "T1",
+      "phase": "t0-t2",
+      "estimated_seconds": 110,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": [],
+      "description": "Direct call, monomorphized generic, open vs closed-world dyn Trait, generator, context, error path"
+    },
+    {
+      "id": "t1c-sched-timers",
+      "tier": "T1",
+      "phase": "t0-t2",
+      "estimated_seconds": 140,
+      "languages": ["kovar", "rust", "go", "node"],
+      "corpora": [],
+      "description": "Bounded/unbounded MPMC channel, multi-arm select, 1M stackless coroutines, 1M timer wheel insert/cancel"
+    },
+    {
+      "id": "t2a-bytes-utf8",
+      "tier": "T2",
+      "phase": "t0-t2",
+      "estimated_seconds": 110,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["utf8-multilingual"],
+      "description": "SIMD byte scan, 24B inline string vs heap concat, UTF-8 validate/transcode, numeric fmt/parse, Base64"
+    },
+    {
+      "id": "t2b-collections-cache",
+      "tier": "T2",
+      "phase": "t0-t2",
+      "estimated_seconds": 120,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["zipf-keys"],
+      "description": "Map/Set hit/miss across key widths, pattern-defeating sort, concurrent map, S3-FIFO eviction"
+    },
+    {
+      "id": "t2c-wire-serde",
+      "tier": "T2",
+      "phase": "t0-t2",
+      "estimated_seconds": 120,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["json-otlp-traces"],
+      "description": "Zero-DOM selective JSON extraction, full struct serde, streaming JsonBuilder, Protobuf, YAML/TOML"
+    },
+    {
+      "id": "t2d-url-regex-text",
+      "tier": "T2",
+      "phase": "t0-t2",
+      "estimated_seconds": 120,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["whatwg-urls", "commonmark-spec"],
+      "description": "WHATWG URL parser, linear NFA regex scan, CommonMark render, persistent AST edit transactions"
+    },
+    {
+      "id": "t2e-fs-streams-compress",
+      "tier": "T2",
+      "phase": "t0-t2",
+      "estimated_seconds": 150,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["silesia-subset"],
+      "description": "10k small-file stat walk, backpressured stream pipeline, Deflate/Zstd/LZ4/Brotli, confined Tar/Zip"
+    },
+    {
+      "id": "t2f-crypto-tls",
+      "tier": "T2",
+      "phase": "t0-t2",
+      "estimated_seconds": 120,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": [],
+      "description": "SHA-256, BLAKE3, AES-GCM, ChaCha20-Poly1305, Ed25519/X25519, in-memory TLS 1.3 record framing"
+    },
+    {
+      "id": "t2g-script-wasm",
+      "tier": "T2",
+      "phase": "t0-t2",
+      "estimated_seconds": 130,
+      "languages": ["kovar", "rust", "go", "node"],
+      "corpora": ["deltablue-scripts"],
+      "description": "kovar-script interpreter vs micro-JIT, zero-copy HostBytesView FFI, wasm32 guest execution"
+    },
+    {
+      "id": "t3-http-gateway",
+      "tier": "T3",
+      "phase": "t3-net",
+      "machine_profile": "net-compact",
+      "estimated_seconds": 240,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": ["json-otlp-traces"],
+      "description": "Cross-VM open-loop HTTP/1.1 + HTTP/2 gateway over gVNIC with live observability tax toggle"
+    },
+    {
+      "id": "t3-nvme-kv-wal",
+      "tier": "T3",
+      "phase": "t3-net",
+      "machine_profile": "nvme-compact",
+      "estimated_seconds": 240,
+      "languages": ["kovar", "rust", "go", "zig"],
+      "corpora": ["zipf-keys"],
+      "description": "Titanium Local NVMe + io_uring RESP3 KV group-commit WAL under YCSB-A and YCSB-B"
+    },
+    {
+      "id": "t3-c250k-fanout",
+      "tier": "T3",
+      "phase": "t3-net",
+      "machine_profile": "net-compact",
+      "estimated_seconds": 180,
+      "languages": ["kovar", "rust", "go", "zig", "node"],
+      "corpora": [],
+      "description": "High-density idle + active pub/sub connection fan-out measuring bytes/conn and P99.9 delivery"
+    },
+    {
+      "id": "t3-16g-heap-gateway",
+      "tier": "T3",
+      "phase": "t3-bigmem",
+      "machine_profile": "mem-30g",
+      "estimated_seconds": 240,
+      "languages": ["kovar", "rust", "go"],
+      "corpora": ["json-otlp-traces", "zipf-keys"],
+      "description": "16 GiB live in-memory tenant cache gateway contrasting ArenaMgr/FrozenIsland vs Go GC mark-assist"
+    }
+  ]
+}

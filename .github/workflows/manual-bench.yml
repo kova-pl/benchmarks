@@ -1,0 +1,109 @@
+name: Manual GCP Spot Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "Execution phase (t0-t2 single-VM, t3 multi-VM, or all)"
+        required: true
+        default: "t0-t2"
+        type: choice
+        options:
+          - t0-t2
+          - t3
+          - all
+      arch:
+        description: "Target CPU architecture"
+        required: true
+        default: "x86_64"
+        type: choice
+        options:
+          - x86_64
+          - aarch64
+          - both
+      languages:
+        description: "Comma-separated languages (kovar only for longitudinal ABBA, or up to 5)"
+        required: true
+        default: "kovar"
+        type: string
+      kovar_head_tag:
+        description: "Kovar version or release tag under test (cached in GCS)"
+        required: true
+        default: "HEAD"
+        type: string
+      kovar_anchor_base:
+        description: "Pinned baseline Kovar tag for co-scheduled ABBA normalization"
+        required: true
+        default: "v0.4.3"
+        type: string
+      kovar_anchor_prev:
+        description: "Optional previous release tag for 3-way ABBA interleaving"
+        required: false
+        default: ""
+        type: string
+      rounds:
+        description: "Measured process-isolated rounds per shard"
+        required: true
+        default: "10"
+        type: string
+      profile_tier:
+        description: "Comparison track (idiomatic or safe-tuned)"
+        required: true
+        default: "idiomatic"
+        type: choice
+        options:
+          - idiomatic
+          - safe-tuned
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  spot-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via OIDC
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_BENCH_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Verify GCS cache and execute right-sized Spot benchmark
+        env:
+          GCP_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GCS_BUCKET: ${{ vars.GCS_BENCH_BUCKET }}
+        run: |
+          ./scripts/benchctl run \
+            --project "${GCP_PROJECT}" \
+            --bucket "${GCS_BUCKET}" \
+            --phase "${{ inputs.phase }}" \
+            --arch "${{ inputs.arch }}" \
+            --langs "${{ inputs.languages }}" \
+            --head "${{ inputs.kovar_head_tag }}" \
+            --anchor-base "${{ inputs.kovar_anchor_base }}" \
+            --anchor-prev "${{ inputs.kovar_anchor_prev }}" \
+            --rounds "${{ inputs.rounds }}" \
+            --track "${{ inputs.profile_tier }}"
+
+      - name: Analyze shard results and publish ledger entry
+        env:
+          GCS_BUCKET: ${{ vars.GCS_BENCH_BUCKET }}
+        run: |
+          ./scripts/benchctl analyze \
+            --bucket "${GCS_BUCKET}" \
+            --latest \
+            --output-dir .bench-local-out
+
+      - name: Upload Markdown and JSON summary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kovar-bench-report-${{ github.run_id }}
+          path: .bench-local-out/
