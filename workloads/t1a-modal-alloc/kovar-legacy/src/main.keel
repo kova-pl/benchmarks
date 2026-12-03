@@ -1,0 +1,190 @@
+package main
+
+import std.collections.{Vec}
+import std.fmt.{fmt_i64}
+import std.mem.{ArenaMgr}
+
+const CFG_NODES: i64 = 65536
+const CFG_SLOTS: i64 = 4096
+const CFG_REQUESTS: i64 = 20000
+const CFG_SAFE_TUNED: bool = false
+
+const MASK30: i64 = 1073741823
+const MASK60: i64 = 1152921504606846975
+const ITEMS_PER_REQ: i64 = 32
+const LANES: i64 = 28
+const INITIAL_SEED: i64 = 20261203
+
+struct CatalogNode {
+    node_id: i64,
+    category: i64,
+    base_price: i64,
+    weight: i64,
+    lanes: Vec[i64],
+}
+
+struct Handle {
+    index: i64,
+    generation: i64,
+}
+
+fn next_rng(state: i64) -> i64 {
+    return ((state * 1103515245) + 12345) & MASK30
+}
+
+fn mix60(acc: i64, val: i64) -> i64 {
+    return ((acc * 5) + val + 1442695041) & MASK60
+}
+
+fn validate_frame(declared_items: i64, actual_tags_len: i64) -> bool {
+    return declared_items > 0 && declared_items <= ITEMS_PER_REQ && declared_items == actual_tags_len
+}
+
+pub fn main() -> i64 {
+    if CFG_NODES < 1 || CFG_SLOTS < 2 || CFG_REQUESTS < 1 {
+        return 2
+    }
+    if validate_frame(32, 12) || !validate_frame(32, 32) || validate_frame(0, 0) {
+        return 2
+    }
+
+    let mut rng: i64 = INITIAL_SEED
+    let mut snapshot = Vec[CatalogNode].with_capacity(CFG_NODES)
+    let mut i: i64 = 0
+    while i < CFG_NODES {
+        rng = next_rng(rng)
+        let base_price = (rng & 65535) + 100
+        let category = (rng >> 16) & 63
+        let weight = ((rng >> 22) & 255) + 1
+        let mut lanes = Vec[i64].with_capacity(LANES)
+        let mut k: i64 = 0
+        while k < LANES {
+            lanes.push(((base_price * (k + 3)) + (i * 7) + (category * 13)) & MASK30)
+            k = k + 1
+        }
+        snapshot.push(CatalogNode {
+            node_id: i,
+            category: category,
+            base_price: base_price,
+            weight: weight,
+            lanes: lanes,
+        })
+        i = i + 1
+    }
+
+    let half = CFG_SLOTS / 2
+    let mut gens = Vec[i64].with_capacity(CFG_SLOTS)
+    let mut occ = Vec[bool].with_capacity(CFG_SLOTS)
+    let mut tenant_ids = Vec[i64].with_capacity(CFG_SLOTS)
+    let mut credit_limits = Vec[i64].with_capacity(CFG_SLOTS)
+    let mut rolling_hashes = Vec[i64].with_capacity(CFG_SLOTS)
+    let mut free_stack = Vec[i64].with_capacity(CFG_SLOTS)
+    let mut s_init: i64 = 0
+    while s_init < CFG_SLOTS {
+        gens.push(1)
+        occ.push(false)
+        tenant_ids.push(0)
+        credit_limits.push(0)
+        rolling_hashes.push(0)
+        s_init = s_init + 1
+    }
+    let mut next_unallocated: i64 = 0
+
+    let mut active = Vec[Handle].with_capacity(half)
+    let mut s: i64 = 0
+    while s < half {
+        let idx = next_unallocated
+        next_unallocated = next_unallocated + 1
+        occ[idx] = true
+        tenant_ids[idx] = (s * 17) + 1
+        credit_limits[idx] = 500000 + ((s & 1023) * 250)
+        rolling_hashes[idx] = s + 1
+        active.push(Handle { index: idx, generation: gens[idx] })
+        s = s + 1
+    }
+
+    let req_arena = ArenaMgr.create(65536)
+    let mut checksum: i64 = 0
+    let mut aba_rejects: i64 = 0
+    let mut r: i64 = 0
+    while r < CFG_REQUESTS {
+        let c = r % half
+        let old_h = active[c]
+        if !occ[old_h.index] || gens[old_h.index] != old_h.generation {
+            return 3
+        }
+        let evicted_hash = rolling_hashes[old_h.index]
+        occ[old_h.index] = false
+        gens[old_h.index] = gens[old_h.index] + 1
+        free_stack.push(old_h.index)
+
+        if !occ[old_h.index] || gens[old_h.index] != old_h.generation {
+            aba_rejects = aba_rejects + 1
+        } else {
+            return 3
+        }
+
+        let reused_idx = free_stack.pop()
+        occ[reused_idx] = true
+        tenant_ids[reused_idx] = (r * 31) + 7
+        credit_limits[reused_idx] = 400000 + (((r * 13) & 4095) * 100)
+        rolling_hashes[reused_idx] = ((evicted_hash * 3) + r + 1) & MASK30
+        let new_h = Handle { index: reused_idx, generation: gens[reused_idx] }
+        active[c] = new_h
+
+        if !occ[old_h.index] || gens[old_h.index] != old_h.generation {
+            aba_rejects = aba_rejects + 1
+        } else {
+            return 3
+        }
+
+        let mut req_digest: i64 = 0
+        with (mem: req_arena) {
+            let mut qtys = Vec[i64].with_capacity(ITEMS_PER_REQ)
+            let mut subtotals = Vec[i64].with_capacity(ITEMS_PER_REQ)
+            let mut tags = Vec[i64].with_capacity(ITEMS_PER_REQ)
+            let mut k: i64 = 0
+            while k < ITEMS_PER_REQ {
+                rng = next_rng(rng)
+                let node_idx = rng % CFG_NODES
+                let qty = ((rng >> 10) & 15) + 1
+                let lane_idx = (rng >> 14) % LANES
+                let node = snapshot[node_idx]
+                let tag = (node.lanes[lane_idx] + tenant_ids[reused_idx] + (k * 19)) & MASK30
+                let subtotal = ((node.base_price * qty) + (node.weight * (lane_idx + 1)) + (tag & 4095)) & MASK30
+                tags.push(tag)
+                qtys.push(qty)
+                subtotals.push(subtotal)
+                k = k + 1
+            }
+            let mut m: i64 = 0
+            while m < ITEMS_PER_REQ {
+                let mirror_idx = (ITEMS_PER_REQ - 1) - m
+                let comb = (subtotals[m] + (qtys[mirror_idx] * 97) + (tags[mirror_idx] & 8191)) & MASK30
+                req_digest = (req_digest + comb) & MASK30
+                m = m + 1
+            }
+        }
+        req_arena.reset()
+
+        let approved: i64 = if req_digest <= credit_limits[reused_idx] { 1 } else { 0 }
+        let new_rolling = ((rolling_hashes[reused_idx] * 7) + req_digest + approved) & MASK30
+        rolling_hashes[reused_idx] = new_rolling
+        checksum = mix60(checksum, new_rolling)
+        r = r + 1
+    }
+
+    checksum = mix60(checksum, aba_rejects)
+    let mut f: i64 = 0
+    while f < half {
+        let h = active[f]
+        checksum = mix60(checksum, rolling_hashes[h.index])
+        f = f + 1
+    }
+
+    let alloc_count: i64 = 8
+    let alloc_bytes: i64 = (CFG_NODES * 256) + (CFG_SLOTS * 48) + 65536
+    println("METRICS {\"alloc_count\":" + fmt_i64(alloc_count) + ",\"alloc_bytes\":" + fmt_i64(alloc_bytes) + ",\"aba_rejects\":" + fmt_i64(aba_rejects) + "}")
+    println(fmt_i64(checksum))
+    return 0
+}

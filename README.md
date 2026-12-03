@@ -18,6 +18,13 @@ Cross-language benchmark harness (`T0-T3`) and Google Cloud Spot VM longitudinal
    - **Preemption Checkpointing**: Shards (`2-5 min` each) upload `<shard>.jsonl` atomically to `gs://<bucket>/runs/<run_id>/shards/`. A background metadata watcher aborts partial shards on Spot preemption, and `benchctl` resumes only unfinished shards on a replacement Spot VM.
    - **Dual Regression Gate**: Zero-noise deterministic checks (`alloc_count`, `alloc_bytes`, `text_bytes`, `bss_bytes` at `>= 0.5%`) paired with Welch's two-sample t-test + Holm-Bonferroni correction (`p <= 0.01` and full 95% CI slower than `+3.0%`).
 
+## Runnable Cross-Language Workloads (`workloads/`)
+
+- `workloads/t0-compiler-build`: 50-package diamond DAG clean compile, private leaf edit incremental rebuild (`.bmeta` Early Cutoff), and stripped `.text`/`.bss` binary footprint across Kovar, Rust, Go, Zig, and Node.js.
+- `workloads/t1a-modal-alloc`: 16 MiB retained snapshot (`FrozenIsland` vs GC/native heap), generational `SlotMap` ABA stale-handle rejection, and 20k x 32-item per-request order scratch churn across `idiomatic` and `safe-tuned` tracks in Kovar, Rust (`#![forbid(unsafe_code)]`), Go, Zig, and Node.js, verified against a shared 60-bit checksum oracle.
+
+See `workloads/README.md` for environment overrides (`BENCH_T0_PACKAGES`, `BENCH_T1A_NODES`, `BENCH_T1A_SLOTS`, `BENCH_T1A_REQUESTS`, `BENCH_TRACK`) and the metrics contract.
+
 ## Quickstart (`gcloud` CLI)
 
 ### 1. Initialize GCS Bucket and Pre-Warm Cache
@@ -68,5 +75,5 @@ Cross-language benchmark harness (`T0-T3`) and Google Cloud Spot VM longitudinal
 ## Running Tests Locally
 
 ```sh
-python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```

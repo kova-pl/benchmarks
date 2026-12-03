@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 from typing import Dict, List, Optional, Sequence
@@ -26,6 +27,15 @@ class SampleRecord:
     text_bytes: Optional[int] = None
     bss_bytes: Optional[int] = None
     checksum: str = ""
+
+
+def resolve_workload_dir(workloads_root: Path, shard: str) -> Path:
+    """Map an arch-qualified shard ID (e.g. t0-compiler-build-x86_64) to its workload directory."""
+    direct = workloads_root / shard
+    if direct.is_dir():
+        return direct
+    stripped = re.sub(r"-(x86_64|aarch64|arm64|amd64)$", "", shard)
+    return workloads_root / stripped
 
 
 def build_candidates(
@@ -54,12 +64,7 @@ def build_candidates(
 
 
 def generate_abba_schedule(candidates: Sequence[str], rounds: int) -> List[tuple[int, str, str]]:
-    """Generate mirror-symmetric ABBA execution tuples (pair_index, leg, target).
-
-    If `rounds` is even, each pair runs rotated forward order followed by exact
-    reverse order (canceling linear thermal or frequency drift across the window).
-    If `rounds` is odd, a final rotated pass completes the exact requested count.
-    """
+    """Generate mirror-symmetric ABBA execution tuples (pair_index, leg, target)."""
     if not candidates:
         raise ValueError("Candidate target list must not be empty")
     if rounds < 1:
@@ -99,7 +104,8 @@ def run_isolated_target(
 ) -> SampleRecord:
     """Invoke a single target in a fresh child process and collect timing + RSS."""
     lang, _, tag = target.partition(":")
-    runner_script = work_root / "suite" / "workloads" / shard / f"run_{lang}.sh"
+    wdir = resolve_workload_dir(work_root / "suite" / "workloads", shard)
+    runner_script = wdir / f"run_{lang}.sh"
     metrics_file = work_root / "work" / f"metrics_{shard}_{pair_index}_{leg}_{lang}.json"
     metrics_file.parent.mkdir(parents=True, exist_ok=True)
     metrics_file.unlink(missing_ok=True)
@@ -120,10 +126,8 @@ def run_isolated_target(
     if runner_script.is_file():
         cmd = ["/usr/bin/env", "bash", str(runner_script)]
     else:
-        # Fallback verification probe when workload sources are not yet populated.
         cmd = ["python3", "-c", "import hashlib; print(hashlib.sha256(b'kovar-probe').hexdigest()[:16])"]
 
-    # Measure via GNU time if present for accurate child Peak RSS, otherwise wall timer.
     gnu_time = Path("/usr/bin/time")
     rss_file = work_root / "work" / f"rss_{os.getpid()}.txt"
     use_gnu_time = gnu_time.is_file()
@@ -145,6 +149,7 @@ def run_isolated_target(
     if metrics_file.is_file():
         det = json.loads(metrics_file.read_text(encoding="utf-8"))
         wall_ns = int(det.get("wall_ns", wall_ns))
+        max_rss_kib = int(det.get("max_rss_kib", max_rss_kib))
         metrics_file.unlink(missing_ok=True)
 
     checksum = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "ok"
@@ -182,7 +187,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     langs = [x.strip() for x in args.langs.split(",") if x.strip()]
     candidates = build_candidates(langs, args.anchor_base, args.anchor_prev, args.head)
 
-    # Run 1 unreported warmup per candidate before timed ABBA pairs.
     for target in candidates:
         run_isolated_target(
             work_root=args.work_root,

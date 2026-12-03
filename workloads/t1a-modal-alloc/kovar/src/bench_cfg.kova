@@ -1,0 +1,6 @@
+package main
+
+pub const CFG_NODES: i64 = 65536
+pub const CFG_SLOTS: i64 = 4096
+pub const CFG_REQUESTS: i64 = 20000
+pub const CFG_SAFE_TUNED: bool = false

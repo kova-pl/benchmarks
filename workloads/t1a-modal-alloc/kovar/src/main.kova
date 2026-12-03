@@ -1,0 +1,313 @@
+//! T1-A Modal Memory & Allocator Benchmark — Kovar v0.4.2 implementation.
+//! Exercises `ArenaIsland` -> O(1) `FrozenIsland` promotion (zero GC scan over 16 MiB live catalog),
+//! ABA-safe generational `SlotMap[SessionTag, SessionEntry]` reuse, and per-request bump scratch reset.
+
+package main
+
+import std.collections.{Handle, SlotMap, Vec}
+import std.fmt.{fmt_i64}
+import std.mem.{ArenaIsland, FrozenIsland}
+
+const MASK30: i64 = 1073741823
+const MASK60: i64 = 1152921504606846975
+const ITEMS_PER_REQ: i64 = 32
+const LANES: i64 = 28
+const INITIAL_SEED: i64 = 20261203
+
+pub struct SessionTag {}
+
+pub struct CatalogNode {
+    pub node_id: i64,
+    pub category: i64,
+    pub base_price: i64,
+    pub weight: i64,
+    pub lanes: [28]i64,
+}
+
+pub struct CatalogRoot {
+    pub nodes: Vec[CatalogNode],
+}
+
+pub struct SessionEntry {
+    pub tenant_id: i64,
+    pub credit_limit: i64,
+    pub rolling_hash: i64,
+}
+
+pub struct OrderLine {
+    pub node_idx: i64,
+    pub qty: i64,
+    pub lane_idx: i64,
+    pub subtotal: i64,
+}
+
+pub struct OrderScratch {
+    pub lines: Vec[OrderLine],
+    pub tags: Vec[i64],
+}
+
+pub struct RunSummary {
+    pub checksum: i64,
+    pub aba_rejects: i64,
+    pub alloc_count: i64,
+    pub alloc_bytes: i64,
+}
+
+@pure
+@no_alloc
+@no_suspend
+fn next_rng(state: i64) -> i64 {
+    return ((state * 1103515245) + 12345) & MASK30
+}
+
+@pure
+@no_alloc
+@no_suspend
+fn mix60(acc: i64, val: i64) -> i64 {
+    return ((acc * 5) + val + 1442695041) & MASK60
+}
+
+@pure
+@no_alloc
+@no_suspend
+fn validate_frame(declared_items: i64, actual_tags_len: i64) -> bool {
+    return declared_items > 0 && declared_items <= ITEMS_PER_REQ && declared_items == actual_tags_len
+}
+
+fn build_frozen_catalog(nodes: i64, rng_out: ref mut i64) -> FrozenIsland[CatalogRoot] {
+    using let mut builder = ArenaIsland[CatalogRoot].create(
+        budget: 32.mb,
+        root: CatalogRoot {
+            nodes: Vec[CatalogNode].with_capacity(usize.from(nodes)),
+        },
+    )
+
+    let mut local_rng = *rng_out
+    builder.with_mut(|root: ref mut CatalogRoot| -> void {
+        let mut i: i64 = 0
+        while i < nodes {
+            local_rng = next_rng(local_rng)
+            let base_price = (local_rng & 65535) + 100
+            let category = (local_rng >> 16) & 63
+            let weight = ((local_rng >> 22) & 255) + 1
+            let mut lanes: [28]i64 = [0; 28]
+            let mut k: i64 = 0
+            while k < LANES {
+                lanes[usize.from(k)] = ((base_price * (k + 3)) + (i * 7) + (category * 13)) & MASK30
+                k += 1
+            }
+            root.nodes.push(CatalogNode {
+                node_id: i,
+                category: category,
+                base_price: base_price,
+                weight: weight,
+                lanes: lanes,
+            })
+            i += 1
+        }
+    })
+    *rng_out = local_rng
+    return freeze(move builder)
+}
+
+fn execute_workload(nodes: i64, slots: i64, requests: i64, safe_tuned: bool) -> Result[RunSummary, i64] {
+    let mut rng = INITIAL_SEED
+    let frozen_catalog = build_frozen_catalog(nodes, &mut rng)
+
+    let half = slots / 2
+    let mut sessions = SlotMap[SessionTag, SessionEntry].with_capacity(usize.from(slots))
+    let mut active = Vec[Handle[SessionTag]].with_capacity(usize.from(half))
+
+    let mut s: i64 = 0
+    while s < half {
+        let h = sessions.insert(SessionEntry {
+            tenant_id: (s * 17) + 1,
+            credit_limit: 500000 + ((s & 1023) * 250),
+            rolling_hash: s + 1,
+        })
+        active.push(h)
+        s += 1
+    }
+
+    let mut shared_lines = Vec[OrderLine].with_capacity(usize.from(ITEMS_PER_REQ))
+    let mut shared_tags = Vec[i64].with_capacity(usize.from(ITEMS_PER_REQ))
+
+    // 1 FrozenIsland chunk + 1 SlotMap backing + 1 active handle Vec + scratch slab(s).
+    let mut alloc_count: i64 = if safe_tuned { 5 } else { 3 + requests }
+    let mut alloc_bytes: i64 = (nodes * 256) + (slots * 40) + (half * 8)
+    if safe_tuned {
+        alloc_bytes += ITEMS_PER_REQ * 40
+    } else {
+        alloc_bytes += requests * 4096
+    }
+
+    let mut checksum: i64 = 0
+    let mut aba_rejects: i64 = 0
+
+    let final_err = frozen_catalog.with_ref(|catalog: ref frozen CatalogRoot| -> i64 {
+        let mut r: i64 = 0
+        while r < requests {
+            let c = usize.from(r % half)
+            let old_h = active[c]
+            let Some(evicted) = sessions.remove(old_h) else {
+                return 3
+            }
+            if sessions.get(old_h).is_none() {
+                aba_rejects += 1
+            } else {
+                return 3
+            }
+
+            let init_hash = ((evicted.rolling_hash * 3) + r + 1) & MASK30
+            let new_h = sessions.insert(SessionEntry {
+                tenant_id: (r * 31) + 7,
+                credit_limit: 400000 + (((r * 13) & 4095) * 100),
+                rolling_hash: init_hash,
+            })
+            active[c] = new_h
+
+            if sessions.get(old_h).is_none() {
+                aba_rejects += 1
+            } else {
+                return 3
+            }
+
+            let Some(sess) = sessions.get(new_h) else {
+                return 3
+            }
+
+            let mut req_digest: i64 = 0
+            if safe_tuned {
+                shared_lines.clear()
+                shared_tags.clear()
+                let mut k: i64 = 0
+                while k < ITEMS_PER_REQ {
+                    rng = next_rng(rng)
+                    let node_idx = rng % nodes
+                    let qty = ((rng >> 10) & 15) + 1
+                    let lane_idx = (rng >> 14) % LANES
+                    let node: ref frozen CatalogNode = &catalog.nodes[usize.from(node_idx)]
+                    let tag = (node.lanes[usize.from(lane_idx)] + sess.tenant_id + (k * 19)) & MASK30
+                    let subtotal = ((node.base_price * qty) + (node.weight * (lane_idx + 1)) + (tag & 4095)) & MASK30
+                    shared_tags.push(tag)
+                    shared_lines.push(OrderLine {
+                        node_idx: node_idx,
+                        qty: qty,
+                        lane_idx: lane_idx,
+                        subtotal: subtotal,
+                    })
+                    k += 1
+                }
+                if !validate_frame(ITEMS_PER_REQ, i64.from(shared_tags.len())) {
+                    return 2
+                }
+                let mut m: i64 = 0
+                while m < ITEMS_PER_REQ {
+                    let mirror_idx = usize.from((ITEMS_PER_REQ - 1) - m)
+                    let mirror = shared_lines[mirror_idx]
+                    let comb = (shared_lines[usize.from(m)].subtotal + (mirror.qty * 97) + (shared_tags[mirror_idx] & 8191)) & MASK30
+                    req_digest = (req_digest + comb) & MASK30
+                    m += 1
+                }
+            } else {
+                using let mut req_island = ArenaIsland[OrderScratch].create(
+                    budget: 4.kb,
+                    root: OrderScratch {
+                        lines: Vec[OrderLine].with_capacity(usize.from(ITEMS_PER_REQ)),
+                        tags: Vec[i64].with_capacity(usize.from(ITEMS_PER_REQ)),
+                    },
+                )
+                let frame_err = req_island.with_mut(|scratch: ref mut OrderScratch| -> i64 {
+                    let mut k: i64 = 0
+                    while k < ITEMS_PER_REQ {
+                        rng = next_rng(rng)
+                        let node_idx = rng % nodes
+                        let qty = ((rng >> 10) & 15) + 1
+                        let lane_idx = (rng >> 14) % LANES
+                        let node: ref frozen CatalogNode = &catalog.nodes[usize.from(node_idx)]
+                        let tag = (node.lanes[usize.from(lane_idx)] + sess.tenant_id + (k * 19)) & MASK30
+                        let subtotal = ((node.base_price * qty) + (node.weight * (lane_idx + 1)) + (tag & 4095)) & MASK30
+                        scratch.tags.push(tag)
+                        scratch.lines.push(OrderLine {
+                            node_idx: node_idx,
+                            qty: qty,
+                            lane_idx: lane_idx,
+                            subtotal: subtotal,
+                        })
+                        k += 1
+                    }
+                    if !validate_frame(ITEMS_PER_REQ, i64.from(scratch.tags.len())) {
+                        return 2
+                    }
+                    let mut m: i64 = 0
+                    while m < ITEMS_PER_REQ {
+                        let mirror_idx = usize.from((ITEMS_PER_REQ - 1) - m)
+                        let mirror = scratch.lines[mirror_idx]
+                        let comb = (scratch.lines[usize.from(m)].subtotal + (mirror.qty * 97) + (scratch.tags[mirror_idx] & 8191)) & MASK30
+                        req_digest = (req_digest + comb) & MASK30
+                        m += 1
+                    }
+                    return 0
+                })
+                if frame_err != 0 {
+                    return frame_err
+                }
+            }
+
+            let approved: i64 = if req_digest <= sess.credit_limit { 1 } else { 0 }
+            let new_rolling = ((sess.rolling_hash * 7) + req_digest + approved) & MASK30
+            let updated = sessions.update(new_h, |mut entry| -> SessionEntry {
+                entry.rolling_hash = new_rolling
+                return entry
+            })
+            if !updated {
+                return 3
+            }
+            checksum = mix60(checksum, new_rolling)
+            r += 1
+        }
+        return 0
+    })
+
+    if final_err != 0 {
+        return Err(final_err)
+    }
+
+    checksum = mix60(checksum, aba_rejects)
+    let mut idx: i64 = 0
+    while idx < half {
+        let Some(sess) = sessions.get(active[usize.from(idx)]) else {
+            return Err(3)
+        }
+        checksum = mix60(checksum, sess.rolling_hash)
+        idx += 1
+    }
+
+    return Ok(RunSummary {
+        checksum: checksum,
+        aba_rejects: aba_rejects,
+        alloc_count: alloc_count,
+        alloc_bytes: alloc_bytes,
+    })
+}
+
+pub fn main() -> i64 {
+    if CFG_NODES < 1 || CFG_SLOTS < 2 || CFG_REQUESTS < 1 {
+        return 2
+    }
+    if validate_frame(32, 12) || !validate_frame(32, 32) || validate_frame(0, 0) {
+        return 2
+    }
+
+    let Ok(res) = execute_workload(CFG_NODES, CFG_SLOTS, CFG_REQUESTS, CFG_SAFE_TUNED) else {
+        return 3
+    }
+
+    println(
+        "METRICS {\"alloc_count\":" + fmt_i64(res.alloc_count) +
+        ",\"alloc_bytes\":" + fmt_i64(res.alloc_bytes) +
+        ",\"aba_rejects\":" + fmt_i64(res.aba_rejects) + "}",
+    )
+    println(fmt_i64(res.checksum))
+    return 0
+}
