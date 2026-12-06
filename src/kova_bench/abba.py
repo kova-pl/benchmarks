@@ -44,21 +44,21 @@ def build_candidates(
     anchor_prev: str,
     head_tag: str,
 ) -> List[str]:
-    """Expand requested languages into distinct benchmark targets including Kovar anchors."""
+    """Expand requested languages into distinct benchmark targets including Kova anchors."""
     seen: List[str] = []
 
     def add(item: str) -> None:
         if item and item not in seen:
             seen.append(item)
 
-    if "kovar" in langs:
-        add(f"kovar:{anchor_base}")
+    if "kova" in langs:
+        add(f"kova:{anchor_base}")
         if anchor_prev and anchor_prev != anchor_base:
-            add(f"kovar:{anchor_prev}")
-        add(f"kovar:{head_tag}")
+            add(f"kova:{anchor_prev}")
+        add(f"kova:{head_tag}")
 
     for lang in langs:
-        if lang != "kovar":
+        if lang != "kova":
             add(lang)
     return seen
 
@@ -119,14 +119,14 @@ def run_isolated_target(
             "BENCH_TAG": tag or "pinned",
             "BENCH_TRACK": track,
             "BENCH_LOADGEN_IP": loadgen_ip,
-            "KOVAR_BENCH_METRICS_JSON": str(metrics_file),
+            "KOVA_BENCH_METRICS_JSON": str(metrics_file),
         }
     )
 
     if runner_script.is_file():
         cmd = ["/usr/bin/env", "bash", str(runner_script)]
     else:
-        cmd = ["python3", "-c", "import hashlib; print(hashlib.sha256(b'kovar-probe').hexdigest()[:16])"]
+        cmd = ["python3", "-c", "import hashlib; print(hashlib.sha256(b'kova-probe').hexdigest()[:16])"]
 
     gnu_time = Path("/usr/bin/time")
     rss_file = work_root / "work" / f"rss_{os.getpid()}.txt"
@@ -175,7 +175,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--work-root", type=Path, required=True)
     parser.add_argument("--shard", required=True)
     parser.add_argument("--rounds", type=int, default=10)
-    parser.add_argument("--langs", default="kovar")
+    parser.add_argument("--langs", default="kova")
     parser.add_argument("--anchor-base", default="v0.4.3")
     parser.add_argument("--anchor-prev", default="")
     parser.add_argument("--head", default="HEAD")

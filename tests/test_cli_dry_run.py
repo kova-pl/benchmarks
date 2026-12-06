@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from kovar_bench.cli import main as cli_main
+from kova_bench.cli import main as cli_main
 
 
 class TestCliDryRun(unittest.TestCase):
@@ -14,13 +14,13 @@ class TestCliDryRun(unittest.TestCase):
                 "--project",
                 "demo-proj",
                 "--bucket",
-                "demo-kovar-bench",
+                "demo-kova-bench",
                 "--phase",
                 "all",
                 "--arch",
                 "x86_64",
                 "--langs",
-                "kovar,rust,go,zig,node",
+                "kova,rust,go,zig,node",
                 "--rounds",
                 "6",
                 "--regions",
@@ -41,7 +41,7 @@ class TestCliDryRun(unittest.TestCase):
                     json.dumps(
                         {
                             "shard": "t1a-modal-alloc-x86_64",
-                            "target": "kovar:v0.4.3",
+                            "target": "kova:v0.4.3",
                             "wall_ns": 10000 + (i % 3) * 20,
                             "alloc_bytes": 1024,
                         }
@@ -51,7 +51,7 @@ class TestCliDryRun(unittest.TestCase):
                     json.dumps(
                         {
                             "shard": "t1a-modal-alloc-x86_64",
-                            "target": "kovar:HEAD",
+                            "target": "kova:HEAD",
                             "wall_ns": 9400 + (i % 3) * 20,
                             "alloc_bytes": 1024,
                         }

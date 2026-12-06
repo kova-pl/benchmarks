@@ -1,4 +1,4 @@
-"""Kovar GCP Spot benchmark orchestrator and statistical analysis toolkit."""
+"""Kova GCP Spot benchmark orchestrator and statistical analysis toolkit."""
 
 __all__ = [
     "abba",

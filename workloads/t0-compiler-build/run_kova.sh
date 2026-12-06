@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T0 Compiler & Artifact Benchmark — Kovar runner.
+# T0 Compiler & Artifact Benchmark — Kova runner.
 # Measures clean -O3 build + leaf body incremental rebuild (.bmeta Early Cutoff)
 # + stripped .text and .bss byte sizes, verifying both pre-edit and post-edit checksums.
 set -euo pipefail
@@ -9,15 +9,15 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${DIR}/../_common/bench_lib.sh"
 
 PKGS="${BENCH_T0_PACKAGES:-50}"
-KOVAR_EXE="$(resolve_kovar_bin)"
-BIN_BASENAME="$(basename "${KOVAR_EXE}")"
-LANG_MODE="kovar"
+KOVA_EXE="$(resolve_kova_bin)"
+BIN_BASENAME="$(basename "${KOVA_EXE}")"
+LANG_MODE="kova"
 if [[ "${BIN_BASENAME}" == "keelc" ]]; then
-  LANG_MODE="kovar-legacy"
+  LANG_MODE="kova-legacy"
 fi
 
 EXEC_BASE="$(resolve_exec_cache_dir)"
-SANDBOX="$(mktemp -d "${EXEC_BASE}/t0-kovar-XXXXXX")"
+SANDBOX="$(mktemp -d "${EXEC_BASE}/t0-kova-XXXXXX")"
 trap 'rm -rf "${SANDBOX}"' EXIT
 
 WS="${SANDBOX}/ws"
@@ -31,29 +31,29 @@ EXP_INCR="$(python3 "${DIR}/gen_workspace.py" --mode checksum --packages "${PKGS
 
 export KEEL_CACHE_DIR="${CACHE}"
 export KEEL_GLOBAL_CACHE_DIR="${CACHE}"
-export KOVAR_CACHE_DIR="${CACHE}"
+export KOVA_CACHE_DIR="${CACHE}"
 
 t0="$(now_ns)"
-"${KOVAR_EXE}" build "${WS}" -O3 -o "${BIN_OUT}" >/dev/null
+"${KOVA_EXE}" build "${WS}" -O3 -o "${BIN_OUT}" >/dev/null
 t1="$(now_ns)"
 COLD_NS=$((t1 - t0))
 
 OUT_COLD="$("${BIN_OUT}" | tail -n 1 | tr -d '\r')"
 if [[ "${OUT_COLD}" != "${EXP_COLD}" ]]; then
-  echo "T0 Kovar cold checksum mismatch: got ${OUT_COLD}, expected ${EXP_COLD}" >&2
+  echo "T0 Kova cold checksum mismatch: got ${OUT_COLD}, expected ${EXP_COLD}" >&2
   exit 1
 fi
 
 python3 "${DIR}/gen_workspace.py" --mode edit-leaf --lang "${LANG_MODE}" --dir "${WS}" --packages "${PKGS}"
 
 t2="$(now_ns)"
-"${KOVAR_EXE}" build "${WS}" -O3 -o "${BIN_OUT}" >/dev/null
+"${KOVA_EXE}" build "${WS}" -O3 -o "${BIN_OUT}" >/dev/null
 t3="$(now_ns)"
 INCR_NS=$((t3 - t2))
 
 OUT_INCR="$("${BIN_OUT}" | tail -n 1 | tr -d '\r')"
 if [[ "${OUT_INCR}" != "${EXP_INCR}" ]]; then
-  echo "T0 Kovar incremental checksum mismatch: got ${OUT_INCR}, expected ${EXP_INCR}" >&2
+  echo "T0 Kova incremental checksum mismatch: got ${OUT_INCR}, expected ${EXP_INCR}" >&2
   exit 1
 fi
 

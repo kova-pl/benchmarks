@@ -8,7 +8,7 @@ import tempfile
 import textwrap
 import unittest
 
-from kovar_bench.abba import main as abba_main, resolve_workload_dir
+from kova_bench.abba import main as abba_main, resolve_workload_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKLOADS_DIR = REPO_ROOT / "workloads"
@@ -95,8 +95,8 @@ class TestWorkloads(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             expected_files = {
-                "kovar": "mod.kova",
-                "kovar-legacy": "keel.mod",
+                "kova": "mod.kova",
+                "kova-legacy": "keel.mod",
                 "rust": "Cargo.toml",
                 "go": "go.mod",
                 "zig": "src/main.zig",
@@ -120,7 +120,7 @@ class TestWorkloads(unittest.TestCase):
             metrics_path = Path(tmp) / "metrics.json"
             env = os.environ.copy()
             env["BENCH_T0_PACKAGES"] = "16"
-            env["KOVAR_BENCH_METRICS_JSON"] = str(metrics_path)
+            env["KOVA_BENCH_METRICS_JSON"] = str(metrics_path)
             proc = subprocess.run(
                 ["/bin/bash", str(WORKLOADS_DIR / "t0-compiler-build" / "run_node.sh")],
                 env=env,
@@ -134,14 +134,14 @@ class TestWorkloads(unittest.TestCase):
             self.assertGreater(metrics["incr_leaf_ns"], 0)
             self.assertGreater(metrics["text_bytes"], 0)
 
-    def test_t0_and_t1a_kovar_runners_with_mock_compiler(self) -> None:
+    def test_t0_and_t1a_kova_runners_with_mock_compiler(self) -> None:
         cc = shutil.which("gcc") or shutil.which("clang")
         if not cc:
-            self.skipTest("No C compiler installed for mock kovar codegen")
+            self.skipTest("No C compiler installed for mock kova codegen")
 
         with tempfile.TemporaryDirectory(dir=find_exec_temp_parent()) as tmp:
             troot = Path(tmp)
-            mock_kovar = troot / "kovar"
+            mock_kova = troot / "kova"
             mock_src = textwrap.dedent(
                 """\
                 #!/usr/bin/env python3
@@ -203,21 +203,21 @@ class TestWorkloads(unittest.TestCase):
                 .replace("GEN_PY", repr(str(WORKLOADS_DIR / "t0-compiler-build" / "gen_workspace.py")))
                 .replace("CC_BIN", repr(cc))
             )
-            mock_kovar.write_text(mock_src, encoding="utf-8")
-            mock_kovar.chmod(0o755)
+            mock_kova.write_text(mock_src, encoding="utf-8")
+            mock_kova.chmod(0o755)
 
             m_t0 = troot / "m_t0.json"
             env_t0 = os.environ.copy()
             env_t0.update(
                 {
-                    "KOVAR_BIN": str(mock_kovar),
+                    "KOVA_BIN": str(mock_kova),
                     "BENCH_WORK_ROOT": str(troot / "wroot"),
                     "BENCH_T0_PACKAGES": "10",
-                    "KOVAR_BENCH_METRICS_JSON": str(m_t0),
+                    "KOVA_BENCH_METRICS_JSON": str(m_t0),
                 }
             )
             res_t0 = subprocess.run(
-                ["/bin/bash", str(WORKLOADS_DIR / "t0-compiler-build" / "run_kovar.sh")],
+                ["/bin/bash", str(WORKLOADS_DIR / "t0-compiler-build" / "run_kova.sh")],
                 env=env_t0,
                 capture_output=True,
                 text=True,
@@ -231,17 +231,17 @@ class TestWorkloads(unittest.TestCase):
             env_t1a = os.environ.copy()
             env_t1a.update(
                 {
-                    "KOVAR_BIN": str(mock_kovar),
+                    "KOVA_BIN": str(mock_kova),
                     "BENCH_WORK_ROOT": str(troot / "wroot"),
                     "BENCH_T1A_NODES": "512",
                     "BENCH_T1A_SLOTS": "64",
                     "BENCH_T1A_REQUESTS": "100",
                     "BENCH_TRACK": "safe-tuned",
-                    "KOVAR_BENCH_METRICS_JSON": str(m_t1a),
+                    "KOVA_BENCH_METRICS_JSON": str(m_t1a),
                 }
             )
             res_t1a = subprocess.run(
-                ["/bin/bash", str(WORKLOADS_DIR / "t1a-modal-alloc" / "run_kovar.sh")],
+                ["/bin/bash", str(WORKLOADS_DIR / "t1a-modal-alloc" / "run_kova.sh")],
                 env=env_t1a,
                 capture_output=True,
                 text=True,

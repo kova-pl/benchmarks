@@ -1,4 +1,4 @@
-//! T1-A Modal Memory & Allocator Benchmark — Kovar v0.4.2 implementation.
+//! T1-A Modal Memory & Allocator Benchmark — Kova v0.4.2 implementation.
 //! Exercises `ArenaIsland` -> O(1) `FrozenIsland` promotion (zero GC scan over 16 MiB live catalog),
 //! ABA-safe generational `SlotMap[SessionTag, SessionEntry]` reuse, and per-request bump scratch reset.
 

@@ -19,7 +19,7 @@ RUN_ID="$(meta_attr bench_run_id)"
 SUITE_EXT="$(meta_attr bench_suite_ext .tar.zst)"
 ROLE="$(meta_attr bench_role sut)"
 ARCH="$(uname -m)"
-LANGS_CSV="$(meta_attr bench_langs kovar)"
+LANGS_CSV="$(meta_attr bench_langs kova)"
 CORPORA_CSV="$(meta_attr bench_corpora "")"
 ANCHOR_BASE="$(meta_attr bench_anchor_base v0.4.3)"
 ANCHOR_PREV="$(meta_attr bench_anchor_prev "")"
@@ -38,7 +38,7 @@ if [[ -b /dev/nvme0n1 ]] && ! mountpoint -q "${WORK_ROOT}"; then
   mkfs.ext4 -F -E lazy_itable_init=0,lazy_journal_init=0 /dev/nvme0n1 >/dev/null 2>&1 || true
   mount -o noatime,nodiscard /dev/nvme0n1 "${WORK_ROOT}" || true
 fi
-mkdir -p "${WORK_ROOT}"/{toolchains,kovar,corpora,suite,work,out}
+mkdir -p "${WORK_ROOT}"/{toolchains,kova,corpora,suite,work,out}
 
 # 2. Install offline .deb cache from GCS if zstd or jq is missing (avoids apt mirror latency).
 if ! command -v zstd >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
@@ -102,11 +102,11 @@ if [[ "${ROLE}" == "loadgen" ]]; then
     pids+=("$!")
   fi
 else
-  # Pull co-scheduled Kovar anchors + HEAD in parallel.
+  # Pull co-scheduled Kova anchors + HEAD in parallel.
   for tag in "${ANCHOR_BASE}" "${ANCHOR_PREV}" "${HEAD_TAG}"; do
     [[ -z "${tag}" ]] && continue
-    if [[ ! -d "${WORK_ROOT}/kovar/${tag}" ]]; then
-      (fetch_cached_stem "gs://${BUCKET}/cache/kovar/${ARCH}/${tag}" "${WORK_ROOT}/kovar/${tag}" || true) &
+    if [[ ! -d "${WORK_ROOT}/kova/${tag}" ]]; then
+      (fetch_cached_stem "gs://${BUCKET}/cache/kova/${ARCH}/${tag}" "${WORK_ROOT}/kova/${tag}" || true) &
       pids+=("$!")
     fi
   done
@@ -114,7 +114,7 @@ else
   # Pull only the peer language toolchains requested for this run.
   IFS=',' read -r -a req_langs <<< "${LANGS_CSV}"
   for lang in "${req_langs[@]}"; do
-    [[ "${lang}" == "kovar" || -z "${lang}" ]] && continue
+    [[ "${lang}" == "kova" || -z "${lang}" ]] && continue
     if [[ -f "${LOCK_JSON}" ]]; then
       ver="$(jq -r ".toolchains.${lang}.version // empty" "${LOCK_JSON}")"
       if [[ -n "${ver}" ]]; then
@@ -141,7 +141,7 @@ for pid in "${pids[@]}"; do
 done
 
 # 5. Launch Spot preemption watcher daemon.
-cat > /usr/local/bin/kovar-preempt-watch <<EOF
+cat > /usr/local/bin/kova-preempt-watch <<EOF
 #!/usr/bin/env bash
 while true; do
   state="\$(curl -fsSL -m 35 -H "${META_HDR}" "${META_URL}/preempted?wait_for_change=true" 2>/dev/null || echo FALSE)"
@@ -155,8 +155,8 @@ while true; do
   sleep 1
 done
 EOF
-chmod +x /usr/local/bin/kovar-preempt-watch
-nohup /usr/local/bin/kovar-preempt-watch >/var/log/kovar-preempt.log 2>&1 &
+chmod +x /usr/local/bin/kova-preempt-watch
+nohup /usr/local/bin/kova-preempt-watch >/var/log/kova-preempt.log 2>&1 &
 
 touch "${WORK_ROOT}/BOOTSTRAP_READY"
 printf '{"vm":"%s","role":"%s","arch":"%s","ready_at":"%s"}\n' \

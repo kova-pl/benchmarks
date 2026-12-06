@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from kovar_bench.gcs_cache import (
+from kova_bench.gcs_cache import (
     build_deterministic_bundle,
     compute_tree_sha256,
     gcs_suite_cache_uris,

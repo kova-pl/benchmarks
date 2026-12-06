@@ -9,7 +9,7 @@ BUCKET=""
 RUN_ID=""
 SHARD_ID=""
 ROUNDS=10
-LANGS_CSV="kovar"
+LANGS_CSV="kova"
 ANCHOR_BASE="v0.4.3"
 ANCHOR_PREV=""
 HEAD_TAG="HEAD"
@@ -47,7 +47,7 @@ export PYTHONPATH="${WORK_ROOT}/suite/src"
 OUT_FILE="${WORK_ROOT}/out/${SHARD_ID}.jsonl"
 rm -f "${OUT_FILE}"
 
-python3 -m kovar_bench.abba \
+python3 -m kova_bench.abba \
   --work-root "${WORK_ROOT}" \
   --shard "${SHARD_ID}" \
   --rounds "${ROUNDS}" \

@@ -304,7 +304,7 @@ def analyze_jsonl_files(
 
 def render_markdown_report(run_id: str, results: Sequence[WelchComparison]) -> str:
     lines = [
-        f"# Kovar Benchmark Report (`{run_id}`)",
+        f"# Kova Benchmark Report (`{run_id}`)",
         "",
         "| Shard | Baseline | Experiment | Norm Speedup | Mean Delta | 95% CI | Adj p-val | Det Alerts | Status |",
         "| :--- | :--- | :--- | ---: | ---: | :--- | ---: | :--- | :--- |",
@@ -362,7 +362,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="benchctl", description="Kovar GCP Spot benchmark controller.")
+    p = argparse.ArgumentParser(prog="benchctl", description="Kova GCP Spot benchmark controller.")
     sub = p.add_subparsers(dest="subcommand", required=True)
 
     p_zone = sub.add_parser("zone-select", help="Select the lowest-cost Spot zone for a stage.")
@@ -377,7 +377,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--bucket", required=True)
     p_run.add_argument("--phase", choices=["t0-t2", "t3", "all"], default="t0-t2")
     p_run.add_argument("--arch", choices=["x86_64", "aarch64", "both"], default="x86_64")
-    p_run.add_argument("--langs", default="kovar")
+    p_run.add_argument("--langs", default="kova")
     p_run.add_argument("--anchor-base", default="v0.4.3")
     p_run.add_argument("--anchor-prev", default="")
     p_run.add_argument("--head", default="HEAD")
@@ -394,8 +394,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_an.add_argument("--latest", action="store_true")
     p_an.add_argument("--input-dir", default="")
     p_an.add_argument("--output-dir", default=".bench-local-out")
-    p_an.add_argument("--baseline-target", default="kovar:v0.4.3")
-    p_an.add_argument("--experiment-target", default="kovar:HEAD")
+    p_an.add_argument("--baseline-target", default="kova:v0.4.3")
+    p_an.add_argument("--experiment-target", default="kova:HEAD")
     p_an.set_defaults(func=cmd_analyze)
 
     return p

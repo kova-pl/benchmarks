@@ -14,11 +14,11 @@ resolve_exec_cache_dir() {
     candidates+=("${BENCH_WORK_ROOT}/work/bin-cache")
   fi
   if [[ -n "${HOME:-}" ]]; then
-    candidates+=("${HOME}/.cache/kovar-bench/bin-cache")
+    candidates+=("${HOME}/.cache/kova-bench/bin-cache")
   fi
   candidates+=(
-    "/var/tmp/kovar-bench-bin-cache-${UID:-0}"
-    "${TMPDIR:-/tmp}/kovar-bench-bin-cache-${UID:-0}"
+    "/var/tmp/kova-bench-bin-cache-${UID:-0}"
+    "${TMPDIR:-/tmp}/kova-bench-bin-cache-${UID:-0}"
   )
 
   local cand probe
@@ -37,17 +37,15 @@ resolve_exec_cache_dir() {
   return 1
 }
 
-resolve_kovar_bin() {
+resolve_kova_bin() {
   local tag="${BENCH_TAG:-HEAD}"
   local wroot="${BENCH_WORK_ROOT:-/mnt/bench}"
   local candidates=(
-    "${wroot}/kovar/${tag}/bin/kovar"
-    "${wroot}/kovar/${tag}/bin/kova"
-    "${wroot}/kovar/${tag}/bin/keelc"
-    "${wroot}/kovar/${tag}/kovar"
-    "${wroot}/kovar/${tag}/kova"
-    "${wroot}/kovar/${tag}/keelc"
-    "${KOVAR_BIN:-}"
+    "${wroot}/kova/${tag}/bin/kova"
+    "${wroot}/kova/${tag}/bin/keelc"
+    "${wroot}/kova/${tag}/kova"
+    "${wroot}/kova/${tag}/keelc"
+    "${KOVA_BIN:-}"
     "${KEEL_BIN:-}"
   )
   for c in "${candidates[@]}"; do
@@ -56,13 +54,13 @@ resolve_kovar_bin() {
       return 0
     fi
   done
-  for name in kovar kova keelc; do
+  for name in kova keelc; do
     if command -v "${name}" >/dev/null 2>&1; then
       command -v "${name}"
       return 0
     fi
   done
-  echo "Error: Kovar compiler binary (kovar/kova/keelc) not found for tag=${tag}" >&2
+  echo "Error: Kova compiler binary (kova/keelc) not found for tag=${tag}" >&2
   return 1
 }
 
@@ -94,7 +92,7 @@ strip_copy_and_measure_sections() {
 }
 
 write_metrics_json() {
-  local dest="${KOVAR_BENCH_METRICS_JSON:-}"
+  local dest="${KOVA_BENCH_METRICS_JSON:-}"
   [[ -z "${dest}" ]] && return 0
   mkdir -p "$(dirname "${dest}")"
   cat > "${dest}"
@@ -145,7 +143,7 @@ emit_combined_metrics() {
   local sec_json="$3"
   local inner_json="${4-}"
   [[ -z "${inner_json}" ]] && inner_json="{}"
-  local dest="${KOVAR_BENCH_METRICS_JSON:-}"
+  local dest="${KOVA_BENCH_METRICS_JSON:-}"
   [[ -z "${dest}" ]] && return 0
   mkdir -p "$(dirname "${dest}")"
   python3 - "${dest}" "${wall_ns}" "${rss_kib}" "${sec_json}" "${inner_json}" <<'PY'

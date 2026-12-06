@@ -1,6 +1,6 @@
 import unittest
 
-from kovar_bench.stats import (
+from kova_bench.stats import (
     apply_holm_bonferroni_gate,
     student_t_crit_95,
     student_t_two_sided_p,
@@ -21,8 +21,8 @@ class TestStats(unittest.TestCase):
         slow = [112.0, 112.4, 111.8, 112.1, 112.3, 111.9, 112.2, 112.0, 111.7, 112.5]
         c_reg = welch_compare_samples(
             shard="t2c-wire-serde",
-            baseline_target="kovar:v0.4.3",
-            experiment_target="kovar:HEAD",
+            baseline_target="kova:v0.4.3",
+            experiment_target="kova:HEAD",
             base_ns=base,
             exp_ns=slow,
         )
@@ -31,8 +31,8 @@ class TestStats(unittest.TestCase):
         noisy = [100.4, 99.6, 101.0, 99.9, 100.8, 100.1, 99.7, 100.5, 100.3, 100.2]
         c_ok = welch_compare_samples(
             shard="t2a-bytes-utf8",
-            baseline_target="kovar:v0.4.3",
-            experiment_target="kovar:HEAD",
+            baseline_target="kova:v0.4.3",
+            experiment_target="kova:HEAD",
             base_ns=base,
             exp_ns=noisy,
         )
@@ -40,8 +40,8 @@ class TestStats(unittest.TestCase):
         # Zero wall regression, but +4% BSS bloat -> deterministic gate must flag "regression".
         c_det = welch_compare_samples(
             shard="t0-compiler-build",
-            baseline_target="kovar:v0.4.3",
-            experiment_target="kovar:HEAD",
+            baseline_target="kova:v0.4.3",
+            experiment_target="kova:HEAD",
             base_ns=base,
             exp_ns=base,
             det_base={"bss_bytes": 4096.0},

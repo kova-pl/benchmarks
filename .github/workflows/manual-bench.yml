@@ -22,21 +22,21 @@ on:
           - aarch64
           - both
       languages:
-        description: "Comma-separated languages (kovar only for longitudinal ABBA, or up to 5)"
+        description: "Comma-separated languages (kova only for longitudinal ABBA, or up to 5)"
         required: true
-        default: "kovar"
+        default: "kova"
         type: string
-      kovar_head_tag:
-        description: "Kovar version or release tag under test (cached in GCS)"
+      kova_head_tag:
+        description: "Kova version or release tag under test (cached in GCS)"
         required: true
         default: "HEAD"
         type: string
-      kovar_anchor_base:
-        description: "Pinned baseline Kovar tag for co-scheduled ABBA normalization"
+      kova_anchor_base:
+        description: "Pinned baseline Kova tag for co-scheduled ABBA normalization"
         required: true
         default: "v0.4.3"
         type: string
-      kovar_anchor_prev:
+      kova_anchor_prev:
         description: "Optional previous release tag for 3-way ABBA interleaving"
         required: false
         default: ""
@@ -87,9 +87,9 @@ jobs:
             --phase "${{ inputs.phase }}" \
             --arch "${{ inputs.arch }}" \
             --langs "${{ inputs.languages }}" \
-            --head "${{ inputs.kovar_head_tag }}" \
-            --anchor-base "${{ inputs.kovar_anchor_base }}" \
-            --anchor-prev "${{ inputs.kovar_anchor_prev }}" \
+            --head "${{ inputs.kova_head_tag }}" \
+            --anchor-base "${{ inputs.kova_anchor_base }}" \
+            --anchor-prev "${{ inputs.kova_anchor_prev }}" \
             --rounds "${{ inputs.rounds }}" \
             --track "${{ inputs.profile_tier }}"
 
@@ -105,5 +105,5 @@ jobs:
       - name: Upload Markdown and JSON summary artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kovar-bench-report-${{ github.run_id }}
+          name: kova-bench-report-${{ github.run_id }}
           path: .bench-local-out/

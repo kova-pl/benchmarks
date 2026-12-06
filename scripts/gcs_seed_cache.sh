@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pre-warm GCS object cache with zstd/gzip-repacked toolchains, offline .deb packages,
-# Kovar release anchors, and benchmark corpora so Spot VMs hydrate in seconds.
+# Kova release anchors, and benchmark corpora so Spot VMs hydrate in seconds.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,8 +13,8 @@ ARCH="x86_64"
 ZONE="us-central1-a"
 REMOTE_SEED=0
 DRY_RUN=0
-KOVAR_TAG=""
-KOVAR_ARCHIVE=""
+KOVA_TAG=""
+KOVA_ARCHIVE=""
 CORPORA_DIR=""
 
 usage() {
@@ -25,8 +25,8 @@ Options:
   --project <id>                 GCP project ID (required)
   --bucket <name>                GCS bucket name (required)
   --arch <x86_64|aarch64>        Target architecture (default: x86_64)
-  --kovar-tag <tag>              Tag name for Kovar binary archive (e.g. v0.4.3 or HEAD)
-  --kovar-archive <path-or-url>  Local tarball/dir or HTTPS URL for Kovar toolchain
+  --kova-tag <tag>              Tag name for Kova binary archive (e.g. v0.4.3 or HEAD)
+  --kova-archive <path-or-url>  Local tarball/dir or HTTPS URL for Kova toolchain
   --corpora-dir <dir>            Directory of deterministic corpora subdirs to pack & upload
   --remote-seed                  Spawn a short-lived Spot VM inside GCP to mirror Rust/Go/Zig/Node
                                  and repack .tar.xz -> .tar.zst without using local upload bandwidth
@@ -40,8 +40,8 @@ while [[ $# -gt 0 ]]; do
     --project) PROJECT="$2"; shift 2 ;;
     --bucket) BUCKET="${2#gs://}"; shift 2 ;;
     --arch) ARCH="$2"; shift 2 ;;
-    --kovar-tag) KOVAR_TAG="$2"; shift 2 ;;
-    --kovar-archive) KOVAR_ARCHIVE="$2"; shift 2 ;;
+    --kova-tag) KOVA_TAG="$2"; shift 2 ;;
+    --kova-archive) KOVA_ARCHIVE="$2"; shift 2 ;;
     --corpora-dir) CORPORA_DIR="$2"; shift 2 ;;
     --remote-seed) REMOTE_SEED=1; shift ;;
     --zone) ZONE="$2"; shift 2 ;;
@@ -127,35 +127,35 @@ repack_archive() {
   pack_dir_archive "${tmp_extract}" "${dst_file}"
 }
 
-upload_kovar_anchor() {
-  [[ -z "${KOVAR_TAG}" || -z "${KOVAR_ARCHIVE}" ]] && return 0
-  local dest_uri="gs://${BUCKET}/cache/kovar/${ARCH}/${KOVAR_TAG}${LOCAL_EXT}"
+upload_kova_anchor() {
+  [[ -z "${KOVA_TAG}" || -z "${KOVA_ARCHIVE}" ]] && return 0
+  local dest_uri="gs://${BUCKET}/cache/kova/${ARCH}/${KOVA_TAG}${LOCAL_EXT}"
   local work_dir
   work_dir="$(mktemp -d)"
-  local out_archive="${work_dir}/${KOVAR_TAG}${LOCAL_EXT}"
+  local out_archive="${work_dir}/${KOVA_TAG}${LOCAL_EXT}"
 
   if [[ "${DRY_RUN}" -eq 1 ]]; then
-    echo "[dry-run] Pack ${KOVAR_ARCHIVE} -> ${dest_uri}"
+    echo "[dry-run] Pack ${KOVA_ARCHIVE} -> ${dest_uri}"
     rm -rf "${work_dir}"
     return 0
   fi
 
-  if [[ -d "${KOVAR_ARCHIVE}" ]]; then
-    pack_dir_archive "${KOVAR_ARCHIVE}" "${out_archive}"
-  elif [[ "${KOVAR_ARCHIVE}" =~ ^https?:// ]]; then
+  if [[ -d "${KOVA_ARCHIVE}" ]]; then
+    pack_dir_archive "${KOVA_ARCHIVE}" "${out_archive}"
+  elif [[ "${KOVA_ARCHIVE}" =~ ^https?:// ]]; then
     local dl_path="${work_dir}/downloaded.archive"
     curl -fsSL -A "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)" \
-      "${KOVAR_ARCHIVE}" -o "${dl_path}"
+      "${KOVA_ARCHIVE}" -o "${dl_path}"
     repack_archive "${dl_path}" "${out_archive}"
   else
-    repack_archive "${KOVAR_ARCHIVE}" "${out_archive}"
+    repack_archive "${KOVA_ARCHIVE}" "${out_archive}"
   fi
 
   local sha
   sha="$(sha256sum "${out_archive}" | awk '{print $1}')"
   run_cmd gcloud storage cp "${out_archive}" "${dest_uri}" --project="${PROJECT}"
-  printf '{"tag":"%s","arch":"%s","ext":"%s","sha256":"%s"}\n' "${KOVAR_TAG}" "${ARCH}" "${LOCAL_EXT}" "${sha}" > "${work_dir}/meta.json"
-  run_cmd gcloud storage cp "${work_dir}/meta.json" "gs://${BUCKET}/cache/kovar/${ARCH}/${KOVAR_TAG}.json" --project="${PROJECT}"
+  printf '{"tag":"%s","arch":"%s","ext":"%s","sha256":"%s"}\n' "${KOVA_TAG}" "${ARCH}" "${LOCAL_EXT}" "${sha}" > "${work_dir}/meta.json"
+  run_cmd gcloud storage cp "${work_dir}/meta.json" "gs://${BUCKET}/cache/kova/${ARCH}/${KOVA_TAG}.json" --project="${PROJECT}"
   rm -rf "${work_dir}"
 }
 
@@ -188,7 +188,7 @@ upload_corpora() {
 }
 
 seed_toolchains_remotely() {
-  local vm_name="kovar-cache-seeder-${ARCH//_/-}-$$"
+  local vm_name="kova-cache-seeder-${ARCH//_/-}-$$"
   local machine_type="e2-standard-4"
   local image_family="ubuntu-2404-lts-amd64"
   if [[ "${ARCH}" == "aarch64" ]]; then
@@ -271,7 +271,7 @@ EOF
   rm -f "${seed_script}"
 }
 
-upload_kovar_anchor
+upload_kova_anchor
 upload_corpora
 if [[ "${REMOTE_SEED}" -eq 1 ]]; then
   seed_toolchains_remotely

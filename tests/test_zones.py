@@ -1,6 +1,6 @@
 import unittest
 
-from kovar_bench.zones import (
+from kova_bench.zones import (
     ZoneQuote,
     estimate_stage_cost_usd,
     required_machines_for_stage,

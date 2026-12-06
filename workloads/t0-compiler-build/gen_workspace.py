@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic 50-package diamond DAG workspace generator for Kovar, Rust, Go, Zig, and Node.js."""
+"""Deterministic 50-package diamond DAG workspace generator for Kova, Rust, Go, Zig, and Node.js."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def expected_checksum(count: int, edited_leaf: bool = False) -> int:
     return sum(eval_pkg(i, i + 1) for i in range(count))
 
 
-def write_kovar_workspace(root: Path, count: int, legacy_keel: bool = False) -> None:
+def write_kova_workspace(root: Path, count: int, legacy_keel: bool = False) -> None:
     dag = build_dag(count)
     ext = "keel" if legacy_keel else "kova"
     src_dir = root / "src"
@@ -310,8 +310,8 @@ def edit_leaf_body(root: Path, lang: str, count: int) -> int:
     leaf = pick_leaf(dag)
     p = pkg_name(leaf)
 
-    if lang in ("kovar", "kovar-legacy"):
-        ext = "keel" if lang == "kovar-legacy" else "kova"
+    if lang in ("kova", "kova-legacy"):
+        ext = "keel" if lang == "kova-legacy" else "kova"
         target = root / "src" / p / f"{p}.{ext}"
         text = target.read_text(encoding="utf-8").replace("return 3", "return 11", 1)
     elif lang == "rust":
@@ -336,7 +336,7 @@ def edit_leaf_body(root: Path, lang: str, count: int) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="T0 multi-package DAG generator.")
     parser.add_argument("--mode", choices=["generate", "edit-leaf", "checksum"], required=True)
-    parser.add_argument("--lang", choices=["kovar", "kovar-legacy", "rust", "go", "zig", "node"], default="kovar")
+    parser.add_argument("--lang", choices=["kova", "kova-legacy", "rust", "go", "zig", "node"], default="kova")
     parser.add_argument("--dir", type=Path, default=Path("."))
     parser.add_argument("--packages", type=int, default=50)
     parser.add_argument("--track", choices=["idiomatic", "safe-tuned"], default="idiomatic")
@@ -351,10 +351,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         edit_leaf_body(args.dir, args.lang, args.packages)
         return 0
 
-    if args.lang == "kovar":
-        write_kovar_workspace(args.dir, args.packages, legacy_keel=False)
-    elif args.lang == "kovar-legacy":
-        write_kovar_workspace(args.dir, args.packages, legacy_keel=True)
+    if args.lang == "kova":
+        write_kova_workspace(args.dir, args.packages, legacy_keel=False)
+    elif args.lang == "kova-legacy":
+        write_kova_workspace(args.dir, args.packages, legacy_keel=True)
     elif args.lang == "rust":
         write_rust_workspace(args.dir, args.packages, safe_tuned=(args.track == "safe-tuned"))
     elif args.lang == "go":
