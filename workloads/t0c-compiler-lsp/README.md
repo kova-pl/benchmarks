@@ -139,8 +139,11 @@ SHA and the `kova-pl/benchmarks` repository SHA separately.
   `t0c-compiler-lsp`.
 - Source commit: `281da163028bd9f989a53b0c2fe876668db90821`.
 - The source `stage1/` tree, bundled `std/` imports, compiler hash, runtime
-  hash, node version, platform, and report contract are preserved. Tests that
-  assert the exact 36,097-line Stage-1 inventory or 35,947-line compile
-  closure are skipped unless `CORE_ROOT` is a checkout of the source commit.
+  hash, node version, platform, and report contract are preserved. The source
+  tests carried stale 36,097-line inventory and 35,947-line closure constants;
+  the actual `281da163` tree contains 116,835 SLOC across 241 `.keel` files.
+  The migrated tests assert the structural closure (entry, bundled std import,
+  and excluded standalone probes) instead of the stale constants; the report
+  always records the actual measured SLOC.
 - No result artifacts were tracked in the source suite. Smoke or loaded
   reports must not be committed.

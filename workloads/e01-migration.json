@@ -106,7 +106,7 @@
       "destination": "workloads/t0c-compiler-lsp/README.md",
       "source_bytes": 5920,
       "source_sha256": "624c16e8a9d524a3a2857b4cf81956d4aced69f15dc18129f5a7323859e349b1",
-      "destination_sha256": "b9707780142d3a61c122e4326bf0ab4800bf8437852ef66842c58d29551b3d05",
+      "destination_sha256": "93530b452a5c4c5ed1321c0469dba78a58c1d5dfd8691ccc31d477b9e938f04f",
       "adapted": true
     },
     {
@@ -122,7 +122,7 @@
       "destination": "workloads/t0c-compiler-lsp/run.py",
       "source_bytes": 45269,
       "source_sha256": "b6f8179ebe1b8dde683a3c39c0bbfab0ea090f2287b2dbcdb7ef12d5c797c8d5",
-      "destination_sha256": "82c15a671df970c3dc5d162655d3b974a05b6f077b2570678069099ec9ada166",
+      "destination_sha256": "b3b1613ec5a2a5339bf23f2e25d3faa8f9425d52a4d1b6f803641b854b1cc822",
       "adapted": true
     },
     {
@@ -130,7 +130,7 @@
       "destination": "workloads/t0c-compiler-lsp/test_run.py",
       "source_bytes": 21867,
       "source_sha256": "3a8523d2921b5b0936fac4f5a702cd7407bbb1d7374325a9ef043143d1f5c9c4",
-      "destination_sha256": "7f91fb34a54b96fc5296958edc9b46ba28c0b200ff3b78359778eef1af682429",
+      "destination_sha256": "3141d060e45a2d5c3134d84c0e9db25075051119aebc07335b868477b64c15d0",
       "adapted": true
     },
     {

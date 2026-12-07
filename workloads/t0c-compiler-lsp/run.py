@@ -98,7 +98,7 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def git_value(*args: str, root: Path = ROOT) -> str:
+def git_value(*args: str, root: Path = CORE_ROOT) -> str:
     try:
         completed = subprocess.run(
             ["git", "-C", str(root), *args],
