@@ -284,7 +284,11 @@ def resolve_tool(name: str, lang: str, override: str | None = None) -> str:
             else:
                 staged = Path(work_root) / "toolchains" / lang
                 candidates.extend(str(staged / subdir / name) for subdir in ("bin", ""))
-        candidates.extend(("kova", "keelc") if lang == "kova" else (name,))
+        if lang == "kova":
+            candidates.extend(filter(None, (os.environ.get("KOVA_BIN"), os.environ.get("KEEL_BIN"))))
+            candidates.extend(("kova", "keelc"))
+        else:
+            candidates.append(name)
     for candidate in candidates:
         executable = shutil.which(candidate)
         if executable:
@@ -770,22 +774,28 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--langs", default=",".join(LANGUAGES))
     parser.add_argument("--packages", default=",".join(map(str, PACKAGE_TIERS)))
-    parser.add_argument("--kova", default=os.environ.get("KOVA_BIN"))
+    parser.add_argument("--kova")
     parser.add_argument("--opt", choices=("release", "debug"), default="release")
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--out-json", type=Path)
     parser.add_argument("--out-md", type=Path)
+    parser.add_argument("--wrapper", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     languages = parse_list(parser, args.langs, LANGUAGES, "--langs")
     tiers = parse_list(parser, args.packages, PACKAGE_TIERS, "--packages")
     if args.rounds < 1:
         parser.error("--rounds must be positive")
+    if args.wrapper and len(languages) != 1:
+        parser.error("a workload wrapper runs one language")
     try:
         tools = {}
         for lang in languages:
             names = ("cargo", "rustc") if lang == "rust" else (lang,)
             for name in names:
-                tools[name] = resolve_tool(name, lang, args.kova if lang == "kova" else None)
+                override = args.kova if lang == "kova" else None
+                if lang == "kova" and not args.wrapper and not override:
+                    override = os.environ.get("KOVA_BIN")
+                tools[name] = resolve_tool(name, lang, override)
         report = {
             "schema_version": 1,
             "host": f"{platform.system()} {platform.machine()}",
@@ -816,13 +826,22 @@ def main(argv: list[str] | None = None) -> int:
                     row = summarize([sample[scenario] for sample in rounds])
                     report["results"].append({"language": lang, "packages": count,
                                               "scenario": scenario, **row})
-        payload = json.dumps(report, indent=2) + "\n"
+        if args.wrapper:
+            results = report["results"]
+            report["wall_ns"] = round(sum(row["wall_ms"] for row in results) * 1_000_000)
+            report["max_rss_kib"] = round(max(row["peak_rss_mb"] for row in results) * KIB)
+            metrics_path = os.environ.get("KOVA_BENCH_METRICS_JSON")
+            if metrics_path:
+                write_source(Path(metrics_path), json.dumps(report, indent=2) + "\n")
+
         if args.out_md:
             write_source(args.out_md, markdown(report))
         if args.out_json:
-            write_source(args.out_json, payload)
-        else:
-            print(payload, end="")
+            write_source(args.out_json, json.dumps(report, indent=2) + "\n")
+        if args.wrapper:
+            print(report["results"][-1]["checksum"])
+        elif not args.out_json:
+            print(json.dumps(report, indent=2))
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
