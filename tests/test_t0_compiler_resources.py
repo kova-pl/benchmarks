@@ -81,12 +81,11 @@ class TestLiveBenchmark(unittest.TestCase):
         languages = []
         for lang in bench.LANGUAGES:
             try:
-                if lang == "rust":
-                    bench.resolve_tool("cargo", lang)
-                    bench.resolve_tool("rustc", lang)
-                else:
-                    bench.resolve_tool(lang, lang, override if lang == "kova" else None)
-            except ValueError:
+                names = ("cargo", "rustc") if lang == "rust" else (lang,)
+                for name in names:
+                    executable = bench.resolve_tool(name, lang, override if lang == "kova" else None)
+                    bench.tool_version(name, executable)
+            except (ValueError, OSError, subprocess.SubprocessError):
                 if lang == "kova" and override:
                     raise
             else:

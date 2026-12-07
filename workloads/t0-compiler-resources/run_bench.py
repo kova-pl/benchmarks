@@ -296,6 +296,14 @@ def resolve_tool(name: str, lang: str, override: str | None = None) -> str:
     raise ValueError(f"{lang}: executable not found ({override or name})")
 
 
+def tool_version(name: str, executable: str) -> str:
+    flag = "version" if name in ("go", "zig") else "--version"
+    result = subprocess.run([executable, flag], capture_output=True, text=True, timeout=10)
+    if result.returncode:
+        raise ValueError(f"{name}: version check failed ({result.returncode})\n{result.stderr.strip()}")
+    return result.stdout.strip()
+
+
 @dataclass
 class Build:
     command: list[str]
@@ -802,10 +810,7 @@ def main(argv: list[str] | None = None) -> int:
             "opt": args.opt,
             "rounds": args.rounds,
             "toolchains": {
-                name: subprocess.check_output(
-                    [executable, "version" if name in ("go", "zig") else "--version"],
-                    text=True,
-                ).strip()
+                name: tool_version(name, executable)
                 for name, executable in tools.items()
             },
             "results": [],
@@ -842,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
             print(report["results"][-1]["checksum"])
         elif not args.out_json:
             print(json.dumps(report, indent=2))
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0
