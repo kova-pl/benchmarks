@@ -38,6 +38,15 @@
       "description": "Bounded/unbounded MPMC channel, multi-arm select, 1M stackless coroutines, 1M timer wheel insert/cancel"
     },
     {
+      "id": "t1c-json-text",
+      "tier": "T1",
+      "phase": "t0-t2",
+      "estimated_seconds": 30,
+      "languages": ["kova", "rust", "go", "zig", "node"],
+      "corpora": ["ndjson-nested-records"],
+      "description": "NDJSON generation, std.json parse/filter/projection/serialize, string escaping and FNV-1a 64 checksum"
+    },
+    {
       "id": "t2a-bytes-utf8",
       "tier": "T2",
       "phase": "t0-t2",
