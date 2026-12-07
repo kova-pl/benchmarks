@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -30,57 +31,74 @@ class TestT1bDispatchErr(unittest.TestCase):
             self.assertIn(str(checksum), readme)
             self.assertIn(f'"{seed}"', readme)
 
-    def test_c_go_rust_seed_parity(self) -> None:
+    def assert_seed_parity(self, language: str, binary: Path) -> None:
+        for seed, expected in EXPECTED.items():
+            with self.subTest(seed=seed, language=language):
+                proc = subprocess.run(
+                    [str(binary)],
+                    input=seed.encode(),
+                    check=True,
+                    capture_output=True,
+                    timeout=60,
+                )
+                rows = [
+                    line.split()
+                    for line in proc.stdout.decode().splitlines()
+                    if line.strip()
+                ]
+                self.assertEqual([row[0] for row in rows], list(PHASES))
+                self.assertTrue(
+                    all(row[0] == phase for row, phase in zip(rows, PHASES))
+                )
+                self.assertEqual(
+                    {int(row[2]) for row in rows},
+                    {expected},
+                )
+
+    def test_c_seed_parity(self) -> None:
+        if sys.platform != "darwin":
+            self.skipTest("C harness uses Darwin clock_gettime_nsec_np")
         cc = tool("clang") or tool("cc")
-        go = tool("go")
-        rustc = tool("rustc")
-        if not cc or not go or not rustc:
-            self.skipTest("C, Go, and Rust toolchains are required")
+        if not cc:
+            self.skipTest("C compiler is required")
 
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            binaries = {
-                "c": root / "dispatch-c",
-                "go": root / "dispatch-go",
-                "rust": root / "dispatch-rust",
-            }
+            binary = Path(temporary) / "dispatch-c"
             subprocess.run(
                 [cc, "-std=c17", "-O2", "-Wall", "-Wextra", "-Werror",
-                 str(SUITE / "main.c"), "-o", str(binaries["c"])],
+                 str(SUITE / "main.c"), "-o", str(binary)],
                 check=True, capture_output=True, text=True,
             )
+            self.assert_seed_parity("c", binary)
+
+    def test_go_seed_parity(self) -> None:
+        go = tool("go")
+        if not go:
+            self.skipTest("Go toolchain is required")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / "dispatch-go"
             subprocess.run(
-                [go, "build", "-trimpath", "-o", str(binaries["go"]),
+                [go, "build", "-trimpath", "-o", str(binary),
                  str(SUITE / "main.go")],
                 check=True, capture_output=True, text=True,
             )
+            self.assert_seed_parity("go", binary)
+
+    def test_rust_seed_parity(self) -> None:
+        rustc = tool("rustc")
+        if not rustc:
+            self.skipTest("Rust toolchain is required")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / "dispatch-rust"
             subprocess.run(
                 [rustc, "--edition=2024", "-C", "opt-level=3",
                  "-C", "debug-assertions=no", str(SUITE / "main.rs"),
-                 "-o", str(binaries["rust"])],
+                 "-o", str(binary)],
                 check=True, capture_output=True, text=True,
             )
-            for seed, expected in EXPECTED.items():
-                for language, binary in binaries.items():
-                    with self.subTest(seed=seed, language=language):
-                        proc = subprocess.run(
-                            [str(binary)],
-                            input=seed.encode(),
-                            check=True,
-                            capture_output=True,
-                            timeout=60,
-                        )
-                        rows = [
-                            line.split()
-                            for line in proc.stdout.decode().splitlines()
-                            if line.strip()
-                        ]
-                        self.assertEqual([row[0] for row in rows], list(PHASES))
-                        self.assertTrue(all(row[0] == phase for row, phase in zip(rows, PHASES)))
-                        self.assertEqual(
-                            {int(row[2]) for row in rows},
-                            {expected},
-                        )
+            self.assert_seed_parity("rust", binary)
 
 
 if __name__ == "__main__":
