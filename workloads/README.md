@@ -60,3 +60,89 @@ The last line printed to `stdout` is recorded as the deterministic output checks
 - `oracle.py`: Deterministic generator for `10,000` API-style NDJSON records with nested arrays, escaped quotes, integers, booleans, and tabs; canonical projection; exact FNV-1a 64 checksum.
 - Five-language parse/filter/project/re-serialize loop across Kova `std.json` + `std.text` + `std.fmt`, Rust zero-crate stdlib, Go `encoding/json`, Zig `std.json`, and Node.js `JSON.parse` / `JSON.stringify`.
 - `run_bench.py`: cross-platform toolchain discovery, exact checksum enforcement, wall latency, peak RSS, records/sec, matched records/sec, and input MiB/s. Default checksum: `14908833035170882605`.
+
+### 5. `t0c-compiler-lsp` (`T0-C`: Self-hosted Compiler & Workspace LSP)
+
+- Migrated from core `benchmarks/b13_compiler_lsp/` at `281da163`; the
+  `lsp_bench.mjs` client is preserved byte-for-byte, while `run.py`,
+  `test_run.py`, and the suite README were adapted for portability and
+  provenance (see `receipts/P-KOV-118-E01.md`).
+- `run.py` measures Stage-1 self-host compile wall time, LOC/s, Darwin peak
+  RSS, KIR/object/binary sizes and checksums, compiler phase timings, and the
+  self-link path.
+- `lsp_bench.mjs` drives persistent stdio `initialize`, workspace symbol,
+  diagnostics, completion, definition, and hover queries; the driver also
+  times `keelc check --json` and `--emit-sema-json`.
+- Set `KOVA_ROOT` (or `KEEL_ROOT`) to the core checkout that owns `stage1/`,
+  `std/`, and `keel_backend_libs.rsp`.
+
+### 6. `t1b-dispatch-err` (`T1-B`: Dispatch, Generators & Context)
+
+- Source-only successor migrated from core `benchmarks/cross_lang/b5_dispatch_gen/`
+  at `281da163`.
+- C, Go, Rust, and Kova compare dynamic dispatch, direct/monomorphized calls,
+  generator traversal, and a plain loop over 5,000,000 iterations.
+- Input byte `"0"` must produce checksum `2142414646`; input byte `"1"` must
+  produce `882769167`.
+
+### 7. `t1d-err-obs-overhead` (`T1-D`: Error Path & Live Observability)
+
+- Migrated byte-for-byte from core `benchmarks/b12_err_obs_overhead/` at
+  `281da163`, with only core-root discovery and provenance additions.
+- Measures a three-level typed error chain across Kova, Rust, Go,
+  `std::expected` C++, and exception C++, plus an HTTP keep-alive server with
+  observability disabled, stub-idle, and live `keel-obsd`.
+- Verifies closed-form error counts/checksums and requires the live collector
+  to observe every expected event.
+
+### 8. `t3-http-gateway` (`T3`: HTTP/1.1 Gateway)
+
+- Source-only successor migrated from core `benchmarks/cross_lang/b3_http_api/`
+  plus the shared `loadgen.go` at `281da163`.
+- Go, Rust, C, and Kova server implementations parse and format the same
+  order fixture. The shared codec lives under
+  `_archive/core-cross-lang/order/`; stage it as a sibling directory when
+  building C/Rust/Kova.
+- The load generator rejects a malformed order during preflight, then requires
+  zero errors and zero new measured connections over 32/64 keep-alive
+  connections.
+
+### 9. `t3-c250k-fanout` (`T3`: C10K Keep-alive & Spawn Fanout)
+
+- Migrated from core `benchmarks/b8_c10k_io/` at `281da163`, with only
+  core-root discovery and provenance additions.
+- Measures 1,000/5,000/10,000 persistent HTTP/1.1 connections, idle heartbeat
+  delivery, delayed-request tail latency, peak RSS per connection, and
+  10,000-task spawn/barrier/teardown across Kova, Go, Rust, and C.
+- Set `KOVA_ROOT` (or `KEEL_ROOT`) so `HEAD:std` is extracted from the matching
+  core checkout.
+
+## Migrated historical suites
+
+`workloads/_archive/core-cross-lang/` preserves the original B1-B6 harness,
+shared order codec, and canonical `results.json` / `results.md` pair.
+`workloads/_archive/core-b-series/` preserves the historical suite index.
+These archives are reference-only and are not registered as ABBA shards.
+See `workloads/e01-migration.json` for the exact 50-file source-to-destination
+mapping, skipped classifications, and R11 deletion candidates.
+
+## Provenance and fairness
+
+- Source migration base: core commit `281da163028bd9f989a53b0c2fe876668db90821`.
+- Destination base: `kova-pl/benchmarks` commit `db898612`.
+- Measure on an otherwise unloaded host. Do not run other benchmarks, builds,
+  or parallel suite instances alongside a measured run.
+- Use the prebuilt Kova compiler and runtime archives. Benchmark worktrees must
+  not rebuild the compiler or leave binary artifacts behind.
+- Keep workload inputs, iteration counts, warmup rounds, and deterministic
+  checksums identical across languages. Any output or checksum mismatch fails
+  the suite.
+- Treat results as host- and toolchain-specific. Only compare reports with
+  matching compiler/runtime hashes, platform, CPU, memory, rounds, and
+  timestamps.
+- Publish `results.json` and `results.md` atomically as a pair. Do not commit
+  smoke or otherwise loaded measurements; canonical reports are generated from
+  a clean, unloaded run.
+- Migrated Keel sources retain the v1.0-era `catch |error|`, `orelse`, and `++`
+  dialect from `281da163`. They require the compiler pinned to that commit;
+  post-v1.0 compilers reject the retired syntax.
