@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strip a copy of a compiled binary and extract deterministic .text and .bss byte sizes."""
+"""Strip a copy of a compiled binary and extract deterministic text and BSS sizes."""
 
 from __future__ import annotations
 
@@ -46,6 +46,18 @@ def parse_sysv_size(binary: Path) -> tuple[int, int]:
     return text_bytes, bss_bytes
 
 
+def parse_macho_size(binary: Path) -> tuple[int, int]:
+    res = subprocess.run(["size", "-m", str(binary)], check=True, text=True, capture_output=True)
+    text_bytes = 0
+    bss_bytes = 0
+    for name, size in re.findall(r"^\s*Section (\w+):\s*(\d+)", res.stdout, re.MULTILINE):
+        if name == "__text":
+            text_bytes += int(size)
+        elif name in {"__bss", "__common", "__thread_bss"}:
+            bss_bytes += int(size)
+    return text_bytes, bss_bytes
+
+
 def measure_binary(src_binary: Path) -> dict[str, int]:
     with tempfile.TemporaryDirectory() as tmp:
         copied = Path(tmp) / "stripped.bin"
@@ -56,7 +68,9 @@ def measure_binary(src_binary: Path) -> dict[str, int]:
             subprocess.run(strip_args, check=False, capture_output=True)
 
         stripped_total = copied.stat().st_size
-        if shutil.which("readelf") and platform.system() == "Linux":
+        if platform.system() == "Darwin" and shutil.which("size"):
+            text_b, bss_b = parse_macho_size(copied)
+        elif shutil.which("readelf") and platform.system() == "Linux":
             text_b, bss_b = parse_elf_readelf(copied)
         elif shutil.which("size"):
             text_b, bss_b = parse_sysv_size(copied)

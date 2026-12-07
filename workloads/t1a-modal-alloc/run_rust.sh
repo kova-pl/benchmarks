@@ -18,11 +18,11 @@ BIN_OUT="${CACHE_DIR}/t1a_rust"
 mkdir -p "${CACHE_DIR}"
 
 if [[ ! -x "${BIN_OUT}" || "${DIR}/rust/main.rs" -nt "${BIN_OUT}" ]]; then
-  EXTRA_FLAGS=()
+  BUILD_FLAGS=(--edition=2021 -C opt-level=3)
   if [[ "${TRACK}" == "safe-tuned" ]]; then
-    EXTRA_FLAGS=(-C codegen-units=1 -C lto=thin)
+    BUILD_FLAGS+=(-C codegen-units=1 -C lto=thin)
   fi
-  "${RUSTC_EXE}" --edition=2021 -C opt-level=3 "${EXTRA_FLAGS[@]}" "${DIR}/rust/main.rs" -o "${BIN_OUT}"
+  "${RUSTC_EXE}" "${BUILD_FLAGS[@]}" "${DIR}/rust/main.rs" -o "${BIN_OUT}"
 fi
 
 EXP_CHECKSUM="$(python3 "${DIR}/oracle.py" --nodes "${NODES}" --slots "${SLOTS}" --requests "${REQS}")"
