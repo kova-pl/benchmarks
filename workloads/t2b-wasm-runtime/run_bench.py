@@ -11,14 +11,17 @@ import json
 import os
 from pathlib import Path
 import platform
-import resource
 import shutil
 import statistics
 import subprocess
-import sys
 import tempfile
 import time
 from typing import Any, Optional, Sequence
+
+try:
+    import resource
+except ImportError:  # Windows has no resource module.
+    resource = None  # type: ignore[assignment]
 
 SUITE = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -250,6 +253,8 @@ def tree_bytes(root: Path) -> int:
 
 
 def block_writes_bytes() -> int:
+    if resource is None:
+        return 0
     usage = resource.getrusage(resource.RUSAGE_CHILDREN)
     blocks = getattr(usage, "ru_oublock", 0)
     return int(blocks) * 512
@@ -294,13 +299,14 @@ def metric(values: Sequence[float]) -> dict[str, Any]:
 
 
 def build_commands(
-    compiler: Path,
+    compiler: Optional[Path],
     rustc: Optional[Path],
     rust_target: Optional[str],
     zig: Optional[Path],
 ) -> dict[str, list[str]]:
-    commands: dict[str, list[str]] = {
-        "kova": [
+    commands: dict[str, list[str]] = {}
+    if compiler is not None:
+        commands["kova"] = [
             str(compiler),
             "build",
             str(KOVA_SOURCE),
@@ -309,8 +315,7 @@ def build_commands(
             "-O3",
             "-o",
             "{output}",
-        ],
-    }
+        ]
     if rustc is not None and rust_target is not None:
         commands["rust"] = [
             str(rustc),
@@ -696,7 +701,7 @@ def build_report(
 ) -> dict[str, Any]:
     artifact_dir = work_root / "artifacts"
     rust_target = rust_target_available(rustc) if rustc is not None else None
-    commands = build_commands(compiler, rustc, rust_target, zig) if compiler is not None else {}
+    commands = build_commands(compiler, rustc, rust_target, zig)
     backends: list[dict[str, Any]] = []
 
     for requested in backends_requested:

@@ -3,8 +3,11 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NODE_EXE="${NODE_BIN:-$(command -v node 2>/dev/null || true)}"
-if [[ -n "${NODE_EXE}" ]] && command -v mise >/dev/null 2>&1; then
+NODE_EXE="${NODE_BIN:-}"
+if [[ -z "${NODE_EXE}" ]]; then
+  NODE_EXE="$(command -v node 2>/dev/null || true)"
+fi
+if [[ -z "${NODE_BIN:-}" && -n "${NODE_EXE}" ]] && command -v mise >/dev/null 2>&1; then
   RESOLVED_NODE="$(mise which node 2>/dev/null || true)"
   if [[ -n "${RESOLVED_NODE}" && -x "${RESOLVED_NODE}" ]]; then
     NODE_EXE="${RESOLVED_NODE}"

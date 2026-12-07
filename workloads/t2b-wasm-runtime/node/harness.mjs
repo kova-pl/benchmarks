@@ -163,6 +163,7 @@ async function wasmRun(options) {
   const passes = positiveInt(options, "passes", DEFAULT_PASSES)
   const rounds = positiveInt(options, "rounds", 5)
   const warmup = nonNegativeInt(options, "warmup", 2)
+  if (address + length > memory.buffer.byteLength) throw new Error("buffer exceeds linear memory")
   fillLinearMemory(memory, address, length)
 
   const call = () => callChecksum(instance.exports, address, length, passes, pointer64)
