@@ -234,11 +234,13 @@ def _proc_text(path: Path) -> str:
 
 class _LinuxUsage:
     source = "linux:wait4+procfs"
+    poll_interval = 0.005
 
     def __init__(self):
         self.rss_peak = 0
         self.orphans = {}
         self.root_io = {}
+        self.clock_ticks = os.sysconf("SC_CLK_TCK")
 
     def observe(self, group, root_exited):
         active = False
@@ -272,15 +274,18 @@ class _LinuxUsage:
                     if len(parent_group) >= 3 and parent_group[2] != str(group):
                         key = pid, fields[19]
                         observed = _parse_proc_io(_proc_text(path / "io"))
-                        if observed:
-                            self.orphans[key] = observed
+                        user_ticks = int(fields[11]) + int(fields[13])
+                        sys_ticks = int(fields[12]) + int(fields[14])
+                        self.orphans[key] = (observed, user_ticks, sys_ticks)
         return active
 
     def apply(self, sample, usage):
         sample.max_rss_kib = max(self.rss_peak, usage.ru_maxrss)
         for key, field_name in _LINUX_IO_FIELDS.items():
-            value = self.root_io.get(key, 0) + sum(item.get(key, 0) for item in self.orphans.values())
+            value = self.root_io.get(key, 0) + sum(io.get(key, 0) for io, _, _ in self.orphans.values())
             setattr(sample, field_name, value)
+        sample.cpu_user_ns += sum(user for _, user, _ in self.orphans.values()) * 10**9 // self.clock_ticks
+        sample.cpu_sys_ns += sum(sys for _, _, sys in self.orphans.values()) * 10**9 // self.clock_ticks
 
 
 class _DarwinRusageV4(ctypes.Structure):
@@ -301,6 +306,8 @@ class _DarwinRusageV4(ctypes.Structure):
 
 class _DarwinUsage:
     source = "macos:wait4"
+    # A parent may reap its child before we can read the child's exit record.
+    poll_interval = 0.001
 
     def __init__(self):
         self.records = {}
@@ -356,6 +363,8 @@ class _DarwinUsage:
             sample.peak_phys_kib = self.phys_peak // 1024
             sample.disk_read_bytes = sum(info.ri_diskio_bytesread for info in self.records.values())
             sample.disk_write_bytes = sum(info.ri_diskio_byteswritten for info in self.records.values())
+            sample.cpu_user_ns = max(sample.cpu_user_ns, sum(info.ri_user_time for info in self.records.values()))
+            sample.cpu_sys_ns = max(sample.cpu_sys_ns, sum(info.ri_system_time for info in self.records.values()))
 
 
 def _profile_posix(cmd, cwd, env, timeout, sample):
@@ -376,7 +385,7 @@ def _profile_posix(cmd, cwd, env, timeout, sample):
                 with suppress(ProcessLookupError):
                     os.killpg(proc.pid, signal.SIGKILL)
                 break
-            time.sleep(min(0.005, remaining))
+            time.sleep(min(observer.poll_interval, remaining))
         if sample.timed_out:
             os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
             observer.observe(proc.pid, root_exited=True)
