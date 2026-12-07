@@ -1,5 +1,8 @@
 # T2-B Wasm32 Runtime Benchmark
 
+Measured locally with Node.js V8; all four backends were available. Values
+are medians from the run recorded in `results.json`.
+
 - Host: `macOS-27.0.1-arm64-arm-64bit-Mach-O` / `arm64`
 - Node: `v26.4.0`
 - Kova: `kova 0.2.0 (stage1 self-hosted)`
