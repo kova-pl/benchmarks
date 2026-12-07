@@ -224,8 +224,8 @@ def write_metrics(path_value: Optional[str], payload: Dict[str, object], wall_ns
     path = Path(path_value)
     path.parent.mkdir(parents=True, exist_ok=True)
     metrics = {
-        "wall_ns": int(wall_ns),
-        "max_rss_kib": int(rss_kib),
+        "wall_ns": max(1, int(wall_ns)),
+        "max_rss_kib": max(1, int(rss_kib)),
         "elapsed_ns": int(payload.get("elapsed_ns") or wall_ns),
         "hash_mib_s": payload.get("hash_mib_s"),
         "phase_ns": payload.get("phase_ns", {}),
