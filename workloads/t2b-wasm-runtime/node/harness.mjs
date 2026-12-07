@@ -35,6 +35,14 @@ function positiveInt(options, name, fallback) {
   return value
 }
 
+function nonNegativeInt(options, name, fallback) {
+  const raw = options[name]
+  if (raw === undefined) return fallback
+  const value = Number(raw)
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`invalid --${name}: ${raw}`)
+  return value
+}
+
 function exportValue(value) {
   if (typeof value === "bigint") return value.toString()
   if (typeof value === "number") return value
@@ -154,7 +162,7 @@ async function wasmRun(options) {
   const length = positiveInt(options, "bytes", BUFFER_BYTES)
   const passes = positiveInt(options, "passes", DEFAULT_PASSES)
   const rounds = positiveInt(options, "rounds", 5)
-  const warmup = positiveInt(options, "warmup", 2)
+  const warmup = nonNegativeInt(options, "warmup", 2)
   fillLinearMemory(memory, address, length)
 
   const call = () => callChecksum(instance.exports, address, length, passes, pointer64)
@@ -190,7 +198,7 @@ async function jsBaseline(options) {
   const length = positiveInt(options, "bytes", BUFFER_BYTES)
   const passes = positiveInt(options, "passes", DEFAULT_PASSES)
   const rounds = positiveInt(options, "rounds", 5)
-  const warmup = positiveInt(options, "warmup", 2)
+  const warmup = nonNegativeInt(options, "warmup", 2)
   if (typeof imported.compute !== "function") throw new Error("JS baseline does not export compute")
   const fill = imported.fill
   const compute = imported.compute
