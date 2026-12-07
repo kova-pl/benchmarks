@@ -44,7 +44,12 @@ def build_dag(count: int) -> tuple[tuple[int, ...], ...]:
     dag.append((shared - 2, shared - 1))
     for i in range(shared + 1, count):
         diamond, role = divmod(i - shared - 1, 3)
-        parent = shared + 3 * ((diamond + 1) // 2)
+        hub = (diamond + 1) // 2
+        # Reuse the deepest hubs as the tier grows to bound repeated calls
+        # through chains of diamonds while increasing the package count.
+        if hub >= 7:
+            hub = 4 + (hub - 4) % 3
+        parent = shared + 3 * hub
         dag.append((parent,) if role < 2 else (i - 2, i - 1))
     return tuple(dag)
 

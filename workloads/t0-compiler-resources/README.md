@@ -1,6 +1,6 @@
 # Compiler resources
 
-Compare Kova, Rust, Go, and Zig on the same 10-, 50-, or 200-package dependency graph. Each graph has an executable that exercises every package. A shared package feeds a tree of diamond dependencies. Rust uses workspace crates, Go uses internal packages, Zig uses source modules, and Kova uses `keel.mod` and `.keel` sources.
+Compare Kova, Rust, Go, and Zig on the same 10-, 50-, or 200-package dependency graph. Each graph has an executable that exercises every package. A shared package feeds a tree of diamond dependencies, with at most eight dependency edges between the shared package and any downstream package. Rust uses workspace crates, Go uses internal packages, Zig uses source modules, and Kova uses `keel.mod` and `.keel` sources.
 
 ## Run
 

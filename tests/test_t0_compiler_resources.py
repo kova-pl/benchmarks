@@ -20,7 +20,7 @@ class TestWorkspace(unittest.TestCase):
         golden = {
             10: (5181000110847, 5181000110847, 5189000111047, 5385000115203),
             50: (594217049418529, 594217049418529, 594225049419369, 600277049899237),
-            200: (34137135844701105, 34137135844701105, 34137143844704345, 34226715871993413),
+            200: (11640700346482151, 11640700346482151, 11640708346485391, 11675368355827067),
         }
         for count, checksums in golden.items():
             with self.subTest(packages=count):
@@ -31,6 +31,10 @@ class TestWorkspace(unittest.TestCase):
                 self.assertTrue(all(dep < i for i, deps in enumerate(dag) for dep in deps))
                 self.assertNotIn(count - 1, {dep for deps in dag for dep in deps})
                 self.assertGreaterEqual(sum(shared in deps for deps in dag), 2)
+                depth = [0] * count
+                for i in range(shared + 1, count):
+                    depth[i] = 1 + max(depth[dep] for dep in dag[i])
+                self.assertLessEqual(max(depth), 8)
                 actual = tuple(bench.expected_checksum(count, s) for s in bench.SCENARIOS)
                 self.assertEqual(actual, checksums)
                 self.assertTrue(all(0 < value < 2**63 for value in actual))
