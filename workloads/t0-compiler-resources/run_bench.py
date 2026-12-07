@@ -105,10 +105,10 @@ def write_package(root: Path, lang: str, i: int, deps: tuple[int, ...], shared: 
             symbols = f"compute_{module}" + (", PUBLIC_BIAS" if dep == shared else "")
             lines.append(f"import {module}.{{{symbols}}}")
         functions = [
-            f"fn bias(seed: i64) -> i64 {{ {private} }}",
+            f"fn bias_{name}(seed: i64) -> i64 {{ {private} }}",
             f"pub fn compute_{name}(seed: i64) -> i64 {{",
         ]
-        expression = "    return seed * 3 + {index} + bias(seed)"
+        expression = "    return seed * 3 + {index} + " + f"bias_{name}(seed)"
         call = "compute_{module}(seed + {offset})"
         own_constant = imported_constant = "PUBLIC_BIAS"
         terminator = ""
