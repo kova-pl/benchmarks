@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 import time
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
@@ -480,9 +481,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="Compute one phase or the combined checksum.",
     )
     parser.add_argument("--hash-sha256", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--selftest", action="store_true", help="Verify SHA-256 and frozen checksum vectors.")
     args = parser.parse_args(argv)
 
     scale = SCALES[args.scale]
+    if args.selftest:
+        sizes = [0, 1, 55, 56, 63, 64, 65, 119, 120, 127, 128, 129]
+        rng = random.Random(12345)
+        sizes.extend(rng.randrange(0, 4096) for _ in range(6))
+        for size in sizes:
+            data = deterministic_bytes(size)
+            expected = hashlib.sha256(data).digest()
+            words = tuple(int.from_bytes(expected[i : i + 4], "big") for i in range(0, 32, 4))
+            if sha256_digest(data) != words:
+                print(f"SHA-256 mismatch at size {size}", file=sys.stderr)
+                return 1
+        phases, total = KNOWN_CHECKSUMS["small"] or ({}, 0)
+        if compute_checksums(SCALES["small"]) != phases:
+            print("small phase vector mismatch", file=sys.stderr)
+            return 1
+        if combine(phases["numeric"], phases["sort"], phases["hash"], phases["vm"]) != total:
+            print("small combined vector mismatch", file=sys.stderr)
+            return 1
+        print("ok")
+        return 0
     if args.phase == "numeric":
         value = compute_numeric(scale.numeric_rounds)
         print(f"0x{value:016x}")

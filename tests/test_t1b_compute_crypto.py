@@ -170,6 +170,15 @@ class TestT1bComputeCrypto(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.strip(), f"0x{expected:016x}")
 
+    def test_oracle_cli_selftest(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(SUITE / "oracle.py"), "--selftest"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), "ok")
+
     def test_matrix_registration_shape_if_present(self) -> None:
         matrix_path = REPO_ROOT / "configs" / "matrix.json"
         if not matrix_path.is_file():
