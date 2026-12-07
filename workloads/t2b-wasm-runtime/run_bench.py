@@ -349,6 +349,22 @@ def build_commands(
     return commands
 
 
+def display_command(command: Sequence[str]) -> list[str]:
+    rendered: list[str] = []
+    cwd = Path.cwd().resolve()
+    for part in command:
+        try:
+            path = Path(part).resolve()
+        except OSError:
+            rendered.append(part)
+            continue
+        if path.is_relative_to(cwd):
+            rendered.append(str(path.relative_to(cwd)))
+        else:
+            rendered.append(Path(part).name)
+    return rendered
+
+
 def build_backend(
     name: str,
     command_template: Sequence[str],
@@ -424,8 +440,14 @@ def build_backend(
                 statistics.median([sample["disk_block_write_bytes"] for sample in cold_samples])
             ),
             "disk_write_method": "max(workspace byte growth, child block writes)",
-            "cold_samples": cold_samples,
-            "warm_samples": warm_samples,
+            "cold_samples": [
+                {**sample, "command": display_command(sample["command"])}
+                for sample in cold_samples
+            ],
+            "warm_samples": [
+                {**sample, "command": display_command(sample["command"])}
+                for sample in warm_samples
+            ],
         },
     }
 
@@ -836,8 +858,8 @@ def build_report(
             "logical_cpus": os.cpu_count() or 1,
             "node_version": node_details.get("node", ""),
             "v8": node_details.get("v8", ""),
-            "node_path": str(node) if node else "",
-            "compiler_path": str(compiler) if compiler else "",
+            "node_path": Path(node).name if node else "",
+            "compiler_path": Path(compiler).name if compiler else "",
             "compiler_sha256": sha256_file(compiler) if compiler else "",
             "compiler_version": compiler_version,
             "git_head": git_value("rev-parse", "HEAD"),
