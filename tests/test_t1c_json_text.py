@@ -236,6 +236,32 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
         self.assertEqual(row["records"], 100)
         self.assertEqual(row["rounds"], 2)
 
+    def test_wrapper_abba_contract(self) -> None:
+        if not tool_available("rustc", "--version"):
+            self.skipTest("rustc not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            metrics = Path(tmp) / "metrics.json"
+            env = os.environ.copy()
+            env["KOVA_BENCH_METRICS_JSON"] = str(metrics)
+            env["BENCH_T1C_RECORDS"] = "100"
+            env["BENCH_T1C_ROUNDS"] = "1"
+            proc = subprocess.run(
+                ["/bin/bash", str(WORKLOAD / "run_rust.sh")],
+                cwd=REPO_ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            self.assertEqual(proc.stdout.strip().splitlines()[-1], "8784958006234690879")
+            data = json.loads(metrics.read_text(encoding="utf-8"))
+            self.assertEqual(data["checksum"], "8784958006234690879")
+            self.assertEqual(data["records"], 100)
+            self.assertEqual(data["rounds"], 1)
+            self.assertEqual(data["matched"], 79)
+            self.assertGreater(data["max_rss_kib"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
