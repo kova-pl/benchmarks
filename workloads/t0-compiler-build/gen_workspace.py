@@ -228,6 +228,7 @@ def write_zig_workspace(root: Path, count: int) -> None:
 
     for idx, deps in enumerate(dag):
         p = pkg_name(idx)
+        state_binding = "var" if deps else "const"
         lines = []
         for d in deps:
             dp = pkg_name(d)
@@ -240,7 +241,7 @@ def write_zig_workspace(root: Path, count: int) -> None:
             f"noinline fn bias_{p}() i64 {{ return 3; }}",
             "",
             f"pub fn compute(seed: i64) i64 {{",
-            f"    var st = S{idx:02d}State{{ .acc = seed * 3 + 7 + {idx} + bias_{p}(), .steps = 1 }};",
+            f"    {state_binding} st = S{idx:02d}State{{ .acc = seed * 3 + 7 + {idx} + bias_{p}(), .steps = 1 }};",
         ]
         for offset, d in enumerate(deps):
             lines.append(f"    st.acc += {pkg_name(d)}.compute(seed + {offset + 1});")
