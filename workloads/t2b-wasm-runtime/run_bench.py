@@ -159,18 +159,19 @@ def default_rustc() -> Optional[Path]:
     if explicit:
         candidate = Path(explicit).expanduser()
         if candidate.is_file():
-            return candidate.resolve()
+            return candidate.absolute()
     found = shutil.which("rustc")
     if not found:
         return None
-    if Path(found).name == "rustc":
+    if Path(found).stem.lower() == "rustc":
         try:
             resolved = run_capture(["rustup", "which", "rustc"], timeout=30).strip()
             if resolved and Path(resolved).is_file():
                 return Path(resolved).resolve()
         except ValueError:
             pass
-    return Path(found).resolve()
+    # rustup proxies dispatch on the executable name, including when symlinked.
+    return Path(found).absolute()
 
 
 def rust_target_available(rustc: Path) -> Optional[str]:
@@ -930,7 +931,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except FileNotFoundError:
         compiler = None
     node = args.node.resolve() if args.node else default_node()
-    rustc = args.rustc.resolve() if args.rustc else default_rustc()
+    rustc = args.rustc.absolute() if args.rustc else default_rustc()
     zig = args.zig.resolve() if args.zig else default_zig()
 
     work_context = (

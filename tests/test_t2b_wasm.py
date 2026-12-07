@@ -9,8 +9,10 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SUITE = REPO_ROOT / "workloads" / "t2b-wasm-runtime"
@@ -75,7 +77,7 @@ class TestOracle(unittest.TestCase):
 
     def test_parser_emits_signed_checksum(self) -> None:
         proc = subprocess.run(
-            ["python3", str(ORACLE)],
+            [sys.executable, str(ORACLE)],
             check=True,
             capture_output=True,
             text=True,
@@ -105,7 +107,7 @@ class TestLiveKovaWasm(unittest.TestCase):
             markdown_out = Path(tmp) / "report.md"
             proc = subprocess.run(
                 [
-                    "python3",
+                    sys.executable,
                     str(RUNNER),
                     "--compiler",
                     compiler,
@@ -168,13 +170,30 @@ class TestLiveKovaWasm(unittest.TestCase):
             )
 
     def test_shell_entrypoints_have_valid_syntax(self) -> None:
+        bash = shutil.which("bash")
+        if os.name == "nt" or not bash:
+            self.skipTest("POSIX shell wrappers require Bash")
         for script in (SUITE / "run_kova.sh", SUITE / "run_node.sh"):
             proc = subprocess.run(
-                ["/bin/bash", "-n", str(script)],
+                [bash, "-n", str(script)],
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+
+
+class TestToolDiscovery(unittest.TestCase):
+    def test_windows_rustup_proxy_finds_the_toolchain_compiler(self) -> None:
+        module = load_module(RUNNER, "t2b_runner_rustc_test")
+        with tempfile.TemporaryDirectory() as tmp:
+            proxy = Path(tmp) / "shims" / "rustc.EXE"
+            compiler = Path(tmp) / "rustc.exe"
+            compiler.touch()
+            with (patch.dict(os.environ, {"RUSTC_BIN": ""}),
+                  patch.object(module.shutil, "which", return_value=str(proxy)),
+                  patch.object(module, "run_capture", return_value=str(compiler)) as probe):
+                self.assertEqual(module.default_rustc(), compiler.resolve())
+                probe.assert_called_once_with(["rustup", "which", "rustc"], timeout=30)
 
 
 if __name__ == "__main__":
