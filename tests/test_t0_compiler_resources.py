@@ -1,5 +1,8 @@
 import importlib.util
+import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -62,6 +65,63 @@ class TestWorkspace(unittest.TestCase):
                             self.assertNotEqual(expected[target], baseline[target])
                             self.assertEqual(snapshot(root), expected)
                             target.write_bytes(baseline[target])
+
+
+class TestLiveBenchmark(unittest.TestCase):
+    def test_installed_compilers_match_oracle(self):
+        override = os.environ.get("KOVA_BIN")
+        if not override:
+            checkout = RUNNER.parents[3] / "keel-v044-main"
+            for build in ("build/macos-arm64-release", "build-unified", "build"):
+                candidate = checkout / build / "kova"
+                if candidate.is_file() and os.access(candidate, os.X_OK):
+                    override = str(candidate)
+                    break
+
+        languages = []
+        for lang in bench.LANGUAGES:
+            try:
+                if lang == "rust":
+                    bench.resolve_tool("cargo", lang)
+                    bench.resolve_tool("rustc", lang)
+                else:
+                    bench.resolve_tool(lang, lang, override if lang == "kova" else None)
+            except ValueError:
+                if lang == "kova" and override:
+                    raise
+            else:
+                languages.append(lang)
+        if not languages:
+            self.skipTest("no compiler toolchains available")
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "results.json"
+            markdown = Path(directory) / "results.md"
+            command = [
+                sys.executable, str(RUNNER), "--langs", ",".join(languages),
+                "--packages", "10", "--rounds", "1",
+                "--out-json", str(output), "--out-md", str(markdown),
+            ]
+            if override:
+                command.extend(["--kova", override])
+            result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["rounds"], 1)
+            self.assertIn("warm_noop", markdown.read_text(encoding="utf-8"))
+            rows = {(row["language"], row["scenario"]): row for row in report["results"]}
+            self.assertEqual(set(rows), {(lang, scenario) for lang in languages for scenario in bench.SCENARIOS})
+            for (lang, scenario), row in rows.items():
+                with self.subTest(language=lang, scenario=scenario):
+                    self.assertEqual(row["packages"], 10)
+                    self.assertEqual(row["checksum"], str(bench.expected_checksum(10, scenario)))
+                    for metric in ("wall_ms", "peak_rss_mb", "binary_kb"):
+                        self.assertGreater(row[metric], 0)
+                    for metric in ("build_dir_mb", "cache_dir_mb"):
+                        self.assertGreaterEqual(row[metric]["peak"], row[metric]["final"])
+                        self.assertGreaterEqual(row[metric]["final"], 0)
+                    self.assertGreaterEqual(row["disk_write_mb"], 0)
+                    self.assertEqual(row["disk_write_methods"], [row["rounds"][0]["disk_write_method"]])
 
 
 if __name__ == "__main__":
