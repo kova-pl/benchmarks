@@ -1,0 +1,8 @@
+pub const mod_info = Mod {
+    name: "t1b_compute_crypto",
+    fingerprint: 0x71b3_2210_70a5_a5a2,
+    version: "0.1.0",
+    kova: "0.4.4",
+    capabilities: [],
+    deps: .{},
+}
