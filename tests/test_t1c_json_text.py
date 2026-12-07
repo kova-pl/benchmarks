@@ -247,7 +247,7 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
         self.assertEqual(row["records"], 100)
         self.assertEqual(row["rounds"], 2)
 
-    def test_wrapper_abba_contract(self) -> None:
+    def test_abba_contract(self) -> None:
         if not tool_available("rustc", "--version"):
             self.skipTest("rustc not installed")
         with tempfile.TemporaryDirectory() as tmp:
@@ -256,8 +256,12 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
             env["KOVA_BENCH_METRICS_JSON"] = str(metrics)
             env["BENCH_T1C_RECORDS"] = "100"
             env["BENCH_T1C_ROUNDS"] = "1"
+            if os.name == "nt":
+                command = [sys.executable, str(WORKLOAD / "run_bench.py"), "--langs", "rust"]
+            else:
+                command = ["/bin/bash", str(WORKLOAD / "run_rust.sh")]
             proc = subprocess.run(
-                ["/bin/bash", str(WORKLOAD / "run_rust.sh")],
+                command,
                 cwd=REPO_ROOT,
                 env=env,
                 capture_output=True,
