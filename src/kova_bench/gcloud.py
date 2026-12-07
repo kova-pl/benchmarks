@@ -149,7 +149,7 @@ class GCloudRunner:
 
     def get_internal_ip(self, name: str, zone: str) -> str:
         if self.dry_run:
-            return "10.128.0.10"
+            return "192.0.2.10"
         res = self.exec(
             [
                 "gcloud",
