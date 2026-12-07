@@ -24,12 +24,36 @@ def _env_path(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
 
-def find_binary(names: Sequence[str]) -> Optional[str]:
+def find_binary(names: Sequence[str], probe: Sequence[str] = ("--version",)) -> Optional[str]:
+    for name in names:
+        explicit = os.environ.get(f"T1C_{name.upper()}_BIN")
+        if explicit and Path(explicit).is_file() and _binary_runs(explicit, probe):
+            return explicit
     for name in names:
         candidate = shutil.which(name)
-        if candidate:
+        if candidate and _binary_runs(candidate, probe):
             return candidate
+        mise_home = Path(os.environ.get("MISE_DATA_DIR", Path.home() / ".local" / "share" / "mise"))
+        installs = mise_home / "installs" / name
+        if installs.is_dir():
+            for version in sorted(installs.iterdir(), reverse=True):
+                candidate = version / name
+                if candidate.is_file() and _binary_runs(str(candidate), probe):
+                    return str(candidate)
     return None
+
+
+def _binary_runs(candidate: str, probe: Sequence[str] = ("--version",)) -> bool:
+    try:
+        proc = subprocess.run(
+            [candidate, *probe],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
 
 
 def find_kova(explicit: Optional[str]) -> Optional[str]:
@@ -50,7 +74,7 @@ def find_kova(explicit: Optional[str]) -> Optional[str]:
         ]
     )
     for candidate in candidates:
-        if Path(candidate).is_file() and os.access(candidate, os.X_OK):
+        if Path(candidate).is_file() and os.access(candidate, os.X_OK) and _binary_runs(candidate, ("help",)):
             return candidate
     for name in ("kova", "keelc"):
         found = shutil.which(name)
@@ -266,8 +290,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     tools = {
         "kova": find_kova(args.kova_bin),
         "rust": find_binary(["rustc"]),
-        "go": find_binary(["go"]),
-        "zig": find_binary(["zig"]),
+        "go": find_binary(["go"], ("version",)),
+        "zig": find_binary(["zig"], ("version",)),
         "node": find_binary(["node"]),
     }
     expected = oracle_result(args.records, args.rounds)
