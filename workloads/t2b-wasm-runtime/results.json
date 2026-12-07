@@ -1,0 +1,1534 @@
+{
+  "backends": [
+    {
+      "artifact": "artifacts/kova.wasm",
+      "build": {
+        "cold_disk_block_write_bytes": 0,
+        "cold_disk_workspace_growth_bytes": 4595,
+        "cold_disk_write_bytes": 4595,
+        "cold_ms": {
+          "max": 52.80625,
+          "median": 50.796625,
+          "min": 50.614292,
+          "samples": [
+            50.614292,
+            50.796625,
+            52.80625
+          ]
+        },
+        "cold_samples": [
+          {
+            "build_ms": 50.796625,
+            "build_ns": 50796625,
+            "command": [
+              "kova",
+              "build",
+              "workloads/t2b-wasm-runtime/kova/main.keel",
+              "--target=wasm32-unknown-unknown",
+              "--wasm-chunks=single",
+              "-O3",
+              "-o",
+              "kova.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 4595,
+            "disk_write_bytes": 4595,
+            "output_bytes": 4595
+          },
+          {
+            "build_ms": 50.614292,
+            "build_ns": 50614292,
+            "command": [
+              "kova",
+              "build",
+              "workloads/t2b-wasm-runtime/kova/main.keel",
+              "--target=wasm32-unknown-unknown",
+              "--wasm-chunks=single",
+              "-O3",
+              "-o",
+              "kova.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 4595,
+            "disk_write_bytes": 4595,
+            "output_bytes": 4595
+          },
+          {
+            "build_ms": 52.80625,
+            "build_ns": 52806250,
+            "command": [
+              "kova",
+              "build",
+              "workloads/t2b-wasm-runtime/kova/main.keel",
+              "--target=wasm32-unknown-unknown",
+              "--wasm-chunks=single",
+              "-O3",
+              "-o",
+              "kova.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 4595,
+            "disk_write_bytes": 4595,
+            "output_bytes": 4595
+          }
+        ],
+        "disk_write_method": "max(workspace byte growth, child block writes)",
+        "warm_disk_write_bytes": 4595,
+        "warm_ms": {
+          "max": 52.883208,
+          "median": 52.701458,
+          "min": 52.269625,
+          "samples": [
+            52.269625,
+            52.701458,
+            52.883208
+          ]
+        },
+        "warm_samples": [
+          {
+            "build_ms": 52.701458,
+            "build_ns": 52701458,
+            "command": [
+              "kova",
+              "build",
+              "workloads/t2b-wasm-runtime/kova/main.keel",
+              "--target=wasm32-unknown-unknown",
+              "--wasm-chunks=single",
+              "-O3",
+              "-o",
+              "kova.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 4595,
+            "disk_write_bytes": 4595
+          },
+          {
+            "build_ms": 52.883208,
+            "build_ns": 52883208,
+            "command": [
+              "kova",
+              "build",
+              "workloads/t2b-wasm-runtime/kova/main.keel",
+              "--target=wasm32-unknown-unknown",
+              "--wasm-chunks=single",
+              "-O3",
+              "-o",
+              "kova.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 4595,
+            "disk_write_bytes": 4595
+          },
+          {
+            "build_ms": 52.269625,
+            "build_ns": 52269625,
+            "command": [
+              "kova",
+              "build",
+              "workloads/t2b-wasm-runtime/kova/main.keel",
+              "--target=wasm32-unknown-unknown",
+              "--wasm-chunks=single",
+              "-O3",
+              "-o",
+              "kova.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 4595,
+            "disk_write_bytes": 4595
+          }
+        ]
+      },
+      "checksum": "4534571369389734676",
+      "cold_instantiate": {
+        "compile_ms": {
+          "max": 0.19729199999999913,
+          "median": 0.18687500000000057,
+          "min": 0.1577080000000013,
+          "samples": [
+            0.1577080000000013,
+            0.183917000000001,
+            0.18687500000000057,
+            0.19604200000000205,
+            0.19729199999999913
+          ]
+        },
+        "instantiate_ms": {
+          "max": 0.0546249999999997,
+          "median": 0.05312500000000142,
+          "min": 0.05150000000000077,
+          "samples": [
+            0.05150000000000077,
+            0.05154200000000131,
+            0.05312500000000142,
+            0.05337500000000084,
+            0.0546249999999997
+          ]
+        },
+        "rounds": 5,
+        "samples": [
+          {
+            "buffer_address": 131088,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.1577080000000013,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "keel_fn_main"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_kind"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_message"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_alloc_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_free_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_register_waker"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_wake"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_step"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.05154200000000131,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 4595,
+            "read_ms": 0.04824999999999946,
+            "runtime": "node-v8",
+            "total_ms": 0.25750000000000206,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 131088,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.19729199999999913,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "keel_fn_main"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_kind"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_message"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_alloc_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_free_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_register_waker"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_wake"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_step"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.0546249999999997,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 4595,
+            "read_ms": 0.07449999999999868,
+            "runtime": "node-v8",
+            "total_ms": 0.3264169999999975,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 131088,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.183917000000001,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "keel_fn_main"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_kind"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_message"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_alloc_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_free_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_register_waker"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_wake"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_step"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.05312500000000142,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 4595,
+            "read_ms": 0.08720899999999787,
+            "runtime": "node-v8",
+            "total_ms": 0.3242510000000003,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 131088,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.18687500000000057,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "keel_fn_main"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_kind"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_message"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_alloc_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_free_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_register_waker"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_wake"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_step"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.05337500000000084,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 4595,
+            "read_ms": 0.05387499999999967,
+            "runtime": "node-v8",
+            "total_ms": 0.2941250000000011,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 131088,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.19604200000000205,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "keel_fn_main"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_kind"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_last_trap_message"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_alloc_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_free_bytes"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_register_waker"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_wake"
+              },
+              {
+                "kind": "function",
+                "name": "keel_wasm_step"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.05150000000000077,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 4595,
+            "read_ms": 0.06745800000000202,
+            "runtime": "node-v8",
+            "total_ms": 0.31500000000000483,
+            "v8": "14.6.202.34-node.21"
+          }
+        ],
+        "total_ms": {
+          "max": 0.3264169999999975,
+          "median": 0.31500000000000483,
+          "min": 0.25750000000000206,
+          "samples": [
+            0.25750000000000206,
+            0.2941250000000011,
+            0.31500000000000483,
+            0.3242510000000003,
+            0.3264169999999975
+          ]
+        }
+      },
+      "execution": {
+        "execution_ms": {
+          "max": 51.944957999999986,
+          "median": 51.281791999999996,
+          "min": 51.05666599999998,
+          "samples": [
+            51.05666599999998,
+            51.13537500000001,
+            51.281791999999996,
+            51.79133300000001,
+            51.944957999999986
+          ]
+        },
+        "megabyte_passes_per_second": 312.00157747997577,
+        "megabytes_per_second": 327.1573661076431,
+        "processed_bytes": 16777216,
+        "rounds": 5,
+        "samples": [
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.79133300000001
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.281791999999996
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.05666599999998
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.944957999999986
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.13537500000001
+          }
+        ],
+        "warmup": 2
+      },
+      "footprint": {
+        "gzip9_bytes": 3065,
+        "gzip9_ratio": 0.6670293797606094,
+        "raw_bytes": 4595,
+        "sha256": "ccd9e0188a05845e9b147d8e3cedc20d178dbb19ca673176cbaba31ca5c07f14"
+      },
+      "language": "Kova",
+      "name": "kova",
+      "status": "ok",
+      "target": "wasm32-unknown-unknown"
+    },
+    {
+      "artifact": "artifacts/rust.wasm",
+      "build": {
+        "cold_disk_block_write_bytes": 0,
+        "cold_disk_workspace_growth_bytes": 1568,
+        "cold_disk_write_bytes": 1568,
+        "cold_ms": {
+          "max": 50.116375,
+          "median": 49.419208,
+          "min": 48.092,
+          "samples": [
+            48.092,
+            49.419208,
+            50.116375
+          ]
+        },
+        "cold_samples": [
+          {
+            "build_ms": 50.116375,
+            "build_ns": 50116375,
+            "command": [
+              "rustc",
+              "--target",
+              "wasm32-wasip1",
+              "-C",
+              "opt-level=3",
+              "-C",
+              "strip=symbols",
+              "--crate-type=cdylib",
+              "-C",
+              "panic=abort",
+              "-C",
+              "link-arg=--no-entry",
+              "workloads/t2b-wasm-runtime/rust/main.rs",
+              "-o",
+              "rust.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 1568,
+            "disk_write_bytes": 1568,
+            "output_bytes": 1568
+          },
+          {
+            "build_ms": 49.419208,
+            "build_ns": 49419208,
+            "command": [
+              "rustc",
+              "--target",
+              "wasm32-wasip1",
+              "-C",
+              "opt-level=3",
+              "-C",
+              "strip=symbols",
+              "--crate-type=cdylib",
+              "-C",
+              "panic=abort",
+              "-C",
+              "link-arg=--no-entry",
+              "workloads/t2b-wasm-runtime/rust/main.rs",
+              "-o",
+              "rust.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 1568,
+            "disk_write_bytes": 1568,
+            "output_bytes": 1568
+          },
+          {
+            "build_ms": 48.092,
+            "build_ns": 48092000,
+            "command": [
+              "rustc",
+              "--target",
+              "wasm32-wasip1",
+              "-C",
+              "opt-level=3",
+              "-C",
+              "strip=symbols",
+              "--crate-type=cdylib",
+              "-C",
+              "panic=abort",
+              "-C",
+              "link-arg=--no-entry",
+              "workloads/t2b-wasm-runtime/rust/main.rs",
+              "-o",
+              "rust.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 1568,
+            "disk_write_bytes": 1568,
+            "output_bytes": 1568
+          }
+        ],
+        "disk_write_method": "max(workspace byte growth, child block writes)",
+        "warm_disk_write_bytes": 1568,
+        "warm_ms": {
+          "max": 50.4175,
+          "median": 48.811125,
+          "min": 48.810625,
+          "samples": [
+            48.810625,
+            48.811125,
+            50.4175
+          ]
+        },
+        "warm_samples": [
+          {
+            "build_ms": 48.811125,
+            "build_ns": 48811125,
+            "command": [
+              "rustc",
+              "--target",
+              "wasm32-wasip1",
+              "-C",
+              "opt-level=3",
+              "-C",
+              "strip=symbols",
+              "--crate-type=cdylib",
+              "-C",
+              "panic=abort",
+              "-C",
+              "link-arg=--no-entry",
+              "workloads/t2b-wasm-runtime/rust/main.rs",
+              "-o",
+              "rust.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 1568,
+            "disk_write_bytes": 1568
+          },
+          {
+            "build_ms": 48.810625,
+            "build_ns": 48810625,
+            "command": [
+              "rustc",
+              "--target",
+              "wasm32-wasip1",
+              "-C",
+              "opt-level=3",
+              "-C",
+              "strip=symbols",
+              "--crate-type=cdylib",
+              "-C",
+              "panic=abort",
+              "-C",
+              "link-arg=--no-entry",
+              "workloads/t2b-wasm-runtime/rust/main.rs",
+              "-o",
+              "rust.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 1568,
+            "disk_write_bytes": 1568
+          },
+          {
+            "build_ms": 50.4175,
+            "build_ns": 50417500,
+            "command": [
+              "rustc",
+              "--target",
+              "wasm32-wasip1",
+              "-C",
+              "opt-level=3",
+              "-C",
+              "strip=symbols",
+              "--crate-type=cdylib",
+              "-C",
+              "panic=abort",
+              "-C",
+              "link-arg=--no-entry",
+              "workloads/t2b-wasm-runtime/rust/main.rs",
+              "-o",
+              "rust.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 1568,
+            "disk_write_bytes": 1568
+          }
+        ]
+      },
+      "checksum": "4534571369389734676",
+      "cold_instantiate": {
+        "compile_ms": {
+          "max": 0.17225000000000001,
+          "median": 0.14745899999999956,
+          "min": 0.13841700000000046,
+          "samples": [
+            0.13841700000000046,
+            0.13920899999999925,
+            0.14745899999999956,
+            0.15166699999999977,
+            0.17225000000000001
+          ]
+        },
+        "instantiate_ms": {
+          "max": 0.05262500000000081,
+          "median": 0.04616600000000126,
+          "min": 0.04025000000000034,
+          "samples": [
+            0.04025000000000034,
+            0.04333300000000051,
+            0.04616600000000126,
+            0.0470000000000006,
+            0.05262500000000081
+          ]
+        },
+        "rounds": 5,
+        "samples": [
+          {
+            "buffer_address": 1049600,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.15166699999999977,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.04616600000000126,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 1568,
+            "read_ms": 0.06654099999999907,
+            "runtime": "node-v8",
+            "total_ms": 0.2643740000000001,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1049600,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.14745899999999956,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.0470000000000006,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 1568,
+            "read_ms": 0.056125000000001535,
+            "runtime": "node-v8",
+            "total_ms": 0.2505840000000017,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1049600,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.13920899999999925,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.04333300000000051,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 1568,
+            "read_ms": 0.06404199999999882,
+            "runtime": "node-v8",
+            "total_ms": 0.24658399999999858,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1049600,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.13841700000000046,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.04025000000000034,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 1568,
+            "read_ms": 0.046834000000000486,
+            "runtime": "node-v8",
+            "total_ms": 0.22550100000000128,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1049600,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.17225000000000001,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.05262500000000081,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 1568,
+            "read_ms": 0.0649999999999995,
+            "runtime": "node-v8",
+            "total_ms": 0.2898750000000003,
+            "v8": "14.6.202.34-node.21"
+          }
+        ],
+        "total_ms": {
+          "max": 0.2898750000000003,
+          "median": 0.2505840000000017,
+          "min": 0.22550100000000128,
+          "samples": [
+            0.22550100000000128,
+            0.24658399999999858,
+            0.2505840000000017,
+            0.2643740000000001,
+            0.2898750000000003
+          ]
+        }
+      },
+      "execution": {
+        "execution_ms": {
+          "max": 51.782084,
+          "median": 51.66833300000002,
+          "min": 51.537874999999985,
+          "samples": [
+            51.537874999999985,
+            51.64075,
+            51.66833300000002,
+            51.70154200000002,
+            51.782084
+          ]
+        },
+        "megabyte_passes_per_second": 309.6674320806904,
+        "megabytes_per_second": 324.709837261442,
+        "processed_bytes": 16777216,
+        "rounds": 5,
+        "samples": [
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.537874999999985
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.64075
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.782084
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.70154200000002
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 51.66833300000002
+          }
+        ],
+        "warmup": 2
+      },
+      "footprint": {
+        "gzip9_bytes": 1493,
+        "gzip9_ratio": 0.9521683673469388,
+        "raw_bytes": 1568,
+        "sha256": "86a47683138ff74b0655d073773b960bbde64971fc3e4a86491d3669bc30c334"
+      },
+      "language": "Rust",
+      "name": "rust",
+      "status": "ok",
+      "target": "wasm32-wasip1"
+    },
+    {
+      "artifact": "artifacts/zig.wasm",
+      "build": {
+        "cold_disk_block_write_bytes": 0,
+        "cold_disk_workspace_growth_bytes": 706,
+        "cold_disk_write_bytes": 706,
+        "cold_ms": {
+          "max": 104.797541,
+          "median": 104.747375,
+          "min": 104.395667,
+          "samples": [
+            104.395667,
+            104.747375,
+            104.797541
+          ]
+        },
+        "cold_samples": [
+          {
+            "build_ms": 104.395667,
+            "build_ns": 104395667,
+            "command": [
+              "zig",
+              "build-exe",
+              "workloads/t2b-wasm-runtime/zig/main.zig",
+              "-target",
+              "wasm32-freestanding",
+              "-O",
+              "ReleaseFast",
+              "-fno-entry",
+              "--export-memory",
+              "-fstrip",
+              "--export=buffer_ptr",
+              "--export=buffer_len",
+              "--export=compute",
+              "-femit-bin=zig.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 706,
+            "disk_write_bytes": 706,
+            "output_bytes": 706
+          },
+          {
+            "build_ms": 104.797541,
+            "build_ns": 104797541,
+            "command": [
+              "zig",
+              "build-exe",
+              "workloads/t2b-wasm-runtime/zig/main.zig",
+              "-target",
+              "wasm32-freestanding",
+              "-O",
+              "ReleaseFast",
+              "-fno-entry",
+              "--export-memory",
+              "-fstrip",
+              "--export=buffer_ptr",
+              "--export=buffer_len",
+              "--export=compute",
+              "-femit-bin=zig.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 706,
+            "disk_write_bytes": 706,
+            "output_bytes": 706
+          },
+          {
+            "build_ms": 104.747375,
+            "build_ns": 104747375,
+            "command": [
+              "zig",
+              "build-exe",
+              "workloads/t2b-wasm-runtime/zig/main.zig",
+              "-target",
+              "wasm32-freestanding",
+              "-O",
+              "ReleaseFast",
+              "-fno-entry",
+              "--export-memory",
+              "-fstrip",
+              "--export=buffer_ptr",
+              "--export=buffer_len",
+              "--export=compute",
+              "-femit-bin=zig.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 706,
+            "disk_write_bytes": 706,
+            "output_bytes": 706
+          }
+        ],
+        "disk_write_method": "max(workspace byte growth, child block writes)",
+        "warm_disk_write_bytes": 706,
+        "warm_ms": {
+          "max": 114.186792,
+          "median": 112.6245,
+          "min": 103.516208,
+          "samples": [
+            103.516208,
+            112.6245,
+            114.186792
+          ]
+        },
+        "warm_samples": [
+          {
+            "build_ms": 103.516208,
+            "build_ns": 103516208,
+            "command": [
+              "zig",
+              "build-exe",
+              "workloads/t2b-wasm-runtime/zig/main.zig",
+              "-target",
+              "wasm32-freestanding",
+              "-O",
+              "ReleaseFast",
+              "-fno-entry",
+              "--export-memory",
+              "-fstrip",
+              "--export=buffer_ptr",
+              "--export=buffer_len",
+              "--export=compute",
+              "-femit-bin=zig.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 706,
+            "disk_write_bytes": 706
+          },
+          {
+            "build_ms": 112.6245,
+            "build_ns": 112624500,
+            "command": [
+              "zig",
+              "build-exe",
+              "workloads/t2b-wasm-runtime/zig/main.zig",
+              "-target",
+              "wasm32-freestanding",
+              "-O",
+              "ReleaseFast",
+              "-fno-entry",
+              "--export-memory",
+              "-fstrip",
+              "--export=buffer_ptr",
+              "--export=buffer_len",
+              "--export=compute",
+              "-femit-bin=zig.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 706,
+            "disk_write_bytes": 706
+          },
+          {
+            "build_ms": 114.186792,
+            "build_ns": 114186792,
+            "command": [
+              "zig",
+              "build-exe",
+              "workloads/t2b-wasm-runtime/zig/main.zig",
+              "-target",
+              "wasm32-freestanding",
+              "-O",
+              "ReleaseFast",
+              "-fno-entry",
+              "--export-memory",
+              "-fstrip",
+              "--export=buffer_ptr",
+              "--export=buffer_len",
+              "--export=compute",
+              "-femit-bin=zig.wasm"
+            ],
+            "disk_block_write_bytes": 0,
+            "disk_workspace_growth_bytes": 706,
+            "disk_write_bytes": 706
+          }
+        ]
+      },
+      "checksum": "4534571369389734676",
+      "cold_instantiate": {
+        "compile_ms": {
+          "max": 0.14808400000000077,
+          "median": 0.13937499999999936,
+          "min": 0.13208299999999973,
+          "samples": [
+            0.13208299999999973,
+            0.13475000000000037,
+            0.13937499999999936,
+            0.14479100000000145,
+            0.14808400000000077
+          ]
+        },
+        "instantiate_ms": {
+          "max": 0.04374999999999929,
+          "median": 0.0417500000000004,
+          "min": 0.03599999999999959,
+          "samples": [
+            0.03599999999999959,
+            0.0389999999999997,
+            0.0417500000000004,
+            0.04312499999999986,
+            0.04374999999999929
+          ]
+        },
+        "rounds": 5,
+        "samples": [
+          {
+            "buffer_address": 1048576,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.13937499999999936,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.04374999999999929,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 706,
+            "read_ms": 0.04520899999999983,
+            "runtime": "node-v8",
+            "total_ms": 0.22833399999999848,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1048576,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.14808400000000077,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.04312499999999986,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 706,
+            "read_ms": 0.07387500000000102,
+            "runtime": "node-v8",
+            "total_ms": 0.26508400000000165,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1048576,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.13475000000000037,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.0417500000000004,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 706,
+            "read_ms": 0.061916999999999334,
+            "runtime": "node-v8",
+            "total_ms": 0.2384170000000001,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1048576,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.13208299999999973,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.03599999999999959,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 706,
+            "read_ms": 0.046875,
+            "runtime": "node-v8",
+            "total_ms": 0.21495799999999932,
+            "v8": "14.6.202.34-node.21"
+          },
+          {
+            "buffer_address": 1048576,
+            "buffer_bytes": 1048576,
+            "checksum": "4534571369389734676",
+            "compile_ms": 0.14479100000000145,
+            "exports": [
+              {
+                "kind": "memory",
+                "name": "memory"
+              },
+              {
+                "kind": "function",
+                "name": "compute"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_len"
+              },
+              {
+                "kind": "function",
+                "name": "buffer_ptr"
+              }
+            ],
+            "imports": [],
+            "instantiate_ms": 0.0389999999999997,
+            "mode": "cold",
+            "node": "v26.4.0",
+            "passes": 16,
+            "raw_bytes": 706,
+            "read_ms": 0.07337500000000041,
+            "runtime": "node-v8",
+            "total_ms": 0.25716600000000156,
+            "v8": "14.6.202.34-node.21"
+          }
+        ],
+        "total_ms": {
+          "max": 0.26508400000000165,
+          "median": 0.2384170000000001,
+          "min": 0.21495799999999932,
+          "samples": [
+            0.21495799999999932,
+            0.22833399999999848,
+            0.2384170000000001,
+            0.25716600000000156,
+            0.26508400000000165
+          ]
+        }
+      },
+      "execution": {
+        "execution_ms": {
+          "max": 53.914916000000005,
+          "median": 53.464875000000006,
+          "min": 52.22024999999999,
+          "samples": [
+            52.22024999999999,
+            52.267708,
+            53.464875000000006,
+            53.68008299999997,
+            53.914916000000005
+          ]
+        },
+        "megabyte_passes_per_second": 299.2618985829481,
+        "megabytes_per_second": 313.79884456851335,
+        "processed_bytes": 16777216,
+        "rounds": 5,
+        "samples": [
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 52.267708
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 52.22024999999999
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 53.68008299999997
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 53.914916000000005
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 53.464875000000006
+          }
+        ],
+        "warmup": 2
+      },
+      "footprint": {
+        "gzip9_bytes": 445,
+        "gzip9_ratio": 0.6303116147308782,
+        "raw_bytes": 706,
+        "sha256": "aa9327c2a2bb89efd8beee8a4e921d673480cf85b3fdc97188691edb2cbd0b59"
+      },
+      "language": "Zig",
+      "name": "zig",
+      "status": "ok",
+      "target": "wasm32-freestanding"
+    },
+    {
+      "build": null,
+      "checksum": "4534571369389734676",
+      "cold_instantiate": null,
+      "execution": {
+        "execution_ms": {
+          "max": 1631.930542,
+          "median": 1626.0359169999992,
+          "min": 1583.69225,
+          "samples": [
+            1583.69225,
+            1623.8769579999998,
+            1626.0359169999992,
+            1631.5748749999998,
+            1631.930542
+          ]
+        },
+        "megabyte_passes_per_second": 9.839881046120833,
+        "megabytes_per_second": 10.317863107817198,
+        "processed_bytes": 16777216,
+        "rounds": 5,
+        "samples": [
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 1631.5748749999998
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 1631.930542
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 1623.8769579999998
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 1626.0359169999992
+          },
+          {
+            "checksum": "4534571369389734676",
+            "execution_ms": 1583.69225
+          }
+        ],
+        "warmup": 2
+      },
+      "footprint": {
+        "gzip9_bytes": 643,
+        "raw_bytes": 1283,
+        "script_bytes": 1283
+      },
+      "language": "JavaScript",
+      "name": "js",
+      "status": "ok"
+    }
+  ],
+  "config": {
+    "backends_requested": [
+      "kova",
+      "rust",
+      "zig",
+      "js"
+    ],
+    "buffer_bytes": 1048576,
+    "build_rounds": 3,
+    "exec_rounds": 5,
+    "expected_checksum": "4534571369389734676",
+    "instantiate_rounds": 5,
+    "passes": 16,
+    "warmup": 2,
+    "wasm_target": "wasm32-unknown-unknown"
+  },
+  "generated_at_utc": "2026-12-07T05:36:05+00:00",
+  "host": {
+    "compiler_path": "kova",
+    "compiler_sha256": "e7f8d483dbc4a01a4b670f96e0e73ced6d5e0df0625cbc6ed929035bcde23811",
+    "compiler_version": "kova 0.2.0 (stage1 self-hosted)",
+    "cpu": "Apple M2 Max",
+    "git_branch": "feat/bench-t2b-wasm",
+    "git_head": "a35c19d13acdc246ce63a292737aaba459acbca2",
+    "logical_cpus": 12,
+    "machine": "arm64",
+    "node_path": "node",
+    "node_version": "v26.4.0",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "v8": "14.6.202.34-node.21"
+  },
+  "schema": "kova.t2b-wasm-runtime.v1"
+}
