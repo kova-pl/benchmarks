@@ -33,6 +33,7 @@
     "jq",
     "numactl",
     "ca-certificates",
-    "binutils"
+    "binutils",
+    "openssl"
   ]
 }
