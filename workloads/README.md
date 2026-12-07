@@ -63,8 +63,10 @@ The last line printed to `stdout` is recorded as the deterministic output checks
 
 ### 5. `t0c-compiler-lsp` (`T0-C`: Self-hosted Compiler & Workspace LSP)
 
-- Migrated byte-for-byte from core `benchmarks/b13_compiler_lsp/` at
-  `281da163`.
+- Migrated from core `benchmarks/b13_compiler_lsp/` at `281da163`; the
+  `lsp_bench.mjs` client is preserved byte-for-byte, while `run.py`,
+  `test_run.py`, and the suite README were adapted for portability and
+  provenance (see `receipts/P-KOV-118-E01.md`).
 - `run.py` measures Stage-1 self-host compile wall time, LOC/s, Darwin peak
   RSS, KIR/object/binary sizes and checksums, compiler phase timings, and the
   self-link path.
