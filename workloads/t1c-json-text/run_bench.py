@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""Cross-platform runner for the T1-C JSON/text benchmark."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Dict, List, Optional, Sequence
+
+ROOT = Path(__file__).resolve().parent
+ORACLE = ROOT / "oracle.py"
+LANGS = ("kova", "rust", "go", "zig", "node")
+
+
+def _env_path(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
+def find_binary(names: Sequence[str]) -> Optional[str]:
+    for name in names:
+        candidate = shutil.which(name)
+        if candidate:
+            return candidate
+    return None
+
+
+def find_kova(explicit: Optional[str]) -> Optional[str]:
+    candidates: List[str] = []
+    if explicit:
+        candidates.append(explicit)
+    for var in ("KOVA_BIN", "KEEL_BIN"):
+        value = os.environ.get(var)
+        if value:
+            candidates.append(value)
+    candidates.extend(
+        [
+            str(ROOT.parent.parent / "keel" / "build" / "kova"),
+            str(ROOT.parent.parent / "keel" / "build" / "keelc"),
+            str(ROOT.parent.parent / "keel-v044-main" / "build" / "kova"),
+            str(ROOT.parent.parent / "keel-v044-main" / "build-unified" / "kova"),
+            str(ROOT.parent.parent / "keel-v044-main" / "build" / "keelc"),
+        ]
+    )
+    for candidate in candidates:
+        if Path(candidate).is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    for name in ("kova", "keelc"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def executable_cache_dir() -> Path:
+    configured = os.environ.get("BENCH_WORK_ROOT")
+    candidates: List[Path] = []
+    if configured:
+        candidates.append(Path(configured) / "work" / "bin-cache")
+    if os.environ.get("HOME"):
+        candidates.append(Path(os.environ["HOME"]) / ".cache" / "kova-bench" / "bin-cache")
+    candidates.extend([Path(tempfile.gettempdir()) / "kova-bench-bin-cache", ROOT / ".bench-cache"])
+    for candidate in candidates:
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / f".probe_{os.getpid()}"
+            probe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            probe.chmod(0o755)
+            if os.access(probe, os.X_OK):
+                probe.unlink(missing_ok=True)
+                return candidate
+        except OSError:
+            continue
+    raise RuntimeError("No executable scratch directory available")
+
+
+def needs_rebuild(source_files: Sequence[Path], output: Path) -> bool:
+    if not output.is_file():
+        return True
+    output_mtime = output.stat().st_mtime
+    return any(path.stat().st_mtime > output_mtime for path in source_files if path.is_file())
+
+
+def compile_kova(compiler: str, cache: Path, tag: str) -> Path:
+    output = cache / f"t1c_kova_{tag}"
+    source = ROOT / "kova" / "main.keel"
+    if not needs_rebuild([source, Path(compiler)], output):
+        return output
+    staging = cache / f"t1c_kova_ws_{tag}"
+    src_dir = staging / "src"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    (staging / "mod.kova").unlink(missing_ok=True)
+    shutil.copyfile(source, src_dir / "main.kova")
+    command = [compiler, "build", str(src_dir / "main.kova"), "-O3", "-o", str(output)]
+    subprocess.run(command, check=True)
+    return output
+
+
+def compile_rust(rustc: str, cache: Path) -> Path:
+    output = cache / "t1c_rust"
+    source = ROOT / "rust" / "main.rs"
+    if needs_rebuild([source, Path(rustc)], output):
+        subprocess.run(
+            [rustc, "--edition=2021", "-C", "opt-level=3", "-C", "debuginfo=0", str(source), "-o", str(output)],
+            check=True,
+        )
+    return output
+
+
+def compile_go(go: str, cache: Path) -> Path:
+    output = cache / "t1c_go"
+    source = ROOT / "go" / "main.go"
+    if needs_rebuild([source, Path(go)], output):
+        env = os.environ.copy()
+        env.setdefault("GOCACHE", str(cache / "go-cache"))
+        env["CGO_ENABLED"] = "0"
+        env["GOTOOLCHAIN"] = "local"
+        subprocess.run(
+            [go, "build", "-trimpath", "-ldflags=-s -w", "-o", str(output), str(source)],
+            check=True,
+            env=env,
+        )
+    return output
+
+
+def compile_zig(zig: str, cache: Path) -> Path:
+    output = cache / "t1c_zig"
+    source = ROOT / "zig" / "main.zig"
+    if needs_rebuild([source, Path(zig)], output):
+        env = os.environ.copy()
+        env.setdefault("ZIG_LOCAL_CACHE_DIR", str(cache / "zig-cache" / "local"))
+        env.setdefault("ZIG_GLOBAL_CACHE_DIR", str(cache / "zig-cache" / "global"))
+        subprocess.run(
+            [zig, "build-exe", str(source), "-OReleaseFast", f"-femit-bin={output}"],
+            check=True,
+            env=env,
+        )
+    return output
+
+
+def target_command(lang: str, cache: Path, binary: Optional[str]) -> Optional[List[str]]:
+    if lang == "node":
+        node = binary or find_binary(["node"])
+        if not node:
+            return None
+        return [node, str(ROOT / "node" / "main.mjs")]
+    if lang == "kova":
+        if not binary:
+            return None
+        return [str(compile_kova(binary, cache, os.environ.get("BENCH_TAG", "HEAD")))]
+    if lang == "rust":
+        if not binary:
+            return None
+        return [str(compile_rust(binary, cache))]
+    if lang == "go":
+        if not binary:
+            return None
+        return [str(compile_go(binary, cache))]
+    if lang == "zig":
+        if not binary:
+            return None
+        return [str(compile_zig(binary, cache))]
+    return None
+
+
+def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
+    runner = (
+        "import json, os, resource, subprocess, sys, time\n"
+        "meta = sys.argv[1]\n"
+        "cmd = sys.argv[2:]\n"
+        "start = time.perf_counter_ns()\n"
+        "proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)\n"
+        "wall = time.perf_counter_ns() - start\n"
+        "usage = resource.getrusage(resource.RUSAGE_CHILDREN)\n"
+        "rss = usage.ru_maxrss\n"
+        "rss = rss // 1024 if sys.platform == 'darwin' else rss\n"
+        "open(meta, 'w', encoding='utf-8').write(json.dumps({'wall_ns': wall, 'max_rss_kib': rss}))\n"
+        "sys.stdout.write(proc.stdout)\n"
+        "sys.stderr.write(proc.stderr)\n"
+        "sys.exit(proc.returncode)\n"
+    )
+    with tempfile.NamedTemporaryFile(prefix="t1c_meta_", suffix=".json", delete=False) as handle:
+        meta_path = handle.name
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", runner, meta_path, *command],
+            text=True,
+            capture_output=True,
+            timeout=timeout,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"command failed ({proc.returncode}): {' '.join(command)}\n{proc.stderr}"
+            )
+        meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+        output = proc.stdout
+    finally:
+        Path(meta_path).unlink(missing_ok=True)
+
+    lines = [line for line in output.splitlines() if line.strip()]
+    checksum = lines[-1].strip() if lines else ""
+    metrics: Dict[str, object] = {}
+    if lines and lines[0].startswith("METRICS "):
+        try:
+            metrics = json.loads(lines[0][len("METRICS "):])
+        except json.JSONDecodeError as error:
+            raise RuntimeError(f"invalid METRICS line: {lines[0]}: {error}") from error
+
+    wall_ns = int(metrics.get("wall_ns", 0) or 0)
+    if wall_ns <= 0:
+        wall_ns = int(meta["wall_ns"])
+    records = int(metrics.get("records", 0) or 0)
+    rounds = int(metrics.get("rounds", 0) or 0)
+    matched = int(metrics.get("matched", 0) or 0)
+    input_bytes = int(metrics.get("input_bytes", 0) or 0)
+    secs = wall_ns / 1_000_000_000 if wall_ns > 0 else 0
+    metrics.update(
+        {
+            "wall_ns": wall_ns,
+            "max_rss_kib": int(meta["max_rss_kib"]),
+            "records": records,
+            "rounds": rounds,
+            "matched": matched,
+            "input_bytes": input_bytes,
+            "records_per_sec": (records * rounds) / secs if secs > 0 else 0,
+            "matched_per_sec": matched / secs if secs > 0 else 0,
+            "mi_b_per_sec": input_bytes / (1024.0 * 1024.0) / secs if secs > 0 else 0,
+            "checksum": checksum,
+        }
+    )
+    return metrics
+
+
+def oracle_result(records: int, rounds: int) -> Dict[str, object]:
+    proc = subprocess.run(
+        [sys.executable, str(ORACLE), "--records", str(records), "--rounds", str(rounds), "--json"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(proc.stdout)
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Run the T1-C JSON/text benchmark across available toolchains.")
+    parser.add_argument("--records", type=int, default=int(_env_path("BENCH_T1C_RECORDS", "10000")))
+    parser.add_argument("--rounds", type=int, default=int(_env_path("BENCH_T1C_ROUNDS", "5")))
+    parser.add_argument("--langs", default=_env_path("BENCH_T1C_LANGS", ",".join(LANGS)))
+    parser.add_argument("--json", action="store_true", help="emit one JSON object instead of a table")
+    parser.add_argument("--metrics-json", type=Path, help="write aggregate metrics to this path")
+    parser.add_argument("--kova-bin", default=None)
+    parser.add_argument("--timeout", type=float, default=300.0)
+    parser.add_argument("--keep-going", action="store_true", help="continue after a toolchain failure")
+    args = parser.parse_args(argv)
+    if args.records < 1 or args.rounds < 1:
+        parser.error("--records and --rounds must be >= 1")
+
+    cache = executable_cache_dir()
+    tools = {
+        "kova": find_kova(args.kova_bin),
+        "rust": find_binary(["rustc"]),
+        "go": find_binary(["go"]),
+        "zig": find_binary(["zig"]),
+        "node": find_binary(["node"]),
+    }
+    expected = oracle_result(args.records, args.rounds)
+    expected_checksum = str(expected["checksum"])
+    requested = [lang.strip() for lang in args.langs.split(",") if lang.strip()]
+    unknown = [lang for lang in requested if lang not in LANGS]
+    if unknown:
+        parser.error(f"unknown language(s): {', '.join(unknown)}")
+
+    rows: List[Dict[str, object]] = []
+    failures: List[str] = []
+    for lang in requested:
+        binary = tools[lang]
+        if not binary:
+            failures.append(f"{lang}: toolchain not found")
+            if args.keep_going:
+                continue
+            break
+        try:
+            command = target_command(lang, cache, binary)
+            if command is None:
+                raise RuntimeError("could not build target command")
+            metrics = measure(command + ["--records", str(args.records), "--rounds", str(args.rounds)], args.timeout)
+            if metrics["checksum"] != expected_checksum:
+                raise RuntimeError(f"checksum mismatch: got {metrics['checksum']}, expected {expected_checksum}")
+            metrics["lang"] = lang
+            metrics["toolchain"] = binary
+            metrics["expected_checksum"] = expected_checksum
+            metrics["triangle"] = {
+                "matched": expected["matched"],
+                "input_bytes": expected["input_bytes"],
+                "output_bytes": expected["output_bytes"],
+            }
+            rows.append(metrics)
+        except Exception as error:
+            failures.append(f"{lang}: {error}")
+            if not args.keep_going:
+                break
+
+    payload = {
+        "records": args.records,
+        "rounds": args.rounds,
+        "expected_checksum": expected_checksum,
+        "oracle": expected,
+        "platform": platform.platform(),
+        "results": rows,
+        "failures": failures,
+    }
+    if args.metrics_json:
+        args.metrics_json.parent.mkdir(parents=True, exist_ok=True)
+        args.metrics_json.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    if args.json:
+        print(json.dumps(payload, sort_keys=True))
+    else:
+        print(f"T1-C JSON/text: {args.records} records x {args.rounds} rounds, checksum {expected_checksum}")
+        print(f"{'lang':<6} {'wall_ms':>9} {'rss_MiB':>9} {'rec/s':>12} {'matched/s':>11} {'MiB/s':>9}")
+        for row in rows:
+            print(
+                f"{row['lang']:<6} {row['wall_ns'] / 1e6:9.2f} {row['max_rss_kib'] / 1024:9.2f} "
+                f"{row['records_per_sec']:12.0f} {row['matched_per_sec']:11.0f} {row['mi_b_per_sec']:9.2f}"
+            )
+        for failure in failures:
+            print(f"skip {failure}", file=sys.stderr)
+    return 0 if rows and not failures else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
