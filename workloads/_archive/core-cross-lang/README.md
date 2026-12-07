@@ -62,10 +62,12 @@ On Linux, `--conns 50000,100000,500000,1000000` requests the high-density matrix
 - Source repository commit: `281da163028bd9f989a53b0c2fe876668db90821`
 - Source prefix: `benchmarks/cross_lang/`
 - Destination prefix: `workloads/_archive/core-cross-lang/`
-- `results.json` and `results.md` are byte-identical to the source commit.
-  They retain the original `git_head_sha`, `keelc_sha256`,
-  `libkeel_rt_sha256`, standard-library tree hashes, platform/CPU details,
-  round counts, and timestamps.
+- `results.json` and `results.md` preserve the original `git_head_sha`,
+  `keelc_sha256`, `libkeel_rt_sha256`, standard-library tree hashes,
+  platform/CPU details, round counts, timestamps, per-round measurements, and
+  summaries. The only edit replaces two absolute Xcode toolchain paths with
+  the `<xcode-toolchain>` placeholder; the Markdown report's embedded JSON
+  SHA-256 was updated to the sanitized JSON bytes.
 - The `order/` codec is preserved as the single archived copy of the shared
   order wire format. B3 source files remain byte-identical and are staged next
   to this codec by the B3 validation test.

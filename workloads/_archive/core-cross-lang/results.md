@@ -23,7 +23,7 @@ Apple M2 Max · 12 logical CPUs · 64 GiB RAM · macOS 27.0.1 (26A434)
 }
 ```
 
-Report JSON SHA-256 `f2f87be250a2c59d9da9fb32e006995d4db3612a139b8f283b534b21ad1de607`
+Report JSON SHA-256 `b44f6a3c8f544fe8aed7d40ba34ffb222f7546bf3bf089fee33e3bd70f304c9b`
 
 ## B1 · Four-worker MPMC fan-in
 
