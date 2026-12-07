@@ -72,6 +72,25 @@ class TestWorkspace(unittest.TestCase):
 
 
 class TestLiveBenchmark(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "requires Windows Job Objects")
+    def test_windows_job_counts_child_peak_commit_and_writes(self):
+        child = (
+            "from pathlib import Path; data = bytearray(32 * 1024**2); "
+            "Path('artifact').write_bytes(data)"
+        )
+        parent = "import subprocess, sys; subprocess.run([sys.executable, '-c', sys.argv[1]], check=True)"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / "cache"
+            cache.mkdir()
+            build = bench.Build([sys.executable, "-c", parent, child], root, root, cache,
+                                root / "artifact", os.environ.copy())
+            sample = bench.measure_build(build)
+
+        self.assertEqual(sample["disk_write_method"], "windows_job_write_transfer")
+        self.assertGreaterEqual(sample["disk_write_counter_mb"], 32)
+        self.assertGreaterEqual(sample["peak_job_commit_mb"], 32)
+
     def test_installed_compilers_match_oracle(self):
         override = os.environ.get("KOVA_BIN")
         if not override:
@@ -125,6 +144,10 @@ class TestLiveBenchmark(unittest.TestCase):
                         self.assertGreaterEqual(row[metric]["final"], 0)
                     self.assertGreaterEqual(row["disk_write_mb"], 0)
                     self.assertEqual(row["disk_write_methods"], [row["rounds"][0]["disk_write_method"]])
+                    if os.name == "nt":
+                        self.assertGreater(row["peak_job_commit_mb"], 0)
+                    else:
+                        self.assertIsNone(row["peak_job_commit_mb"])
 
 
 if __name__ == "__main__":

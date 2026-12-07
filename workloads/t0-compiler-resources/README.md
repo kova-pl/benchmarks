@@ -37,6 +37,7 @@ JSON includes one row per language, tier, and scenario. Each numeric field is th
 | --- | --- |
 | `wall_ms` | Monotonic elapsed time of the build command in milliseconds |
 | `peak_rss_mb` | Maximum sampled sum of resident memory across the build tree, with an available per-process high-water mark used as a floor |
+| `peak_job_commit_mb` | Kernel-reported peak committed memory for the Windows Job Object, available when job measurement succeeds for every round |
 | `build_dir_mb`, `cache_dir_mb` | Peak sampled and final logical file bytes in each tree, with hard links deduplicated within each tree when file identities are available |
 | `disk_write_mb` | Native write counter or filesystem growth estimate, annotated with the source for each round |
 | `binary_kb` | Size of the final executable |

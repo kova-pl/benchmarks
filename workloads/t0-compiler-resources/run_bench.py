@@ -401,6 +401,7 @@ class BuildSamples:
     def __init__(self, build: Build):
         self.build = build
         self.peak_rss = 0
+        self.peak_job_commit = None
         self.build_peak, self.cache_peak, self.initial_bytes = self.footprint()
         self.fs_growth = 0
 
@@ -533,6 +534,24 @@ def measure_posix(build: Build, log, samples: BuildSamples) -> tuple[int, int, i
             worker.join()
 
 
+class WindowsJobBasicLimits(ctypes.Structure):
+    _fields_ = [
+        ("process_time_limit", ctypes.c_int64), ("job_time_limit", ctypes.c_int64),
+        ("flags", ctypes.c_uint32), ("minimum_working_set", ctypes.c_size_t),
+        ("maximum_working_set", ctypes.c_size_t), ("active_process_limit", ctypes.c_uint32),
+        ("affinity", ctypes.c_size_t), ("priority_class", ctypes.c_uint32),
+        ("scheduling_class", ctypes.c_uint32),
+    ]
+
+
+class WindowsJobExtendedLimits(ctypes.Structure):
+    _fields_ = [
+        ("basic", WindowsJobBasicLimits), ("io", ctypes.c_uint64 * 6),
+        ("process_memory_limit", ctypes.c_size_t), ("job_memory_limit", ctypes.c_size_t),
+        ("peak_process_memory", ctypes.c_size_t), ("peak_job_memory", ctypes.c_size_t),
+    ]
+
+
 class WindowsJob:
     def __init__(self):
         from ctypes import wintypes as w
@@ -615,6 +634,12 @@ class WindowsJob:
             return io[4], "windows_process_write_transfer"
         return None, "windows_process_write_transfer"
 
+    def peak_commit(self) -> int | None:
+        limits = WindowsJobExtendedLimits()
+        if self.assigned and self.query(self.job, 9, ctypes.byref(limits), ctypes.sizeof(limits), None):
+            return limits.peak_job_memory
+        return None
+
 
 def measure_windows(build: Build, log, samples: BuildSamples) -> tuple[int, int, int | None, str]:
     import _winapi
@@ -661,6 +686,7 @@ def measure_windows(build: Build, log, samples: BuildSamples) -> tuple[int, int,
         worker.join()
         job.rss()
         samples.peak_rss = max(samples.peak_rss, job.peak_process)
+        samples.peak_job_commit = job.peak_commit()
         writes, method = job.written()
         return _winapi.GetExitCodeProcess(root), wall_ns, writes, method
     finally:
@@ -692,6 +718,7 @@ def measure_build(build: Build) -> dict:
     return {
         "wall_ms": wall_ns / 1_000_000,
         "peak_rss_mb": samples.peak_rss / MIB,
+        "peak_job_commit_mb": samples.peak_job_commit / MIB if samples.peak_job_commit is not None else None,
         "build_dir_mb": {"peak": samples.build_peak / MIB, "final": build_final / MIB},
         "cache_dir_mb": {"peak": samples.cache_peak / MIB, "final": cache_final / MIB},
         "disk_write_mb": writes / MIB,
@@ -740,6 +767,8 @@ def summarize(samples: list[dict]) -> dict:
     values = {}
     for key in ("wall_ms", "peak_rss_mb", "disk_write_mb", "binary_kb"):
         values[key] = statistics.median(sample[key] for sample in samples)
+    commits = [sample["peak_job_commit_mb"] for sample in samples]
+    values["peak_job_commit_mb"] = statistics.median(commits) if all(value is not None for value in commits) else None
     for key in ("build_dir_mb", "cache_dir_mb"):
         values[key] = {kind: statistics.median(sample[key][kind] for sample in samples)
                        for kind in ("peak", "final")}
@@ -757,16 +786,18 @@ def markdown(report: dict) -> str:
         "",
         "Values are medians. Memory and footprint use MiB, and executable size uses KiB.",
         "",
-        "| Language | Packages | Scenario | Wall ms | Peak RSS | Build peak / final | "
+        "| Language | Packages | Scenario | Wall ms | Peak RSS | Peak job commit | Build peak / final | "
         "Cache peak / final | Write MiB | Write method(s) | Binary KiB | Checksum |",
-        "| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |",
+        "| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |",
     ]
     for row in report["results"]:
         build, cache = row["build_dir_mb"], row["cache_dir_mb"]
         methods = ", ".join(row["disk_write_methods"])
+        commit = row["peak_job_commit_mb"]
+        commit_text = f"{commit:.3f}" if commit is not None else "—"
         lines.append(
             f'| {row["language"]} | {row["packages"]} | {row["scenario"]} | {row["wall_ms"]:.3f} | '
-            f'{row["peak_rss_mb"]:.3f} | {build["peak"]:.3f} / {build["final"]:.3f} | '
+            f'{row["peak_rss_mb"]:.3f} | {commit_text} | {build["peak"]:.3f} / {build["final"]:.3f} | '
             f'{cache["peak"]:.3f} / {cache["final"]:.3f} | {row["disk_write_mb"]:.3f} | '
             f'{methods} | {row["binary_kb"]:.3f} | `{row["checksum"]}` |'
         )
