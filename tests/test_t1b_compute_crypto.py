@@ -170,6 +170,18 @@ class TestT1bComputeCrypto(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.strip(), f"0x{expected:016x}")
 
+    def test_matrix_registration_shape_if_present(self) -> None:
+        matrix_path = REPO_ROOT / "configs" / "matrix.json"
+        if not matrix_path.is_file():
+            self.skipTest("matrix not present")
+        matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
+        existing = [shard for shard in matrix.get("shards", []) if shard.get("id") == "t1b-compute-crypto"]
+        if existing:
+            entry = existing[0]
+            self.assertEqual(entry["tier"], "T1")
+            self.assertEqual(entry["phase"], "t0-t2")
+            self.assertEqual(entry["languages"], ["kova", "rust", "go", "zig", "node"])
+
 
 if __name__ == "__main__":
     unittest.main()
