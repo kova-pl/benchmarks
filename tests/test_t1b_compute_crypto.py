@@ -129,8 +129,13 @@ class TestT1bComputeCrypto(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
             report = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(report["failures"], [])
+            self.assertEqual(report["expected"], f"0x{self.known['small'][1]:016x}")
             observed = {row["language"] for row in report["results"]}
             self.assertEqual(observed, set(name for name, present in available.items() if present))
+            for row in report["results"]:
+                self.assertEqual(row["checksum"], report["expected"])
+                if isinstance(row.get("phase_ns"), dict) and row["phase_ns"]:
+                    self.assertGreater(sum(int(value) for value in row["phase_ns"].values()), 0)
 
     def test_runner_oracle_only(self) -> None:
         expected = self.known["small"][1]
