@@ -12,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from typing import Dict, List, Optional, Sequence
 
 ROOT = Path(__file__).resolve().parent
@@ -88,8 +87,7 @@ def executable_cache_dir() -> Path:
     candidates: List[Path] = []
     if configured:
         candidates.append(Path(configured) / "work" / "bin-cache")
-    if os.environ.get("HOME"):
-        candidates.append(Path(os.environ["HOME"]) / ".cache" / "kova-bench" / "bin-cache")
+    candidates.append(Path.home() / ".cache" / "kova-bench" / "bin-cache")
     candidates.extend([Path(tempfile.gettempdir()) / "kova-bench-bin-cache", ROOT / ".bench-cache"])
     for candidate in candidates:
         try:
@@ -112,8 +110,12 @@ def needs_rebuild(source_files: Sequence[Path], output: Path) -> bool:
     return any(path.stat().st_mtime > output_mtime for path in source_files if path.is_file())
 
 
+def executable_name(base: str) -> str:
+    return f"{base}.exe" if os.name == "nt" else base
+
+
 def compile_kova(compiler: str, cache: Path, tag: str) -> Path:
-    output = cache / f"t1c_kova_{tag}"
+    output = cache / executable_name(f"t1c_kova_{tag}")
     source = ROOT / "kova" / "main.keel"
     if not needs_rebuild([source, Path(compiler)], output):
         return output
@@ -128,7 +130,7 @@ def compile_kova(compiler: str, cache: Path, tag: str) -> Path:
 
 
 def compile_rust(rustc: str, cache: Path) -> Path:
-    output = cache / "t1c_rust"
+    output = cache / executable_name("t1c_rust")
     source = ROOT / "rust" / "main.rs"
     if needs_rebuild([source, Path(rustc)], output):
         subprocess.run(
@@ -139,7 +141,7 @@ def compile_rust(rustc: str, cache: Path) -> Path:
 
 
 def compile_go(go: str, cache: Path) -> Path:
-    output = cache / "t1c_go"
+    output = cache / executable_name("t1c_go")
     source = ROOT / "go" / "main.go"
     if needs_rebuild([source, Path(go)], output):
         env = os.environ.copy()
@@ -155,7 +157,7 @@ def compile_go(go: str, cache: Path) -> Path:
 
 
 def compile_zig(zig: str, cache: Path) -> Path:
-    output = cache / "t1c_zig"
+    output = cache / executable_name("t1c_zig")
     source = ROOT / "zig" / "main.zig"
     if needs_rebuild([source, Path(zig)], output):
         env = os.environ.copy()
@@ -265,7 +267,7 @@ def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
             "input_bytes": input_bytes,
             "records_per_sec": (records * rounds) / secs if secs > 0 else 0,
             "matched_per_sec": matched / secs if secs > 0 else 0,
-            "mi_b_per_sec": input_bytes / (1024.0 * 1024.0) / secs if secs > 0 else 0,
+            "mi_b_per_sec": input_bytes * rounds / (1024.0 * 1024.0) / secs if secs > 0 else 0,
             "checksum": checksum,
         }
     )

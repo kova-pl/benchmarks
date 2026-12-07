@@ -296,6 +296,15 @@ fn arg_value(name: String, fallback: i64) -> i64 {
 }
 
 fn main() -> i64 {
+    let probe = arg_value("--parser-self-test", -1)
+    if probe >= 0 {
+        let malformed = "{\"id\":1,\"tenant\":"
+        let _parsed = read_record(malformed) catch {
+            return 0
+        }
+        return 4
+    }
+
     let records = arg_value("--records", DEFAULT_RECORDS)
     let rounds = arg_value("--rounds", DEFAULT_ROUNDS)
     if records < 1 || rounds < 1 {

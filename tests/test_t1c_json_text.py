@@ -86,6 +86,16 @@ def run_json(*args: str, timeout: float = 300.0) -> dict:
     return json.loads(proc.stdout)
 
 
+def run_kova_self_test(kova: str, timeout: float = 120.0) -> subprocess.CompletedProcess:
+    cache = Path(tempfile.gettempdir()) / "t1c-kova-self-test"
+    cache.mkdir(parents=True, exist_ok=True)
+    source = cache / "main.kova"
+    shutil.copyfile(WORKLOAD / "kova" / "main.keel", source)
+    binary = cache / ("t1c_kova_self_test.exe" if os.name == "nt" else "t1c_kova_self_test")
+    subprocess.run([kova, "build", str(source), "-O3", "-o", str(binary)], check=True, timeout=timeout)
+    return subprocess.run([str(binary), "--parser-self-test", "1"], capture_output=True, text=True, timeout=timeout)
+
+
 class TestT1cJsonTextOracle(unittest.TestCase):
     def test_default_checksum_and_byte_counts(self) -> None:
         oracle = load_oracle()
@@ -185,6 +195,13 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
         self.assertGreater(row["wall_ns"], 0)
         self.assertGreater(row["max_rss_kib"], 0)
 
+    def test_kova_parser_rejects_malformed_frame(self) -> None:
+        kova = find_kova()
+        if not kova:
+            self.skipTest("Kova compiler not found; set KOVA_BIN")
+        proc = run_kova_self_test(kova)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+
     def test_small_sweep_all_available(self) -> None:
         langs = [
             lang
@@ -205,6 +222,19 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
         result = run_json("--records", "100", "--rounds", "1", "--langs", ",".join(langs), *extra)
         self.assertEqual(sorted(row["lang"] for row in result["results"]), sorted(langs))
         self.assertTrue(all(row["checksum"] == result["expected_checksum"] for row in result["results"]))
+
+    def test_runner_reports_consistent_triangle(self) -> None:
+        if not tool_available("rustc", "--version"):
+            self.skipTest("rustc not installed")
+        result = run_json("--records", "100", "--rounds", "2", "--langs", "rust")
+        row = result["results"][0]
+        self.assertEqual(row["triangle"], {
+            "matched": result["oracle"]["matched"],
+            "input_bytes": result["oracle"]["input_bytes"],
+            "output_bytes": result["oracle"]["output_bytes"],
+        })
+        self.assertEqual(row["records"], 100)
+        self.assertEqual(row["rounds"], 2)
 
 
 if __name__ == "__main__":
