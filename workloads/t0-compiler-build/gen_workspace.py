@@ -263,7 +263,13 @@ def write_zig_workspace(root: Path, count: int) -> None:
     mlines += [
         '    var buf: [64]u8 = undefined;',
         '    const out = try std.fmt.bufPrint(&buf, "{d}\\n", .{total});',
-        "    _ = try std.posix.write(std.posix.STDOUT_FILENO, out);",
+        '    if (@hasDecl(std.Io, "Threaded")) {',
+        "        const io = std.Io.Threaded.global_single_threaded.io();",
+        "        try std.Io.File.stdout().writeStreamingAll(io, out);",
+        "    } else {",
+        '        const stdout = if (@hasDecl(std.fs.File, "stdout")) std.fs.File.stdout() else std.io.getStdOut();',
+        "        try stdout.writeAll(out);",
+        "    }",
         "}",
         "",
     ]

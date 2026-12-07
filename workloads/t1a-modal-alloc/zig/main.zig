@@ -11,6 +11,20 @@ const ITEMS_PER_REQ: usize = 32;
 const LANES: usize = 28;
 const INITIAL_SEED: i64 = 20_261_203;
 
+const Timer = if (@hasDecl(std.time, "Timer")) std.time.Timer else struct {
+    timestamp: std.Io.Timestamp,
+
+    fn start() !@This() {
+        const io = std.Io.Threaded.global_single_threaded.io();
+        return .{ .timestamp = std.Io.Clock.awake.now(io) };
+    }
+
+    fn read(self: *@This()) u64 {
+        const io = std.Io.Threaded.global_single_threaded.io();
+        return @intCast(self.timestamp.untilNow(io, .awake).nanoseconds);
+    }
+};
+
 inline fn nextRng(state: i64) i64 {
     return ((state * 1_103_515_245) + 12_345) & MASK30;
 }
@@ -193,11 +207,11 @@ noinline fn executeWorkload(nodes: usize, slots: usize, requests: usize, safe_tu
     for (0..requests) |r| {
         const c = r % half;
         const old_h = active[c];
-        const evicted = table.remove(old_h) orelse std.posix.exit(3);
+        const evicted = table.remove(old_h) orelse std.process.exit(3);
         if (table.get(old_h) == null) {
             aba_rejects += 1;
         } else {
-            std.posix.exit(3);
+            std.process.exit(3);
         }
 
         const r64: i64 = @intCast(r);
@@ -212,10 +226,10 @@ noinline fn executeWorkload(nodes: usize, slots: usize, requests: usize, safe_tu
         if (table.get(old_h) == null) {
             aba_rejects += 1;
         } else {
-            std.posix.exit(3);
+            std.process.exit(3);
         }
 
-        const sess = table.get(new_h) orelse std.posix.exit(3);
+        const sess = table.get(new_h) orelse std.process.exit(3);
 
         var local_arena = std.heap.ArenaAllocator.init(base_alloc);
         defer if (!safe_tuned) local_arena.deinit();
@@ -249,7 +263,7 @@ noinline fn executeWorkload(nodes: usize, slots: usize, requests: usize, safe_tu
         }
 
         if (!validateFrame(ITEMS_PER_REQ, tags.len)) {
-            std.posix.exit(2);
+            std.process.exit(2);
         }
 
         std.mem.doNotOptimizeAway(lines.ptr);
@@ -270,7 +284,7 @@ noinline fn executeWorkload(nodes: usize, slots: usize, requests: usize, safe_tu
         const approved: i64 = if (req_digest <= sess.credit_limit) 1 else 0;
         const new_rolling = ((sess.rolling_hash * 7) + req_digest + approved) & MASK30;
         if (!table.updateRollingHash(new_h, new_rolling)) {
-            std.posix.exit(3);
+            std.process.exit(3);
         }
         checksum = mix60(checksum, new_rolling);
     }
@@ -278,7 +292,7 @@ noinline fn executeWorkload(nodes: usize, slots: usize, requests: usize, safe_tu
     std.mem.doNotOptimizeAway(snapshot.ptr);
     checksum = mix60(checksum, aba_rejects);
     for (0..half) |s| {
-        const sess = table.get(active[s]) orelse std.posix.exit(3);
+        const sess = table.get(active[s]) orelse std.process.exit(3);
         checksum = mix60(checksum, sess.rolling_hash);
     }
 
@@ -292,13 +306,13 @@ noinline fn executeWorkload(nodes: usize, slots: usize, requests: usize, safe_tu
 
 pub fn main() !void {
     if (cfg.nodes < 1 or cfg.slots < 2 or cfg.requests < 1) {
-        std.posix.exit(2);
+        std.process.exit(2);
     }
     if (validateFrame(32, 12) or !validateFrame(32, 32) or validateFrame(0, 0)) {
-        std.posix.exit(2);
+        std.process.exit(2);
     }
 
-    var timer = try std.time.Timer.start();
+    var timer = try Timer.start();
     const res = try executeWorkload(cfg.nodes, cfg.slots, cfg.requests, cfg.safe_tuned);
     const wall_ns = timer.read();
 
@@ -308,5 +322,11 @@ pub fn main() !void {
         "METRICS {{\"wall_ns\":{d},\"alloc_count\":{d},\"alloc_bytes\":{d},\"aba_rejects\":{d}}}\n{d}\n",
         .{ wall_ns, res.alloc_count, res.alloc_bytes, res.aba_rejects, res.checksum },
     );
-    _ = try std.posix.write(std.posix.STDOUT_FILENO, out);
+    if (@hasDecl(std.Io, "Threaded")) {
+        const io = std.Io.Threaded.global_single_threaded.io();
+        try std.Io.File.stdout().writeStreamingAll(io, out);
+    } else {
+        const stdout = if (@hasDecl(std.fs.File, "stdout")) std.fs.File.stdout() else std.io.getStdOut();
+        try stdout.writeAll(out);
+    }
 }
