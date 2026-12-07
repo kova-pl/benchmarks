@@ -13,3 +13,4 @@ build/
 *.tar.zst
 *.jsonl
 .DS_Store
+.kova-cache/
