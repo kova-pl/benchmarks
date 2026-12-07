@@ -201,26 +201,36 @@ def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
         "import json, os, subprocess, sys, time\n"
         "meta = sys.argv[1]\n"
         "cmd = sys.argv[2:]\n"
-        "start = time.perf_counter_ns()\n"
-        "proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)\n"
-        "wall = time.perf_counter_ns() - start\n"
         "if os.name == 'nt':\n"
-        "    import ctypes\n"
+        "    import ctypes, ctypes.wintypes as wt\n"
         "    class Counters(ctypes.Structure):\n"
-        "        _fields_ = [('cb', ctypes.c_ulong), ('PeakWorkingSetSize', ctypes.c_size_t)]\n"
-        "    counters = Counters()\n"
-        "    counters.cb = ctypes.sizeof(counters)\n"
-        "    ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb)\n"
-        "    rss = int(counters.PeakWorkingSetSize) // 1024\n"
+        "        _fields_ = [('cb', wt.DWORD), ('PageFaultCount', wt.DWORD), ('PeakWorkingSetSize', ctypes.c_size_t), ('WorkingSetSize', ctypes.c_size_t), ('QuotaPeakPagedPoolUsage', ctypes.c_size_t), ('QuotaPagedPoolUsage', ctypes.c_size_t), ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t), ('QuotaNonPagedPoolUsage', ctypes.c_size_t), ('PagefileUsage', ctypes.c_size_t), ('PeakPagefileUsage', ctypes.c_size_t)]\n"
+        "    psapi = ctypes.WinDLL('psapi')\n"
+        "    start = time.perf_counter_ns()\n"
+        "    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)\n"
+        "    rss = 0\n"
+        "    while proc.poll() is None:\n"
+        "        counters = Counters(); counters.cb = ctypes.sizeof(counters)\n"
+        "        if psapi.GetProcessMemoryInfo(int(proc._handle), ctypes.byref(counters), counters.cb):\n"
+        "            rss = max(rss, int(counters.PeakWorkingSetSize))\n"
+        "        time.sleep(0.005)\n"
+        "    wall = time.perf_counter_ns() - start\n"
+        "    stdout, stderr = proc.communicate()\n"
+        "    rss = rss // 1024\n"
+        "    returncode = proc.returncode\n"
         "else:\n"
+        "    start = time.perf_counter_ns()\n"
+        "    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)\n"
+        "    wall = time.perf_counter_ns() - start\n"
         "    import resource\n"
         "    usage = resource.getrusage(resource.RUSAGE_CHILDREN)\n"
         "    rss = usage.ru_maxrss\n"
         "    rss = rss // 1024 if sys.platform == 'darwin' else rss\n"
+        "    stdout, stderr, returncode = proc.stdout, proc.stderr, proc.returncode\n"
         "open(meta, 'w', encoding='utf-8').write(json.dumps({'wall_ns': wall, 'max_rss_kib': rss}))\n"
-        "sys.stdout.write(proc.stdout)\n"
-        "sys.stderr.write(proc.stderr)\n"
-        "sys.exit(proc.returncode)\n"
+        "sys.stdout.write(stdout)\n"
+        "sys.stderr.write(stderr)\n"
+        "sys.exit(returncode)\n"
     )
     with tempfile.NamedTemporaryFile(prefix="t1c_meta_", suffix=".json", delete=False) as handle:
         meta_path = handle.name
@@ -282,6 +292,25 @@ def oracle_result(records: int, rounds: int) -> Dict[str, object]:
         text=True,
     )
     return json.loads(proc.stdout)
+
+
+def standard_metrics(row: Dict[str, object]) -> Dict[str, object]:
+    return {
+        "wall_ns": int(row["wall_ns"]),
+        "proc_wall_ns": int(row.get("proc_wall_ns", row["wall_ns"])),
+        "max_rss_kib": int(row["max_rss_kib"]),
+        "records": int(row["records"]),
+        "rounds": int(row["rounds"]),
+        "matched": int(row["matched"]),
+        "input_bytes": int(row["input_bytes"]),
+        "output_bytes": int(row["output_bytes"]),
+        "records_per_sec": float(row["records_per_sec"]),
+        "matched_per_sec": float(row["matched_per_sec"]),
+        "mi_b_per_sec": float(row["mi_b_per_sec"]),
+        "checksum": str(row["checksum"]),
+        "text_bytes": 0,
+        "bss_bytes": 0,
+    }
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -356,6 +385,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         args.metrics_json.parent.mkdir(parents=True, exist_ok=True)
         args.metrics_json.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
+    standard_path = os.environ.get("KOVA_BENCH_METRICS_JSON")
+    if standard_path and len(rows) == 1:
+        Path(standard_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(standard_path).write_text(
+            json.dumps(standard_metrics(rows[0]), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
     if args.json:
         print(json.dumps(payload, sort_keys=True))
     else:
@@ -368,6 +405,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             )
         for failure in failures:
             print(f"skip {failure}", file=sys.stderr)
+        if not failures:
+            print(expected_checksum)
     return 0 if rows and not failures else 1
 
 
