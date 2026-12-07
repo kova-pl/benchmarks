@@ -137,6 +137,29 @@ class TestT1bComputeCrypto(unittest.TestCase):
                 if isinstance(row.get("phase_ns"), dict) and row["phase_ns"]:
                     self.assertGreater(sum(int(value) for value in row["phase_ns"].values()), 0)
 
+    def test_wrapper_metrics_contract(self) -> None:
+        if not shutil.which("node"):
+            self.skipTest("node not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            metrics = Path(tmp) / "metrics.json"
+            env = os.environ.copy()
+            env["BENCH_T1B_SCALE"] = "small"
+            env["KOVA_BENCH_METRICS_JSON"] = str(metrics)
+            env["KOVA_BENCH_EXEC_CACHE"] = str(Path(tmp) / "cache")
+            proc = subprocess.run(
+                ["/bin/bash", str(SUITE / "run_node.sh")],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip().splitlines()[-1], f"0x{self.known['small'][1]:016x}")
+            payload = json.loads(metrics.read_text(encoding="utf-8"))
+            self.assertGreater(payload["wall_ns"], 0)
+            self.assertGreater(payload["max_rss_kib"], 0)
+            self.assertGreater(payload["hash_mib_s"], 0)
+            self.assertEqual(payload["checksum"], str(self.oracle.signed64(self.known["small"][1])))
+
     def test_runner_oracle_only(self) -> None:
         expected = self.known["small"][1]
         proc = subprocess.run(
