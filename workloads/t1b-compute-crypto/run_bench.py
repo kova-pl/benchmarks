@@ -42,13 +42,10 @@ def cache_root() -> Path:
         try:
             candidate.mkdir(parents=True, exist_ok=True)
             probe = candidate / f".probe-{os.getpid()}"
-            probe.write_text("#!/bin/sh\nexit 0\n" if os.name != "nt" else "exit 0\n", encoding="utf-8")
-            if os.name != "nt":
-                probe.chmod(0o755)
-            result = subprocess.run([str(probe)], capture_output=True) if os.name != "nt" else None
-            probe.unlink(missing_ok=True)
-            if os.name == "nt" or result.returncode == 0:
-                return candidate
+            probe.mkdir(exist_ok=True)
+            (probe / "ok.txt").write_text("ok\n", encoding="utf-8")
+            shutil.rmtree(probe, ignore_errors=True)
+            return candidate
         except OSError:
             continue
     return Path(tempfile.mkdtemp(prefix="kova-bench-t1b-"))
@@ -268,7 +265,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--print-oracle", action="store_true")
     parser.add_argument("--build-only", action="store_true")
     parser.add_argument("--repeat", type=int, default=3)
-    parser.add_argument("--min-repeat", type=int, default=1, help="Minimum measured repetitions per language.")
     args = parser.parse_args(argv)
 
     langs = [lang.strip() for lang in args.langs.split(",") if lang.strip()]
