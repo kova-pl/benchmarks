@@ -43,3 +43,9 @@ The last line printed to `stdout` is recorded as the deterministic output checks
   2. **Phase 1 — Retained 16 MiB Snapshot (`BENCH_T1A_NODES`, default `65536` x 256B)**: Builds a 16 MiB live catalog snapshot (`ArenaIsland` -> `freeze(move builder)` `FrozenIsland` in Kova; live heap slices/objects in Rust, Go, Zig, and Node.js).
   3. **Phase 2 — Generational `SlotMap` (`BENCH_T1A_SLOTS`, default `4096`)**: Evicts and re-inserts active tenant sessions on every request wave, verifying stale-handle rejection both immediately after removal and after physical slot reuse with an incremented generation (`aba_rejects == 2 * requests`).
   4. **Phase 3 — Per-Request Order Scratch (`BENCH_T1A_REQUESTS`, default `20000` x 32 items)**: Contrasts `idiomatic` per-request allocation (`ArenaIsland` scope in Kova, `Vec` in `#![forbid(unsafe_code)]` Rust, GC slices in Go, per-request `ArenaAllocator` in Zig, JS objects in Node.js) against `safe-tuned` zero-`unsafe` buffer reuse (`ScratchArena::clear`, `sync.Pool` + `debug.SetMemoryLimit`, `ArenaAllocator.reset(.retain_capacity)`, flat `BigInt64Array` slab).
+
+### 3. `t1c-json-text` (`T1-C`: JSON Parsing, Projection & String Processing)
+
+- `oracle.py`: Deterministic generator for `10,000` API-style NDJSON records with nested arrays, escaped quotes, integers, booleans, and tabs; canonical projection; exact FNV-1a 64 checksum.
+- Five-language parse/filter/project/re-serialize loop across Kova `std.json` + `std.text` + `std.fmt`, Rust zero-crate stdlib, Go `encoding/json`, Zig `std.json`, and Node.js `JSON.parse` / `JSON.stringify`.
+- `run_bench.py`: cross-platform toolchain discovery, exact checksum enforcement, wall latency, peak RSS, records/sec, matched records/sec, and input MiB/s. Default checksum: `14908833035170882605`.
