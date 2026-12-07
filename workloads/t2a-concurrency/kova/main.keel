@@ -1,0 +1,151 @@
+import std.fmt.{fmt_i64, fmt_u64}
+import std.os.{args, env_get}
+import std.sync.{Channel, Completion, SyncErr}
+import std.task.{TaskMgr, TaskScope, monotonic_now_ns}
+import std.text.{parse_i64}
+
+extern "C" fn fflush(stream: i64) -> i32
+extern "C" fn getchar() -> i32
+
+struct Checksum {
+    count: i64,
+    sum: u64,
+    xor: u64,
+}
+
+impl Checksum {
+    fn empty() -> Checksum {
+        return Checksum { count: 0, sum: 0, xor: 0 }
+    }
+
+    fn merge(self, other: Checksum) -> Checksum {
+        return Checksum {
+            count: self.count + other.count,
+            sum: self.sum.wrapping_add(other.sum),
+            xor: self.xor ^ other.xor,
+        }
+    }
+
+    fn add(self, value: u64) -> Checksum {
+        return self.merge(Checksum { count: 1, sum: value, xor: value })
+    }
+}
+
+fn mix(value: u64) -> u64 {
+    let a = value.wrapping_add(0x9E3779B97F4A7C15)
+    let b = (a ^ (a >> 30)).wrapping_mul(0xBF58476D1CE4E5B9)
+    let c = (b ^ (b >> 27)).wrapping_mul(0x94D049BB133111EB)
+    return c ^ (c >> 31)
+}
+
+fn fan_out(tasks: i64) -> Checksum {
+    let start = Completion.create()
+    defer start.destroy()
+    // The scalar channel carries all 64 bits through its i64 ABI.
+    let results = Channel.create(tasks)
+    defer results.destroy()
+    let manager = TaskMgr.isolated(4, 0)
+    defer manager.destroy()
+    let wave = TaskScope.create(manager, 0)
+    defer wave.destroy()
+
+    for id in 0..tasks {
+        wave.spawn(move || {
+            start.wait() catch { assert_msg(false, "start gate failed") }
+            let mut value = builtin.bitcast[u64](id)
+            for _ in 0..4 { value = mix(value) }
+            results.send(builtin.bitcast[i64](value)) catch { assert_msg(false, "result send failed") }
+        }) catch { assert_msg(false, "task spawn failed") }
+    }
+    start.complete()
+    assert_eq(wave.join(), 0)
+    results.close()
+
+    let mut total = Checksum.empty()
+    while let Some(value) = results.try_recv() {
+        total = total.add(builtin.bitcast[u64](value))
+    }
+    return total
+}
+
+fn produce(messages: Channel, id: i64, stride: i64, count: i64) -> void {
+    let mut item = id
+    while item < count {
+        let value = mix(builtin.bitcast[u64](item))
+        messages.send(builtin.bitcast[i64](value)) catch { assert_msg(false, "message send failed") }
+        item += stride
+    }
+}
+
+fn consume(messages: Channel, reports: Channel[Checksum]) -> void {
+    let mut total = Checksum.empty()
+    while true {
+        match messages.recv() {
+            Ok(value) => { total = total.add(builtin.bitcast[u64](value)) },
+            Err(error) => {
+                assert_eq(error, SyncErr.Closed)
+                break
+            },
+        };
+    }
+    reports.send(total) catch { assert_msg(false, "report send failed") }
+}
+
+fn pipeline(count: i64, producers: i64, consumers: i64, capacity: i64) -> Checksum {
+    let messages = Channel.create(capacity)
+    defer messages.destroy()
+    let reports = Channel[Checksum].create(consumers)
+    defer reports.destroy()
+    let manager = TaskMgr.isolated(4, 0)
+    defer manager.destroy()
+    let writers = TaskScope.create(manager, 0)
+    defer writers.destroy()
+    let readers = TaskScope.create(manager, 0)
+    defer readers.destroy()
+
+    for _ in 0..consumers {
+        readers.spawn(move || { consume(messages, reports) }) catch { assert_msg(false, "consumer spawn failed") }
+    }
+    for id in 0..producers {
+        writers.spawn(move || { produce(messages, id, producers, count) }) catch { assert_msg(false, "producer spawn failed") }
+    }
+    assert_eq(writers.join(), 0)
+    messages.close()
+    assert_eq(readers.join(), 0)
+    reports.close()
+
+    let mut total = Checksum.empty()
+    while let Some(report) = reports.try_recv() {
+        total = total.merge(report)
+    }
+    return total
+}
+
+fn number(raw: String, minimum: i64) -> i64 {
+    let value = parse_i64(raw) ?? -1
+    assert_msg(value >= minimum && value <= 2147483647, "invalid benchmark parameter")
+    return value
+}
+
+fn main() -> i64 {
+    let argv = args()
+    defer argv.destroy()
+    if argv.len() != 3 && argv.len() != 6 { return 2 }
+    let phase = argv.index_get(1)
+    let count = number(argv.index_get(2), 0)
+    let start = monotonic_now_ns()
+    let total = if phase == "fan-out" && argv.len() == 3 {
+        fan_out(count)
+    } else if phase == "pipeline" && argv.len() == 6 {
+        pipeline(count, number(argv.index_get(3), 1), number(argv.index_get(4), 1), number(argv.index_get(5), 1))
+    } else {
+        return 2
+    }
+    let elapsed = monotonic_now_ns() - start
+    println(fmt_i64(total.count) + " " + fmt_u64(total.sum) + " " + fmt_u64(total.xor) + " " + fmt_i64(elapsed))
+    if env_get("BENCH_T2A_RSS_HANDSHAKE") == Some("1") {
+        assert_eq(unsafe { fflush(0) }, 0)
+        let _ = unsafe { getchar() }
+    }
+    return 0
+}
