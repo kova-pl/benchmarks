@@ -321,6 +321,18 @@ def _checked_output(cmd, expected):
     return output, elapsed
 
 
+def _stage_zig_stdout(path):
+    # The workload sources use a POSIX stdout descriptor. Use Zig's
+    # platform-aware file API in the staged source used by the native driver.
+    text = path.read_text(encoding="utf-8")
+    text = text.replace(
+        "_ = try std.posix.write(std.posix.STDOUT_FILENO, out);",
+        "const stdout = if (@hasDecl(std.fs.File, \"stdout\")) std.fs.File.stdout() else std.io.getStdOut();\n"
+        "    try stdout.writeAll(out);",
+    )
+    path.write_text(text, encoding="utf-8")
+
+
 def _native_t0(workload, work, lang, tools, artifact, tuned):
     generator = runpy.run_path(str(workload / "gen_workspace.py"))
     packages = int(os.getenv("BENCH_T0_PACKAGES", "50"))
@@ -332,6 +344,8 @@ def _native_t0(workload, work, lang, tools, artifact, tuned):
         "--mode", "generate", "--lang", generator_lang, "--dir", str(workspace),
         "--packages", str(packages), "--track", "safe-tuned" if tuned else "idiomatic",
     ])
+    if lang == "zig":
+        _stage_zig_stdout(workspace / "src/main.zig")
     builds = {
         "go": [tools.get("go"), "build", "-trimpath", *(["-ldflags=-s -w"] if tuned else []),
                "-o", str(artifact), "./cmd/app"],
@@ -361,12 +375,14 @@ def _stage_native_t1a(workload, work, lang, tool, sizes, tuned):
     source = work / "src"
     source.mkdir(exist_ok=True)
     if lang == "zig":
-        shutil.copyfile(workload / "zig/main.zig", source / "main.zig")
+        main = source / "main.zig"
+        shutil.copyfile(workload / "zig/main.zig", main)
+        _stage_zig_stdout(main)
         (source / "bench_cfg.zig").write_text(
             "".join(f"pub const {name}: usize = {value};\n" for name, value in sizes.items())
             + f"pub const safe_tuned: bool = {safe};\n", encoding="utf-8",
         )
-        return source / "main.zig"
+        return main
 
     legacy = Path(tool).stem.lower() == "keelc"
     if legacy:
