@@ -1,0 +1,64 @@
+// T2-B Wasm32 runtime benchmark: deterministic CRC32 + numeric transform over
+// 1 MiB of linear memory. The host fills `buffer_ptr` before timed execution.
+import std.mem.{malloc}
+
+const BUFFER_BYTES: i64 = 1048576
+const MIX_MUL: u64 = 6364136223846793005
+const MIX_ADD: u64 = 1442695040888963407
+const FNV_MUL: u64 = 1099511628211
+const SEED: u64 = 0x13198a2e03707344
+
+@export(symbol: "buffer_ptr")
+fn buffer_ptr() -> i64 {
+    return unsafe { malloc(BUFFER_BYTES) }
+}
+
+@export(symbol: "buffer_len")
+fn buffer_len() -> i64 {
+    return BUFFER_BYTES
+}
+
+@export(symbol: "compute")
+fn compute(base: i64, length: i64, passes: i64) -> i64 {
+    if length < 0 || length > BUFFER_BYTES || passes < 0 {
+        return 0
+    }
+    let mut table: [256]u32 = [0; 256]
+    let mut n = 0
+    while n < 256 {
+        let mut c: u32 = n as u32
+        let mut bit = 0
+        while bit < 8 {
+            if (c & 1) != 0 {
+                c = 0xedb88320 ^ (c >> 1)
+            } else {
+                c = c >> 1
+            }
+            bit += 1
+        }
+        table[n] = c
+        n += 1
+    }
+    let mut crc: u32 = 0xffffffff
+    let mut state: u64 = SEED
+    let mut checksum: u64 = 0
+    let mut p: i64 = 0
+    while p < passes {
+        let mut i: i64 = 0
+        while i < length {
+            let byte = unsafe { ptr_load[u8](base, i) }
+            crc = table[((crc ^ (byte as u32)) & 255) as i64] ^ (crc >> 8)
+            state = state.wrapping_mul(MIX_MUL).wrapping_add(MIX_ADD).wrapping_add((p * length + i) as u64)
+            checksum = checksum ^ state
+            checksum = checksum.wrapping_mul(FNV_MUL).wrapping_add((crc as u64) ^ ((byte as u64) << 32))
+            i += 1
+        }
+        p += 1
+    }
+    let result = checksum ^ state ^ (crc as u64) ^ ((passes * length) as u64)
+    return builtin.bitcast[i64](result)
+}
+
+fn main() -> i64 {
+    return 0
+}

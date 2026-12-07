@@ -54,3 +54,9 @@ The last line printed to `stdout` is recorded as the deterministic output checks
   4. **Bytecode dispatch**: a 1,024-instruction generated program executes 1,000,000 VM operations through a 16-way `match`/`switch` dispatch with arithmetic, rotate/shift, memory, swap, and conditional-jump opcodes.
 - `run_bench.py`: Cross-platform Python driver that discovers toolchains, builds native targets into a shared executable cache, executes each target as a fresh process, validates phase checksums against the oracle, and writes JSON with wall time and hash MiB/s. It honors `KOVA_BIN`, `KOVA_BENCH_ZIG`, and `KOVA_BENCH_EXEC_CACHE`.
 - `run_<lang>.sh`: Standard ABBA-compatible wrappers.
+
+### 4. `t1c-json-text` (`T1-C`: JSON Parsing, Projection & String Processing)
+
+- `oracle.py`: Deterministic generator for `10,000` API-style NDJSON records with nested arrays, escaped quotes, integers, booleans, and tabs; canonical projection; exact FNV-1a 64 checksum.
+- Five-language parse/filter/project/re-serialize loop across Kova `std.json` + `std.text` + `std.fmt`, Rust zero-crate stdlib, Go `encoding/json`, Zig `std.json`, and Node.js `JSON.parse` / `JSON.stringify`.
+- `run_bench.py`: cross-platform toolchain discovery, exact checksum enforcement, wall latency, peak RSS, records/sec, matched records/sec, and input MiB/s. Default checksum: `14908833035170882605`.
