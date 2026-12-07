@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::io::{self, Read, Write};
 use std::sync::{mpsc, Condvar, Mutex};
 use std::{env, thread, time::Instant};
 
@@ -179,4 +180,8 @@ fn main() {
     };
     let ns = start.elapsed().as_nanos();
     println!("{} {} {} {}", total.count, total.sum, total.xor, ns);
+    if env::var("BENCH_T2A_RSS_HANDSHAKE").as_deref() == Ok("1") {
+        io::stdout().flush().unwrap();
+        io::stdin().read(&mut [0]).unwrap();
+    }
 }

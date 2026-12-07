@@ -144,3 +144,6 @@ if (phase === "fan-out" && count !== undefined && options.length === 0) {
 }
 const ns = process.hrtime.bigint() - start;
 process.stdout.write([total.count, total.sum, total.xor, ns].join(" ") + "\n");
+if (process.env.BENCH_T2A_RSS_HANDSHAKE === "1") {
+    for await (const _ of process.stdin) break;
+}

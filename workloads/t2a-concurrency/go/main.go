@@ -119,4 +119,8 @@ func main() {
 		os.Exit(2)
 	}
 	fmt.Printf("%d %d %d %d\n", total.count, total.sum, total.xor, time.Since(start).Nanoseconds())
+	if os.Getenv("BENCH_T2A_RSS_HANDSHAKE") == "1" {
+		var buffer [1]byte
+		os.Stdin.Read(buffer[:])
+	}
 }

@@ -47,7 +47,7 @@ class TestT2AConcurrency(unittest.TestCase):
                 oracle.expected_checksum("fan-out", count)
 
     def test_rejects_corrupt_delivery_with_correct_count(self):
-        command = [sys.executable, "-c", 'print("1 0 0 1000")']
+        command = [sys.executable, "-c", 'import sys; print("1 0 0 1000", flush=True); sys.stdin.read(1)']
         expected = oracle.expected_checksum("pipeline", 1)
         with self.assertRaisesRegex(ValueError, "checksum mismatch"):
             runner.run_phase("test", command, "pipeline", [1, 1, 1, 1], expected)

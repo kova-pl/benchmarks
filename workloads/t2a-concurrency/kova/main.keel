@@ -1,8 +1,11 @@
 import std.fmt.{fmt_i64, fmt_u64}
-import std.os.{args}
+import std.os.{args, env_get}
 import std.sync.{Channel, Completion, SyncErr}
 import std.task.{TaskMgr, TaskScope, monotonic_now_ns}
 import std.text.{parse_i64}
+
+extern "C" fn fflush(stream: i64) -> i32
+extern "C" fn getchar() -> i32
 
 struct Checksum {
     count: i64,
@@ -140,5 +143,9 @@ fn main() -> i64 {
     }
     let elapsed = monotonic_now_ns() - start
     println(fmt_i64(total.count) + " " + fmt_u64(total.sum) + " " + fmt_u64(total.xor) + " " + fmt_i64(elapsed))
+    if env_get("BENCH_T2A_RSS_HANDSHAKE") == Some("1") {
+        assert_eq(unsafe { fflush(0) }, 0)
+        let _ = unsafe { getchar() }
+    }
     return 0
 }

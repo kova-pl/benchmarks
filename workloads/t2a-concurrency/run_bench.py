@@ -97,28 +97,55 @@ def windows_peak_rss(handle: int) -> int:
     return counters.PeakWorkingSetSize // 1024
 
 
+def live_peak_rss(process: subprocess.Popen) -> int:
+    if os.name == "nt":
+        return windows_peak_rss(int(process._handle))
+    # Linux wait/getrusage can include the launcher's RSS from before exec.
+    status = Path(f"/proc/{process.pid}/status").read_text(encoding="ascii")
+    for line in status.splitlines():
+        if line.startswith("VmHWM:"):
+            return int(line.split()[1])
+    raise ValueError("Linux process status has no VmHWM counter")
+
+
+def measure_live(command: list[str]) -> tuple[str, int, int]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    env = {**os.environ, "BENCH_T2A_RSS_HANDSHAKE": "1"}
+    start = time.perf_counter_ns()
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          env=env, text=True) as process, ThreadPoolExecutor(max_workers=1) as reader:
+        try:
+            # The target flushes the result and waits for stdin to close so
+            # its working set can be queried while the process is still live.
+            line = reader.submit(process.stdout.readline).result(timeout=TIMEOUT)
+            proc_wall_ns = time.perf_counter_ns() - start
+            rss_kib = live_peak_rss(process) if line else 0
+            remainder, _ = process.communicate(timeout=TIMEOUT)
+        except BaseException:
+            process.kill()
+            raise
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, command, line + remainder)
+    return line + remainder, proc_wall_ns, rss_kib
+
+
+def measure_posix(command: list[str]) -> tuple[str, int, int]:
+    import resource
+
+    start = time.perf_counter_ns()
+    process = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             text=True, check=True, timeout=TIMEOUT)
+    proc_wall_ns = time.perf_counter_ns() - start
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    return process.stdout, proc_wall_ns, peak // 1024 if sys.platform == "darwin" else peak
+
+
 def measure_child(command: list[str]) -> None:
     # The POSIX high-water mark is cumulative over this helper's children.
     # A new helper observes only the target, free from earlier builds or runs.
-    start = time.perf_counter_ns()
-    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
-        try:
-            stdout, _ = process.communicate(timeout=TIMEOUT)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.communicate()
-            raise
-        proc_wall_ns = time.perf_counter_ns() - start
-        if process.returncode:
-            raise subprocess.CalledProcessError(process.returncode, command, stdout)
-        if os.name == "nt":
-            # Popen retains the original process handle after communicate().
-            rss_kib = windows_peak_rss(int(process._handle))
-        else:
-            import resource
-
-            peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-            rss_kib = peak // 1024 if sys.platform == "darwin" else peak
+    measure = measure_live if os.name == "nt" or sys.platform == "linux" else measure_posix
+    stdout, proc_wall_ns, rss_kib = measure(command)
     print(json.dumps({"stdout": stdout, "proc_wall_ns": proc_wall_ns, "max_rss_kib": rss_kib}))
 
 
