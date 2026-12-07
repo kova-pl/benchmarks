@@ -41,7 +41,8 @@ def resolve_tool(language: str, kova_bin: str | None = None) -> str | None:
             staged = root / "toolchains" / language
         for directory in (staged / "bin", staged):
             for name in TOOLS[language]:
-                executable = shutil.which(str(directory.absolute() / name))
+                filename = f"{name}.exe" if os.name == "nt" else name
+                executable = shutil.which(str(directory.absolute() / filename))
                 if executable:
                     return executable
 
