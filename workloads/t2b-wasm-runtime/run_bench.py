@@ -353,6 +353,9 @@ def display_command(command: Sequence[str]) -> list[str]:
     rendered: list[str] = []
     cwd = Path.cwd().resolve()
     for part in command:
+        if part.startswith("-femit-bin="):
+            rendered.append("-femit-bin=" + Path(part.split("=", 1)[1]).name)
+            continue
         try:
             path = Path(part).resolve()
         except OSError:
@@ -363,6 +366,10 @@ def display_command(command: Sequence[str]) -> list[str]:
         else:
             rendered.append(Path(part).name)
     return rendered
+
+
+def artifact_label(name: str) -> str:
+    return f"artifacts/{name}.wasm"
 
 
 def build_backend(
@@ -421,7 +428,8 @@ def build_backend(
     return {
         "name": name,
         "status": "ok",
-        "artifact": str(artifact),
+        "artifact": artifact_label(name),
+        "artifact_path": str(artifact),
         "build": {
             "cold_ms": metric([sample["build_ms"] for sample in cold_samples]),
             "warm_ms": metric([sample["build_ms"] for sample in warm_samples]),
@@ -792,7 +800,7 @@ def build_report(
             backends.append({"name": requested, "status": "skipped", "reason": "unknown backend"})
             continue
 
-        artifact = Path(result["artifact"])
+        artifact = Path(result.pop("artifact_path"))
         try:
             result["footprint"] = footprint(Path(artifact))
             if node is None:

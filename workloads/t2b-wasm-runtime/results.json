@@ -1,25 +1,25 @@
 {
   "backends": [
     {
-      "artifact": "/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/artifacts/kova.wasm",
+      "artifact": "artifacts/kova.wasm",
       "build": {
         "cold_disk_block_write_bytes": 0,
         "cold_disk_workspace_growth_bytes": 4595,
         "cold_disk_write_bytes": 4595,
         "cold_ms": {
-          "max": 54.654166,
-          "median": 53.110417,
-          "min": 52.117583,
+          "max": 50.543125,
+          "median": 49.07325,
+          "min": 48.3435,
           "samples": [
-            52.117583,
-            53.110417,
-            54.654166
+            48.3435,
+            49.07325,
+            50.543125
           ]
         },
         "cold_samples": [
           {
-            "build_ms": 54.654166,
-            "build_ns": 54654166,
+            "build_ms": 50.543125,
+            "build_ns": 50543125,
             "command": [
               "kova",
               "build",
@@ -36,8 +36,8 @@
             "output_bytes": 4595
           },
           {
-            "build_ms": 52.117583,
-            "build_ns": 52117583,
+            "build_ms": 49.07325,
+            "build_ns": 49073250,
             "command": [
               "kova",
               "build",
@@ -54,8 +54,8 @@
             "output_bytes": 4595
           },
           {
-            "build_ms": 53.110417,
-            "build_ns": 53110417,
+            "build_ms": 48.3435,
+            "build_ns": 48343500,
             "command": [
               "kova",
               "build",
@@ -75,19 +75,19 @@
         "disk_write_method": "max(workspace byte growth, child block writes)",
         "warm_disk_write_bytes": 4595,
         "warm_ms": {
-          "max": 53.486917,
-          "median": 52.934708,
-          "min": 51.772541,
+          "max": 51.717708,
+          "median": 51.104875,
+          "min": 49.036541,
           "samples": [
-            51.772541,
-            52.934708,
-            53.486917
+            49.036541,
+            51.104875,
+            51.717708
           ]
         },
         "warm_samples": [
           {
-            "build_ms": 51.772541,
-            "build_ns": 51772541,
+            "build_ms": 49.036541,
+            "build_ns": 49036541,
             "command": [
               "kova",
               "build",
@@ -103,8 +103,8 @@
             "disk_write_bytes": 4595
           },
           {
-            "build_ms": 53.486917,
-            "build_ns": 53486917,
+            "build_ms": 51.104875,
+            "build_ns": 51104875,
             "command": [
               "kova",
               "build",
@@ -120,8 +120,8 @@
             "disk_write_bytes": 4595
           },
           {
-            "build_ms": 52.934708,
-            "build_ns": 52934708,
+            "build_ms": 51.717708,
+            "build_ns": 51717708,
             "command": [
               "kova",
               "build",
@@ -141,27 +141,27 @@
       "checksum": "4534571369389734676",
       "cold_instantiate": {
         "compile_ms": {
-          "max": 0.20308299999999946,
-          "median": 0.175457999999999,
-          "min": 0.1657080000000004,
+          "max": 0.18058300000000038,
+          "median": 0.15658299999999947,
+          "min": 0.15262499999999868,
           "samples": [
-            0.1657080000000004,
-            0.1743749999999995,
-            0.175457999999999,
-            0.17691699999999955,
-            0.20308299999999946
+            0.15262499999999868,
+            0.15654199999999996,
+            0.15658299999999947,
+            0.17070799999999942,
+            0.18058300000000038
           ]
         },
         "instantiate_ms": {
-          "max": 0.06562500000000071,
-          "median": 0.05283300000000146,
-          "min": 0.04350000000000165,
+          "max": 0.05329200000000078,
+          "median": 0.04979099999999903,
+          "min": 0.04608299999999943,
           "samples": [
-            0.04350000000000165,
-            0.04658300000000004,
-            0.05283300000000146,
-            0.05850000000000222,
-            0.06562500000000071
+            0.04608299999999943,
+            0.047832999999998904,
+            0.04979099999999903,
+            0.052208999999999506,
+            0.05329200000000078
           ]
         },
         "rounds": 5,
@@ -170,7 +170,7 @@
             "buffer_address": 131088,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.17691699999999955,
+            "compile_ms": 0.15262499999999868,
             "exports": [
               {
                 "kind": "memory",
@@ -222,21 +222,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.05850000000000222,
+            "instantiate_ms": 0.04608299999999943,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 4595,
-            "read_ms": 0.062083999999998696,
+            "read_ms": 0.04716699999999996,
             "runtime": "node-v8",
-            "total_ms": 0.29750100000000046,
+            "total_ms": 0.24587499999999807,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 131088,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.1743749999999995,
+            "compile_ms": 0.17070799999999942,
             "exports": [
               {
                 "kind": "memory",
@@ -288,21 +288,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.05283300000000146,
+            "instantiate_ms": 0.047832999999998904,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 4595,
-            "read_ms": 0.05183300000000024,
+            "read_ms": 0.07000000000000028,
             "runtime": "node-v8",
-            "total_ms": 0.2790410000000012,
+            "total_ms": 0.2885409999999986,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 131088,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.20308299999999946,
+            "compile_ms": 0.18058300000000038,
             "exports": [
               {
                 "kind": "memory",
@@ -354,21 +354,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.06562500000000071,
+            "instantiate_ms": 0.05329200000000078,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 4595,
-            "read_ms": 0.050250000000001904,
+            "read_ms": 0.06858400000000131,
             "runtime": "node-v8",
-            "total_ms": 0.3189580000000021,
+            "total_ms": 0.3024590000000025,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 131088,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.175457999999999,
+            "compile_ms": 0.15654199999999996,
             "exports": [
               {
                 "kind": "memory",
@@ -420,21 +420,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.04350000000000165,
+            "instantiate_ms": 0.04979099999999903,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 4595,
-            "read_ms": 0.05545800000000156,
+            "read_ms": 0.05741700000000094,
             "runtime": "node-v8",
-            "total_ms": 0.2744160000000022,
+            "total_ms": 0.26374999999999993,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 131088,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.1657080000000004,
+            "compile_ms": 0.15658299999999947,
             "exports": [
               {
                 "kind": "memory",
@@ -486,67 +486,67 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.04658300000000004,
+            "instantiate_ms": 0.052208999999999506,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 4595,
-            "read_ms": 0.07520900000000097,
+            "read_ms": 0.052957999999998506,
             "runtime": "node-v8",
-            "total_ms": 0.2875000000000014,
+            "total_ms": 0.2617499999999975,
             "v8": "14.6.202.34-node.21"
           }
         ],
         "total_ms": {
-          "max": 0.3189580000000021,
-          "median": 0.2875000000000014,
-          "min": 0.2744160000000022,
+          "max": 0.3024590000000025,
+          "median": 0.26374999999999993,
+          "min": 0.24587499999999807,
           "samples": [
-            0.2744160000000022,
-            0.2790410000000012,
-            0.2875000000000014,
-            0.29750100000000046,
-            0.3189580000000021
+            0.24587499999999807,
+            0.2617499999999975,
+            0.26374999999999993,
+            0.2885409999999986,
+            0.3024590000000025
           ]
         }
       },
       "execution": {
         "execution_ms": {
-          "max": 54.10270800000001,
-          "median": 53.88745900000001,
-          "min": 53.553459000000004,
+          "max": 51.520959000000005,
+          "median": 50.948083,
+          "min": 49.41883300000001,
           "samples": [
-            53.553459000000004,
-            53.63745800000004,
-            53.88745900000001,
-            53.90583300000003,
-            54.10270800000001
+            49.41883300000001,
+            49.91745799999998,
+            50.948083,
+            51.00450000000001,
+            51.520959000000005
           ]
         },
-        "megabyte_passes_per_second": 296.91509484609395,
-        "megabytes_per_second": 311.3380424933378,
+        "megabyte_passes_per_second": 314.04518203364,
+        "megabytes_per_second": 329.3002407961061,
         "processed_bytes": 16777216,
         "rounds": 5,
         "samples": [
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 53.88745900000001
+            "execution_ms": 51.00450000000001
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 53.553459000000004
+            "execution_ms": 49.41883300000001
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 54.10270800000001
+            "execution_ms": 49.91745799999998
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 53.63745800000004
+            "execution_ms": 51.520959000000005
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 53.90583300000003
+            "execution_ms": 50.948083
           }
         ],
         "warmup": 2
@@ -563,25 +563,25 @@
       "target": "wasm32-unknown-unknown"
     },
     {
-      "artifact": "/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/artifacts/rust.wasm",
+      "artifact": "artifacts/rust.wasm",
       "build": {
         "cold_disk_block_write_bytes": 0,
         "cold_disk_workspace_growth_bytes": 1568,
         "cold_disk_write_bytes": 1568,
         "cold_ms": {
-          "max": 49.965167,
-          "median": 49.761083,
-          "min": 49.225291,
+          "max": 50.583292,
+          "median": 48.201667,
+          "min": 47.417292,
           "samples": [
-            49.225291,
-            49.761083,
-            49.965167
+            47.417292,
+            48.201667,
+            50.583292
           ]
         },
         "cold_samples": [
           {
-            "build_ms": 49.225291,
-            "build_ns": 49225291,
+            "build_ms": 48.201667,
+            "build_ns": 48201667,
             "command": [
               "rustc",
               "--target",
@@ -605,8 +605,8 @@
             "output_bytes": 1568
           },
           {
-            "build_ms": 49.965167,
-            "build_ns": 49965167,
+            "build_ms": 47.417292,
+            "build_ns": 47417292,
             "command": [
               "rustc",
               "--target",
@@ -630,8 +630,8 @@
             "output_bytes": 1568
           },
           {
-            "build_ms": 49.761083,
-            "build_ns": 49761083,
+            "build_ms": 50.583292,
+            "build_ns": 50583292,
             "command": [
               "rustc",
               "--target",
@@ -658,19 +658,19 @@
         "disk_write_method": "max(workspace byte growth, child block writes)",
         "warm_disk_write_bytes": 1568,
         "warm_ms": {
-          "max": 52.367792,
-          "median": 50.833708,
-          "min": 50.732125,
+          "max": 48.638875,
+          "median": 48.548333,
+          "min": 47.885916,
           "samples": [
-            50.732125,
-            50.833708,
-            52.367792
+            47.885916,
+            48.548333,
+            48.638875
           ]
         },
         "warm_samples": [
           {
-            "build_ms": 50.732125,
-            "build_ns": 50732125,
+            "build_ms": 47.885916,
+            "build_ns": 47885916,
             "command": [
               "rustc",
               "--target",
@@ -693,8 +693,8 @@
             "disk_write_bytes": 1568
           },
           {
-            "build_ms": 50.833708,
-            "build_ns": 50833708,
+            "build_ms": 48.638875,
+            "build_ns": 48638875,
             "command": [
               "rustc",
               "--target",
@@ -717,8 +717,8 @@
             "disk_write_bytes": 1568
           },
           {
-            "build_ms": 52.367792,
-            "build_ns": 52367792,
+            "build_ms": 48.548333,
+            "build_ns": 48548333,
             "command": [
               "rustc",
               "--target",
@@ -745,27 +745,27 @@
       "checksum": "4534571369389734676",
       "cold_instantiate": {
         "compile_ms": {
-          "max": 0.18695800000000062,
-          "median": 0.15816699999999884,
-          "min": 0.14595800000000025,
+          "max": 0.15358299999999936,
+          "median": 0.14570800000000084,
+          "min": 0.13670799999999872,
           "samples": [
-            0.14595800000000025,
-            0.15024999999999977,
-            0.15816699999999884,
-            0.16966699999999868,
-            0.18695800000000062
+            0.13670799999999872,
+            0.13716699999999804,
+            0.14570800000000084,
+            0.15229099999999995,
+            0.15358299999999936
           ]
         },
         "instantiate_ms": {
-          "max": 0.06016699999999986,
-          "median": 0.04383300000000112,
-          "min": 0.04333300000000051,
+          "max": 0.05237499999999784,
+          "median": 0.04662500000000058,
+          "min": 0.039208000000000354,
           "samples": [
-            0.04333300000000051,
-            0.0433749999999975,
-            0.04383300000000112,
-            0.045875000000000554,
-            0.06016699999999986
+            0.039208000000000354,
+            0.04208399999999912,
+            0.04662500000000058,
+            0.048290999999998974,
+            0.05237499999999784
           ]
         },
         "rounds": 5,
@@ -774,7 +774,7 @@
             "buffer_address": 1049600,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.14595800000000025,
+            "compile_ms": 0.15358299999999936,
             "exports": [
               {
                 "kind": "memory",
@@ -794,21 +794,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.04383300000000112,
+            "instantiate_ms": 0.048290999999998974,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 1568,
-            "read_ms": 0.06116700000000108,
+            "read_ms": 0.04320799999999991,
             "runtime": "node-v8",
-            "total_ms": 0.25095800000000246,
+            "total_ms": 0.24508199999999825,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1049600,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.18695800000000062,
+            "compile_ms": 0.13716699999999804,
             "exports": [
               {
                 "kind": "memory",
@@ -828,21 +828,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.06016699999999986,
+            "instantiate_ms": 0.05237499999999784,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 1568,
-            "read_ms": 0.05874999999999986,
+            "read_ms": 0.05979200000000162,
             "runtime": "node-v8",
-            "total_ms": 0.30587500000000034,
+            "total_ms": 0.2493339999999975,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1049600,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.16966699999999868,
+            "compile_ms": 0.15229099999999995,
             "exports": [
               {
                 "kind": "memory",
@@ -862,21 +862,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.0433749999999975,
+            "instantiate_ms": 0.04208399999999912,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 1568,
-            "read_ms": 0.1043339999999997,
+            "read_ms": 0.06941599999999859,
             "runtime": "node-v8",
-            "total_ms": 0.3173759999999959,
+            "total_ms": 0.26379099999999767,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1049600,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.15816699999999884,
+            "compile_ms": 0.14570800000000084,
             "exports": [
               {
                 "kind": "memory",
@@ -896,21 +896,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.045875000000000554,
+            "instantiate_ms": 0.039208000000000354,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 1568,
-            "read_ms": 0.06741700000000073,
+            "read_ms": 0.05662500000000037,
             "runtime": "node-v8",
-            "total_ms": 0.2714590000000001,
+            "total_ms": 0.24154100000000156,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1049600,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.15024999999999977,
+            "compile_ms": 0.13670799999999872,
             "exports": [
               {
                 "kind": "memory",
@@ -930,67 +930,67 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.04333300000000051,
+            "instantiate_ms": 0.04662500000000058,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 1568,
-            "read_ms": 0.06874999999999964,
+            "read_ms": 0.06279199999999996,
             "runtime": "node-v8",
-            "total_ms": 0.2623329999999999,
+            "total_ms": 0.24612499999999926,
             "v8": "14.6.202.34-node.21"
           }
         ],
         "total_ms": {
-          "max": 0.3173759999999959,
-          "median": 0.2714590000000001,
-          "min": 0.25095800000000246,
+          "max": 0.26379099999999767,
+          "median": 0.24612499999999926,
+          "min": 0.24154100000000156,
           "samples": [
-            0.25095800000000246,
-            0.2623329999999999,
-            0.2714590000000001,
-            0.30587500000000034,
-            0.3173759999999959
+            0.24154100000000156,
+            0.24508199999999825,
+            0.24612499999999926,
+            0.2493339999999975,
+            0.26379099999999767
           ]
         }
       },
       "execution": {
         "execution_ms": {
-          "max": 55.59029099999998,
-          "median": 55.359375,
-          "min": 54.727000000000004,
+          "max": 51.840833,
+          "median": 51.742166999999995,
+          "min": 51.548292000000004,
           "samples": [
-            54.727000000000004,
-            54.90549999999999,
-            55.359375,
-            55.408416999999986,
-            55.59029099999998
+            51.548292000000004,
+            51.683875,
+            51.742166999999995,
+            51.80716700000002,
+            51.840833
           ]
         },
-        "megabyte_passes_per_second": 289.0206040079029,
-        "megabytes_per_second": 303.0600688681908,
+        "megabyte_passes_per_second": 309.2255490575028,
+        "megabytes_per_second": 324.24648932852006,
         "processed_bytes": 16777216,
         "rounds": 5,
         "samples": [
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 55.408416999999986
+            "execution_ms": 51.840833
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 54.90549999999999
+            "execution_ms": 51.683875
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 54.727000000000004
+            "execution_ms": 51.80716700000002
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 55.359375
+            "execution_ms": 51.548292000000004
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 55.59029099999998
+            "execution_ms": 51.742166999999995
           }
         ],
         "warmup": 2
@@ -1007,25 +1007,25 @@
       "target": "wasm32-wasip1"
     },
     {
-      "artifact": "/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/artifacts/zig.wasm",
+      "artifact": "artifacts/zig.wasm",
       "build": {
         "cold_disk_block_write_bytes": 0,
         "cold_disk_workspace_growth_bytes": 706,
         "cold_disk_write_bytes": 706,
         "cold_ms": {
-          "max": 116.708959,
-          "median": 115.418708,
-          "min": 114.724708,
+          "max": 118.975,
+          "median": 112.999541,
+          "min": 108.426708,
           "samples": [
-            114.724708,
-            115.418708,
-            116.708959
+            108.426708,
+            112.999541,
+            118.975
           ]
         },
         "cold_samples": [
           {
-            "build_ms": 114.724708,
-            "build_ns": 114724708,
+            "build_ms": 108.426708,
+            "build_ns": 108426708,
             "command": [
               "zig",
               "build-exe",
@@ -1040,7 +1040,7 @@
               "--export=buffer_ptr",
               "--export=buffer_len",
               "--export=compute",
-              "-femit-bin=/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/zig-cold-0/zig.wasm"
+              "-femit-bin=zig.wasm"
             ],
             "disk_block_write_bytes": 0,
             "disk_workspace_growth_bytes": 706,
@@ -1048,8 +1048,8 @@
             "output_bytes": 706
           },
           {
-            "build_ms": 115.418708,
-            "build_ns": 115418708,
+            "build_ms": 112.999541,
+            "build_ns": 112999541,
             "command": [
               "zig",
               "build-exe",
@@ -1064,7 +1064,7 @@
               "--export=buffer_ptr",
               "--export=buffer_len",
               "--export=compute",
-              "-femit-bin=/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/zig-cold-1/zig.wasm"
+              "-femit-bin=zig.wasm"
             ],
             "disk_block_write_bytes": 0,
             "disk_workspace_growth_bytes": 706,
@@ -1072,8 +1072,8 @@
             "output_bytes": 706
           },
           {
-            "build_ms": 116.708959,
-            "build_ns": 116708959,
+            "build_ms": 118.975,
+            "build_ns": 118975000,
             "command": [
               "zig",
               "build-exe",
@@ -1088,7 +1088,7 @@
               "--export=buffer_ptr",
               "--export=buffer_len",
               "--export=compute",
-              "-femit-bin=/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/zig-cold-2/zig.wasm"
+              "-femit-bin=zig.wasm"
             ],
             "disk_block_write_bytes": 0,
             "disk_workspace_growth_bytes": 706,
@@ -1099,19 +1099,19 @@
         "disk_write_method": "max(workspace byte growth, child block writes)",
         "warm_disk_write_bytes": 706,
         "warm_ms": {
-          "max": 118.875083,
-          "median": 115.618542,
-          "min": 110.901208,
+          "max": 110.68875,
+          "median": 109.892792,
+          "min": 109.708625,
           "samples": [
-            110.901208,
-            115.618542,
-            118.875083
+            109.708625,
+            109.892792,
+            110.68875
           ]
         },
         "warm_samples": [
           {
-            "build_ms": 110.901208,
-            "build_ns": 110901208,
+            "build_ms": 109.708625,
+            "build_ns": 109708625,
             "command": [
               "zig",
               "build-exe",
@@ -1126,15 +1126,15 @@
               "--export=buffer_ptr",
               "--export=buffer_len",
               "--export=compute",
-              "-femit-bin=/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/zig-warm/zig.wasm"
+              "-femit-bin=zig.wasm"
             ],
             "disk_block_write_bytes": 0,
             "disk_workspace_growth_bytes": 706,
             "disk_write_bytes": 706
           },
           {
-            "build_ms": 118.875083,
-            "build_ns": 118875083,
+            "build_ms": 110.68875,
+            "build_ns": 110688750,
             "command": [
               "zig",
               "build-exe",
@@ -1149,15 +1149,15 @@
               "--export=buffer_ptr",
               "--export=buffer_len",
               "--export=compute",
-              "-femit-bin=/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/zig-warm/zig.wasm"
+              "-femit-bin=zig.wasm"
             ],
             "disk_block_write_bytes": 0,
             "disk_workspace_growth_bytes": 706,
             "disk_write_bytes": 706
           },
           {
-            "build_ms": 115.618542,
-            "build_ns": 115618542,
+            "build_ms": 109.892792,
+            "build_ns": 109892792,
             "command": [
               "zig",
               "build-exe",
@@ -1172,7 +1172,7 @@
               "--export=buffer_ptr",
               "--export=buffer_len",
               "--export=compute",
-              "-femit-bin=/var/folders/tz/jwp162td2n56z_tvvfrmr1vr0000gn/T/t2b-wasm-jq1rdxq1/zig-warm/zig.wasm"
+              "-femit-bin=zig.wasm"
             ],
             "disk_block_write_bytes": 0,
             "disk_workspace_growth_bytes": 706,
@@ -1183,27 +1183,27 @@
       "checksum": "4534571369389734676",
       "cold_instantiate": {
         "compile_ms": {
-          "max": 0.18979200000000063,
-          "median": 0.1534589999999998,
-          "min": 0.14020799999999944,
+          "max": 0.16979200000000105,
+          "median": 0.15337499999999693,
+          "min": 0.14183299999999832,
           "samples": [
-            0.14020799999999944,
-            0.14579100000000267,
-            0.1534589999999998,
-            0.16933299999999996,
-            0.18979200000000063
+            0.14183299999999832,
+            0.14974999999999916,
+            0.15337499999999693,
+            0.16312499999999908,
+            0.16979200000000105
           ]
         },
         "instantiate_ms": {
-          "max": 0.056040999999998675,
-          "median": 0.04587499999999878,
-          "min": 0.043332999999998734,
+          "max": 0.05762500000000159,
+          "median": 0.049166999999997074,
+          "min": 0.04366600000000176,
           "samples": [
-            0.043332999999998734,
-            0.04512499999999875,
-            0.04587499999999878,
-            0.0546249999999997,
-            0.056040999999998675
+            0.04366600000000176,
+            0.04666699999999935,
+            0.049166999999997074,
+            0.054417000000000826,
+            0.05762500000000159
           ]
         },
         "rounds": 5,
@@ -1212,7 +1212,7 @@
             "buffer_address": 1048576,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.14020799999999944,
+            "compile_ms": 0.16312499999999908,
             "exports": [
               {
                 "kind": "memory",
@@ -1232,21 +1232,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.043332999999998734,
+            "instantiate_ms": 0.05762500000000159,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 706,
-            "read_ms": 0.07437499999999986,
+            "read_ms": 0.06612500000000132,
             "runtime": "node-v8",
-            "total_ms": 0.25791599999999804,
+            "total_ms": 0.286875000000002,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1048576,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.14579100000000267,
+            "compile_ms": 0.16979200000000105,
             "exports": [
               {
                 "kind": "memory",
@@ -1266,21 +1266,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.04587499999999878,
+            "instantiate_ms": 0.054417000000000826,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 706,
-            "read_ms": 0.0558329999999998,
+            "read_ms": 0.05504200000000026,
             "runtime": "node-v8",
-            "total_ms": 0.24749900000000125,
+            "total_ms": 0.27925100000000214,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1048576,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.18979200000000063,
+            "compile_ms": 0.14183299999999832,
             "exports": [
               {
                 "kind": "memory",
@@ -1300,21 +1300,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.0546249999999997,
+            "instantiate_ms": 0.04366600000000176,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 706,
-            "read_ms": 0.05729100000000109,
+            "read_ms": 0.0728749999999998,
             "runtime": "node-v8",
-            "total_ms": 0.3017080000000014,
+            "total_ms": 0.2583739999999999,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1048576,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.16933299999999996,
+            "compile_ms": 0.15337499999999693,
             "exports": [
               {
                 "kind": "memory",
@@ -1334,21 +1334,21 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.056040999999998675,
+            "instantiate_ms": 0.049166999999997074,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 706,
-            "read_ms": 0.0719170000000009,
+            "read_ms": 0.05883299999999991,
             "runtime": "node-v8",
-            "total_ms": 0.29729099999999953,
+            "total_ms": 0.2613749999999939,
             "v8": "14.6.202.34-node.21"
           },
           {
             "buffer_address": 1048576,
             "buffer_bytes": 1048576,
             "checksum": "4534571369389734676",
-            "compile_ms": 0.1534589999999998,
+            "compile_ms": 0.14974999999999916,
             "exports": [
               {
                 "kind": "memory",
@@ -1368,67 +1368,67 @@
               }
             ],
             "imports": [],
-            "instantiate_ms": 0.04512499999999875,
+            "instantiate_ms": 0.04666699999999935,
             "mode": "cold",
             "node": "v26.4.0",
             "passes": 16,
             "raw_bytes": 706,
-            "read_ms": 0.062458000000001235,
+            "read_ms": 0.07308300000000045,
             "runtime": "node-v8",
-            "total_ms": 0.2610419999999998,
+            "total_ms": 0.26949999999999896,
             "v8": "14.6.202.34-node.21"
           }
         ],
         "total_ms": {
-          "max": 0.3017080000000014,
-          "median": 0.2610419999999998,
-          "min": 0.24749900000000125,
+          "max": 0.286875000000002,
+          "median": 0.26949999999999896,
+          "min": 0.2583739999999999,
           "samples": [
-            0.24749900000000125,
-            0.25791599999999804,
-            0.2610419999999998,
-            0.29729099999999953,
-            0.3017080000000014
+            0.2583739999999999,
+            0.2613749999999939,
+            0.26949999999999896,
+            0.27925100000000214,
+            0.286875000000002
           ]
         }
       },
       "execution": {
         "execution_ms": {
-          "max": 55.19804099999999,
-          "median": 54.481291,
-          "min": 54.15058399999998,
+          "max": 51.51191699999998,
+          "median": 51.36170800000002,
+          "min": 50.936958000000004,
           "samples": [
-            54.15058399999998,
-            54.201875,
-            54.481291,
-            54.593625,
-            55.19804099999999
+            50.936958000000004,
+            51.16333300000002,
+            51.36170800000002,
+            51.474333,
+            51.51191699999998
           ]
         },
-        "megabyte_passes_per_second": 293.67879700207544,
-        "megabytes_per_second": 307.9445382452482,
+        "megabyte_passes_per_second": 311.51612014148736,
+        "megabytes_per_second": 326.64832719348027,
         "processed_bytes": 16777216,
         "rounds": 5,
         "samples": [
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 54.201875
+            "execution_ms": 51.36170800000002
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 54.481291
+            "execution_ms": 50.936958000000004
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 54.593625
+            "execution_ms": 51.16333300000002
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 55.19804099999999
+            "execution_ms": 51.51191699999998
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 54.15058399999998
+            "execution_ms": 51.474333
           }
         ],
         "warmup": 2
@@ -1450,41 +1450,41 @@
       "cold_instantiate": null,
       "execution": {
         "execution_ms": {
-          "max": 1653.5187080000005,
-          "median": 1643.5372080000006,
-          "min": 1592.204040999999,
+          "max": 1646.046875,
+          "median": 1635.7199170000004,
+          "min": 1600.2602079999997,
           "samples": [
-            1592.204040999999,
-            1635.100375,
-            1643.5372080000006,
-            1645.1112919999996,
-            1653.5187080000005
+            1600.2602079999997,
+            1624.050541999999,
+            1635.7199170000004,
+            1644.2046249999994,
+            1646.046875
           ]
         },
-        "megabyte_passes_per_second": 9.735100563661833,
-        "megabytes_per_second": 10.207992808642269,
+        "megabyte_passes_per_second": 9.781625713370829,
+        "megabytes_per_second": 10.256777964023529,
         "processed_bytes": 16777216,
         "rounds": 5,
         "samples": [
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 1653.5187080000005
+            "execution_ms": 1644.2046249999994
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 1645.1112919999996
+            "execution_ms": 1646.046875
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 1643.5372080000006
+            "execution_ms": 1635.7199170000004
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 1635.100375
+            "execution_ms": 1624.050541999999
           },
           {
             "checksum": "4534571369389734676",
-            "execution_ms": 1592.204040999999
+            "execution_ms": 1600.2602079999997
           }
         ],
         "warmup": 2
@@ -1515,14 +1515,14 @@
     "warmup": 2,
     "wasm_target": "wasm32-unknown-unknown"
   },
-  "generated_at_utc": "2026-12-07T05:21:58+00:00",
+  "generated_at_utc": "2026-12-07T05:29:03+00:00",
   "host": {
     "compiler_path": "kova",
     "compiler_sha256": "e7f8d483dbc4a01a4b670f96e0e73ced6d5e0df0625cbc6ed929035bcde23811",
     "compiler_version": "kova 0.2.0 (stage1 self-hosted)",
     "cpu": "Apple M2 Max",
     "git_branch": "feat/bench-t2b-wasm",
-    "git_head": "2cd645679804e2681f3f65c8f3df826da3038f35",
+    "git_head": "5b64890a355d6f79e80209da3314ad3d797e28d0",
     "logical_cpus": 12,
     "machine": "arm64",
     "node_path": "node",
