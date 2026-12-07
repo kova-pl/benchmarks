@@ -142,6 +142,17 @@ class TestT1cJsonTextOracle(unittest.TestCase):
 
 
 class TestT1cJsonTextToolchains(unittest.TestCase):
+    def test_resource_measurement_drains_both_output_pipes(self):
+        spec = importlib.util.spec_from_file_location("t1c_runner", WORKLOAD / "run_bench.py")
+        assert spec is not None and spec.loader is not None
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        program = "import sys; sys.stderr.write('e' * 65536); print('x' * 65536); print(42)"
+        sample = runner.measure([sys.executable, "-c", program], timeout=10)
+        self.assertEqual(sample["checksum"], "42")
+        self.assertGreater(sample["wall_ns"], 0)
+        self.assertGreater(sample["max_rss_kib"], 0)
+
     def assert_run(self, lang: str) -> None:
         result = run_json(
             "--records", str(DEFAULT_RECORDS),
@@ -236,7 +247,7 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
         self.assertEqual(row["records"], 100)
         self.assertEqual(row["rounds"], 2)
 
-    def test_wrapper_abba_contract(self) -> None:
+    def test_abba_contract(self) -> None:
         if not tool_available("rustc", "--version"):
             self.skipTest("rustc not installed")
         with tempfile.TemporaryDirectory() as tmp:
@@ -245,8 +256,12 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
             env["KOVA_BENCH_METRICS_JSON"] = str(metrics)
             env["BENCH_T1C_RECORDS"] = "100"
             env["BENCH_T1C_ROUNDS"] = "1"
+            if os.name == "nt":
+                command = [sys.executable, str(WORKLOAD / "run_bench.py"), "--langs", "rust"]
+            else:
+                command = ["/bin/bash", str(WORKLOAD / "run_rust.sh")]
             proc = subprocess.run(
-                ["/bin/bash", str(WORKLOAD / "run_rust.sh")],
+                command,
                 cwd=REPO_ROOT,
                 env=env,
                 capture_output=True,

@@ -196,41 +196,53 @@ def target_command(lang: str, cache: Path, binary: Optional[str]) -> Optional[Li
     return None
 
 
-def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
+def measure_windows(command: List[str], timeout: Optional[float]) -> tuple[str, int, int]:
+    import ctypes
+    from ctypes import wintypes
+    import time
+
+    class MemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD), ("faults", wintypes.DWORD),
+            ("peak_working_set", ctypes.c_size_t), ("other", ctypes.c_size_t * 7),
+        ]
+
+    get_memory = ctypes.WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo
+    get_memory.argtypes = [wintypes.HANDLE, ctypes.POINTER(MemoryCounters), wintypes.DWORD]
+    get_memory.restype = wintypes.BOOL
+    start = time.perf_counter_ns()
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise
+        wall_ns = time.perf_counter_ns() - start
+        if proc.returncode:
+            raise RuntimeError(f"command failed ({proc.returncode}): {' '.join(command)}\n{stderr}")
+        # The process handle remains open after exit, so the peak includes its full lifetime.
+        counters = MemoryCounters()
+        counters.size = ctypes.sizeof(counters)
+        if not get_memory(int(proc._handle), ctypes.byref(counters), counters.size):
+            raise ctypes.WinError(ctypes.get_last_error())
+    return stdout, wall_ns, counters.peak_working_set // 1024
+
+
+def measure_posix(command: List[str], timeout: Optional[float]) -> tuple[str, int, int]:
     runner = (
-        "import json, os, subprocess, sys, time\n"
+        "import json, resource, subprocess, sys, time\n"
         "meta = sys.argv[1]\n"
         "cmd = sys.argv[2:]\n"
-        "if os.name == 'nt':\n"
-        "    import ctypes, ctypes.wintypes as wt\n"
-        "    class Counters(ctypes.Structure):\n"
-        "        _fields_ = [('cb', wt.DWORD), ('PageFaultCount', wt.DWORD), ('PeakWorkingSetSize', ctypes.c_size_t), ('WorkingSetSize', ctypes.c_size_t), ('QuotaPeakPagedPoolUsage', ctypes.c_size_t), ('QuotaPagedPoolUsage', ctypes.c_size_t), ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t), ('QuotaNonPagedPoolUsage', ctypes.c_size_t), ('PagefileUsage', ctypes.c_size_t), ('PeakPagefileUsage', ctypes.c_size_t)]\n"
-        "    psapi = ctypes.WinDLL('psapi')\n"
-        "    start = time.perf_counter_ns()\n"
-        "    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)\n"
-        "    rss = 0\n"
-        "    while proc.poll() is None:\n"
-        "        counters = Counters(); counters.cb = ctypes.sizeof(counters)\n"
-        "        if psapi.GetProcessMemoryInfo(int(proc._handle), ctypes.byref(counters), counters.cb):\n"
-        "            rss = max(rss, int(counters.PeakWorkingSetSize))\n"
-        "        time.sleep(0.005)\n"
-        "    wall = time.perf_counter_ns() - start\n"
-        "    stdout, stderr = proc.communicate()\n"
-        "    rss = rss // 1024\n"
-        "    returncode = proc.returncode\n"
-        "else:\n"
-        "    start = time.perf_counter_ns()\n"
-        "    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)\n"
-        "    wall = time.perf_counter_ns() - start\n"
-        "    import resource\n"
-        "    usage = resource.getrusage(resource.RUSAGE_CHILDREN)\n"
-        "    rss = usage.ru_maxrss\n"
-        "    rss = rss // 1024 if sys.platform == 'darwin' else rss\n"
-        "    stdout, stderr, returncode = proc.stdout, proc.stderr, proc.returncode\n"
+        "start = time.perf_counter_ns()\n"
+        "proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)\n"
+        "wall = time.perf_counter_ns() - start\n"
+        "rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss\n"
+        "rss = rss // 1024 if sys.platform == 'darwin' else rss\n"
         "open(meta, 'w', encoding='utf-8').write(json.dumps({'wall_ns': wall, 'max_rss_kib': rss}))\n"
-        "sys.stdout.write(stdout)\n"
-        "sys.stderr.write(stderr)\n"
-        "sys.exit(returncode)\n"
+        "sys.stdout.write(proc.stdout)\n"
+        "sys.stderr.write(proc.stderr)\n"
+        "sys.exit(proc.returncode)\n"
     )
     with tempfile.NamedTemporaryFile(prefix="t1c_meta_", suffix=".json", delete=False) as handle:
         meta_path = handle.name
@@ -246,10 +258,14 @@ def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
                 f"command failed ({proc.returncode}): {' '.join(command)}\n{proc.stderr}"
             )
         meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
-        output = proc.stdout
+        return proc.stdout, int(meta["wall_ns"]), int(meta["max_rss_kib"])
     finally:
         Path(meta_path).unlink(missing_ok=True)
 
+
+def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
+    collect = measure_windows if os.name == "nt" else measure_posix
+    output, process_wall_ns, max_rss_kib = collect(command, timeout)
     lines = [line for line in output.splitlines() if line.strip()]
     checksum = lines[-1].strip() if lines else ""
     metrics: Dict[str, object] = {}
@@ -261,7 +277,7 @@ def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
 
     wall_ns = int(metrics.get("wall_ns", 0) or 0)
     if wall_ns <= 0:
-        wall_ns = int(meta["wall_ns"])
+        wall_ns = process_wall_ns
     records = int(metrics.get("records", 0) or 0)
     rounds = int(metrics.get("rounds", 0) or 0)
     matched = int(metrics.get("matched", 0) or 0)
@@ -270,7 +286,7 @@ def measure(command: List[str], timeout: Optional[float]) -> Dict[str, object]:
     metrics.update(
         {
             "wall_ns": wall_ns,
-            "max_rss_kib": int(meta["max_rss_kib"]),
+            "max_rss_kib": max_rss_kib,
             "records": records,
             "rounds": rounds,
             "matched": matched,
