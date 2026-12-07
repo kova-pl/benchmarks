@@ -63,7 +63,8 @@ function resolveMemory(exports) {
 
 function bufferAddress(exports) {
   if (typeof exports.buffer_ptr !== "function") throw new Error("module does not export buffer_ptr")
-  return Number(exports.buffer_ptr())
+  const value = exports.buffer_ptr()
+  return {address: Number(value), pointer64: typeof value === "bigint"}
 }
 
 function fillLinearMemory(memory, address, length) {
@@ -73,9 +74,12 @@ function fillLinearMemory(memory, address, length) {
   }
 }
 
-function callChecksum(exports, address, length, passes) {
+function callChecksum(exports, address, length, passes, pointer64) {
   if (typeof exports.compute !== "function") throw new Error("module does not export compute")
-  return BigInt(exports.compute(BigInt(address), BigInt(length), BigInt(passes)))
+  const value = pointer64
+    ? exports.compute(BigInt(address), BigInt(length), BigInt(passes))
+    : exports.compute(address, length, passes)
+  return typeof value === "bigint" ? value : BigInt(value)
 }
 
 function assertChecksum(actual, expected) {
@@ -99,11 +103,12 @@ async function wasmCold(options) {
   }
 
   const memory = resolveMemory(instance.exports)
-  const address = bufferAddress(instance.exports)
+  const {address, pointer64} = bufferAddress(instance.exports)
   const length = positiveInt(options, "bytes", BUFFER_BYTES)
   const passes = positiveInt(options, "passes", DEFAULT_PASSES)
+  if (address + length > memory.buffer.byteLength) throw new Error("buffer exceeds linear memory")
   fillLinearMemory(memory, address, length)
-  const checksum = callChecksum(instance.exports, address, length, passes)
+  const checksum = callChecksum(instance.exports, address, length, passes, pointer64)
   const expected = EXPECTED_CHECKSUM
   assertChecksum(checksum, expected)
 
@@ -145,14 +150,14 @@ async function wasmRun(options) {
   if (info.imports.length !== 0) throw new Error("benchmark modules must not import host functions")
   const instance = await WebAssembly.instantiate(module)
   const memory = resolveMemory(instance.exports)
-  const address = bufferAddress(instance.exports)
+  const {address, pointer64} = bufferAddress(instance.exports)
   const length = positiveInt(options, "bytes", BUFFER_BYTES)
   const passes = positiveInt(options, "passes", DEFAULT_PASSES)
   const rounds = positiveInt(options, "rounds", 5)
   const warmup = positiveInt(options, "warmup", 2)
   fillLinearMemory(memory, address, length)
 
-  const call = () => callChecksum(instance.exports, address, length, passes)
+  const call = () => callChecksum(instance.exports, address, length, passes, pointer64)
   const samples = timedRounds(call, rounds, warmup)
   const first = BigInt(samples[0].checksum)
   assertChecksum(first, EXPECTED_CHECKSUM)
