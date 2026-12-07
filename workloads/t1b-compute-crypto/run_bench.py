@@ -206,9 +206,35 @@ def run_once(lang: str, binary: Path, scale: str, phase: str) -> Dict[str, objec
     payload.setdefault("checksum", checksum)
     payload.setdefault("wall_ns", wall_ns)
     payload["language"] = lang
+    payload["rss_kib"] = max_rss_kib(proc)
     if "phases" not in payload:
         payload["phases"] = {phase: checksum}
     return payload
+
+
+def max_rss_kib(proc: subprocess.CompletedProcess) -> int:
+    try:
+        import resource
+    except ImportError:
+        return 0
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return int(usage.ru_maxrss // 1024) if sys.platform == "darwin" else int(usage.ru_maxrss)
+
+
+def write_metrics(path_value: Optional[str], payload: Dict[str, object], wall_ns: int, rss_kib: int) -> None:
+    if not path_value:
+        return
+    path = Path(path_value)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    metrics = {
+        "wall_ns": int(wall_ns),
+        "max_rss_kib": int(rss_kib),
+        "elapsed_ns": int(payload.get("elapsed_ns") or wall_ns),
+        "hash_mib_s": payload.get("hash_mib_s"),
+        "phase_ns": payload.get("phase_ns", {}),
+        "checksum": payload.get("checksum"),
+    }
+    path.write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def hex_int(value: str | int) -> int:
@@ -303,6 +329,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "hash_mib_s": phase_mib_per_second("hash", payload, args.scale),
             }
             report["results"].append(sample)
+            if repeat_index == 0 and args.json_out is None:
+                write_metrics(
+                    os.environ.get("KOVA_BENCH_METRICS_JSON"),
+                    {**payload, "hash_mib_s": sample["hash_mib_s"]},
+                    int(sample["elapsed_ns"] or 0),
+                    int(payload.get("rss_kib", 0)),
+                )
 
     report["failures"] = failures
     text = json.dumps(report, indent=2, sort_keys=True)
@@ -310,6 +343,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(text + "\n", encoding="utf-8")
     print(text)
+    if failures:
+        return 1
+    selected_rows = [row for row in report["results"] if row.get("checksum")]
+    if selected_rows:
+        unique = {row["checksum"] for row in selected_rows}
+        if len(unique) == 1:
+            print(next(iter(unique)))
     return 0 if not failures else 1
 
 
