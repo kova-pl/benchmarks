@@ -61,7 +61,7 @@ class TestT3HttpGateway(unittest.TestCase):
                 check=True, capture_output=True, text=True,
             )
             subprocess.run(
-                [cc, "-std=c17", "-D_DARWIN_C_SOURCE", "-O2", "-Wall",
+                [cc, "-std=c17", "-D_DEFAULT_SOURCE", "-D_DARWIN_C_SOURCE", "-O2", "-Wall",
                  "-Wextra", "-Werror", "-pthread", str(staged / "main.c"),
                  "-o", str(root / "server-c")],
                 check=True, capture_output=True, text=True,

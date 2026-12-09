@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tempfile
 from typing import Iterable, List, Set, Tuple
 
@@ -69,23 +70,38 @@ def build_deterministic_bundle(
         tar_path = Path(tmp_tar.name)
 
     try:
-        tar_cmd = [
-            "tar",
-            "--sort=name",
-            "--mtime=UTC 2020-01-01",
-            "--owner=0",
-            "--group=0",
-            "--numeric-owner",
-            "--exclude=.git",
-            "--exclude=__pycache__",
-            "--exclude=*.pyc",
-            "-cf",
-            str(tar_path),
-            "-C",
-            str(root),
-            *existing,
-        ]
-        subprocess.run(tar_cmd, check=True)
+        def _reset_tarinfo(ti: tarfile.TarInfo) -> tarfile.TarInfo | None:
+            parts = Path(ti.name).parts
+            if any(p in EXCLUDED_DIRS for p in parts) or ti.name.endswith((".pyc", ".pyo")):
+                return None
+            ti.uid = 0
+            ti.gid = 0
+            ti.uname = ""
+            ti.gname = ""
+            ti.mtime = 1577836800  # 2020-01-01T00:00:00Z
+            return ti
+
+        entries: List[Path] = []
+        for rel in existing:
+            target = root / rel
+            entries.append(target)
+            if target.is_dir():
+                for dirpath, dirnames, filenames in os.walk(target):
+                    dirnames[:] = sorted(d for d in dirnames if d not in EXCLUDED_DIRS)
+                    for d in dirnames:
+                        entries.append(Path(dirpath) / d)
+                    for fname in sorted(filenames):
+                        if not fname.endswith((".pyc", ".pyo")):
+                            entries.append(Path(dirpath) / fname)
+
+        seen_arc: Set[str] = set()
+        with tarfile.open(tar_path, mode="w", format=tarfile.PAX_FORMAT) as tf:
+            for entry in sorted(entries, key=lambda p: p.relative_to(root).as_posix()):
+                arcname = entry.relative_to(root).as_posix()
+                if arcname in seen_arc:
+                    continue
+                seen_arc.add(arcname)
+                tf.add(str(entry), arcname=arcname, recursive=False, filter=_reset_tarinfo)
         if has_zstd:
             subprocess.run(
                 ["zstd", "-3", "-T0", "-q", "-f", str(tar_path), "-o", str(archive_path)],

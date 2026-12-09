@@ -512,7 +512,8 @@ def measure_posix(build: Build, log, samples: BuildSamples) -> tuple[int, int, i
         worker = threading.Thread(target=samples.sample_until, args=(stopped, processes.rss))
         worker.start()
         # Leave the exited compiler in the process table long enough to read its I/O.
-        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+        if hasattr(os, "waitid"):
+            os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
         wall_ns = time.perf_counter_ns() - start
         stopped.set()
         worker.join()

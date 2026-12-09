@@ -373,10 +373,19 @@ def _profile_posix(cmd, cwd, env, timeout, sample):
     start = time.perf_counter_ns()
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True)
     deadline = start + int(timeout * 1e9)
+    has_waitid = hasattr(os, "waitid")
+    reaped = None
     try:
         while True:
-            exited = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
-            active = observer.observe(proc.pid, root_exited=bool(exited))
+            if has_waitid:
+                exited = bool(os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT))
+            else:
+                if reaped is None:
+                    wpid, wstatus, wusage = os.wait4(proc.pid, os.WNOHANG)
+                    if wpid == proc.pid:
+                        reaped = (wstatus, wusage)
+                exited = reaped is not None
+            active = observer.observe(proc.pid, root_exited=exited)
             if exited and not active:
                 break
             remaining = (deadline - time.perf_counter_ns()) / 1e9
@@ -387,9 +396,17 @@ def _profile_posix(cmd, cwd, env, timeout, sample):
                 break
             time.sleep(min(observer.poll_interval, remaining))
         if sample.timed_out:
-            os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
-            observer.observe(proc.pid, root_exited=True)
-        _, status, usage = os.wait4(proc.pid, 0)
+            if has_waitid:
+                os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+                observer.observe(proc.pid, root_exited=True)
+            elif reaped is None:
+                _, wstatus, wusage = os.wait4(proc.pid, 0)
+                reaped = (wstatus, wusage)
+                observer.observe(proc.pid, root_exited=True)
+        if reaped is not None:
+            status, usage = reaped
+        else:
+            _, status, usage = os.wait4(proc.pid, 0)
         proc.returncode = os.waitstatus_to_exitcode(status)
     finally:
         if proc.returncode is None:
