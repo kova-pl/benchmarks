@@ -240,6 +240,7 @@ class _LinuxUsage:
         self.rss_peak = 0
         self.orphans = {}
         self.root_io = {}
+        self.reaped_io = {}
         self.clock_ticks = os.sysconf("SC_CLK_TCK")
 
     def observe(self, group, root_exited):
@@ -282,7 +283,8 @@ class _LinuxUsage:
     def apply(self, sample, usage):
         sample.max_rss_kib = max(self.rss_peak, usage.ru_maxrss)
         for key, field_name in _LINUX_IO_FIELDS.items():
-            value = self.root_io.get(key, 0) + sum(io.get(key, 0) for io, _, _ in self.orphans.values())
+            root_val = max(self.root_io.get(key, 0), self.reaped_io.get(key, 0))
+            value = root_val + sum(io.get(key, 0) for io, _, _ in self.orphans.values())
             setattr(sample, field_name, value)
         sample.cpu_user_ns += sum(user for _, user, _ in self.orphans.values()) * 10**9 // self.clock_ticks
         sample.cpu_sys_ns += sum(sys for _, _, sys in self.orphans.values()) * 10**9 // self.clock_ticks
@@ -406,7 +408,14 @@ def _profile_posix(cmd, cwd, env, timeout, sample):
         if reaped is not None:
             status, usage = reaped
         else:
+            io_before = _parse_proc_io(_proc_text(Path("/proc/self/io"))) if sample.platform == "Linux" else {}
             _, status, usage = os.wait4(proc.pid, 0)
+            if sample.platform == "Linux" and io_before:
+                io_after = _parse_proc_io(_proc_text(Path("/proc/self/io")))
+                observer.reaped_io = {
+                    k: max(0, io_after.get(k, 0) - io_before.get(k, 0))
+                    for k in _LINUX_IO_FIELDS
+                }
         proc.returncode = os.waitstatus_to_exitcode(status)
     finally:
         if proc.returncode is None:

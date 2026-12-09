@@ -518,7 +518,24 @@ def measure_posix(build: Build, log, samples: BuildSamples) -> tuple[int, int, i
         stopped.set()
         worker.join()
         writes, method = processes.written()
+        self_w_before = None
+        if sys.platform != "darwin" and writes is None:
+            try:
+                for line in Path("/proc/self/io").read_bytes().splitlines():
+                    if line.startswith(b"write_bytes:"):
+                        self_w_before = int(line.split()[1])
+                        break
+            except OSError:
+                pass
         _, status, usage = os.wait4(proc.pid, 0)
+        if self_w_before is not None and writes is None:
+            try:
+                for line in Path("/proc/self/io").read_bytes().splitlines():
+                    if line.startswith(b"write_bytes:"):
+                        writes = max(0, int(line.split()[1]) - self_w_before)
+                        break
+            except OSError:
+                pass
         proc.returncode = os.waitstatus_to_exitcode(status)
         rss = usage.ru_maxrss * (1 if sys.platform == "darwin" else KIB)
         samples.peak_rss = max(samples.peak_rss, rss)
