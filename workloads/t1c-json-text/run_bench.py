@@ -116,7 +116,7 @@ def executable_name(base: str) -> str:
 
 def compile_kova(compiler: str, cache: Path, tag: str) -> Path:
     output = cache / executable_name(f"t1c_kova_{tag}")
-    source = ROOT / "kova" / "main.keel"
+    source = ROOT / "kova" / "main.kova"
     if not needs_rebuild([source, Path(compiler)], output):
         return output
     staging = cache / f"t1c_kova_ws_{tag}"

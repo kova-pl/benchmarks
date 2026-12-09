@@ -34,6 +34,7 @@ TEXT_SUFFIXES = {
     ".h",
     ".json",
     ".keel",
+    ".kova",
     ".md",
     ".mjs",
     ".py",

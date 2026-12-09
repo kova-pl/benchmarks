@@ -27,7 +27,7 @@ SUITE = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS = SUITE / "node" / "harness.mjs"
 JS_BASELINE = SUITE / "js" / "baseline.mjs"
-KOVA_SOURCE = SUITE / "kova" / "main.keel"
+KOVA_SOURCE = SUITE / "kova" / "main.kova"
 RUST_SOURCE = SUITE / "rust" / "main.rs"
 ZIG_SOURCE = SUITE / "zig" / "main.zig"
 

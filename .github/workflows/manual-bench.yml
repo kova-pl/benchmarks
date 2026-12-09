@@ -29,7 +29,7 @@ on:
       kova_head_tag:
         description: "Kova version or release tag under test (cached in GCS)"
         required: true
-        default: "HEAD"
+        default: "nightly"
         type: string
       kova_anchor_base:
         description: "Pinned baseline Kova tag for co-scheduled ABBA normalization"

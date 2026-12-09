@@ -187,10 +187,11 @@ class TestWorkloads(unittest.TestCase):
                     lines = [
                         "#include <stdio.h>",
                         "static char bss[2048];",
-                        "int main(void) {",
-                        "    bss[0] = 1;",
+                        "int main(int argc, char **argv) {",
+                        "    (void)argv;",
+                        "    bss[argc & 1023] = 1;",
                         f'    puts("{chk}");',
-                        "    return bss[0] - 1;",
+                        "    return bss[0];",
                         "}",
                     ]
                     c_src.write_text("\\n".join(lines) + "\\n", encoding="utf-8")

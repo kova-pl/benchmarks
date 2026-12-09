@@ -60,7 +60,7 @@ def build(language: str, tool: str, directory: Path) -> list[str]:
     binary = directory / (f"t2a-{language}.exe" if os.name == "nt" else f"t2a-{language}")
     env = os.environ.copy()
     if language == "kova":
-        command = [tool, "build", str(ROOT / "kova" / "main.keel"), "-O3", "-o", str(binary)]
+        command = [tool, "build", str(ROOT / "kova" / "main.kova"), "-O3", "-o", str(binary)]
     elif language == "go":
         command = [tool, "build", "-trimpath", "-o", str(binary), str(ROOT / "go" / "main.go")]
         env.update(CGO_ENABLED="0", GOTOOLCHAIN="local")

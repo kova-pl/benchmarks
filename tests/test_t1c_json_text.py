@@ -90,7 +90,7 @@ def run_kova_self_test(kova: str, timeout: float = 120.0) -> subprocess.Complete
     cache = Path(tempfile.gettempdir()) / "t1c-kova-self-test"
     cache.mkdir(parents=True, exist_ok=True)
     source = cache / "main.kova"
-    shutil.copyfile(WORKLOAD / "kova" / "main.keel", source)
+    shutil.copyfile(WORKLOAD / "kova" / "main.kova", source)
     binary = cache / ("t1c_kova_self_test.exe" if os.name == "nt" else "t1c_kova_self_test")
     subprocess.run([kova, "build", str(source), "-O3", "-o", str(binary)], check=True, timeout=timeout)
     return subprocess.run([str(binary), "--parser-self-test", "1"], capture_output=True, text=True, timeout=timeout)

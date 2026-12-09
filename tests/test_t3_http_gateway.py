@@ -18,16 +18,16 @@ class TestT3HttpGateway(unittest.TestCase):
     def test_source_layout_is_complete(self) -> None:
         for name in (
             "README.md",
-            "api.keel",
-            "legacy.keel",
+            "api.kova",
+            "legacy.kova",
             "loadgen.go",
             "main.c",
             "main.go",
             "main.rs",
-            "native.keel",
+            "native.kova",
         ):
             self.assertTrue((SUITE / name).is_file(), msg=name)
-        for name in ("order.go", "order.h", "order.keel", "order.rs"):
+        for name in ("order.go", "order.h", "order.kova", "order.rs"):
             self.assertTrue((ORDER / name).is_file(), msg=name)
 
     def test_go_c_rust_and_loadgen_compile(self) -> None:
@@ -61,7 +61,7 @@ class TestT3HttpGateway(unittest.TestCase):
                 check=True, capture_output=True, text=True,
             )
             subprocess.run(
-                [cc, "-std=c17", "-D_DARWIN_C_SOURCE", "-O2", "-Wall",
+                [cc, "-std=c17", "-D_DEFAULT_SOURCE", "-D_DARWIN_C_SOURCE", "-O2", "-Wall",
                  "-Wextra", "-Werror", "-pthread", str(staged / "main.c"),
                  "-o", str(root / "server-c")],
                 check=True, capture_output=True, text=True,

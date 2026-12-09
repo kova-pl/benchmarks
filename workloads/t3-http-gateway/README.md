@@ -14,9 +14,9 @@ errors and zero new measured connections.
 | `main.go` | Go `net/http` server |
 | `main.rs` | Rust std-only threaded TCP server |
 | `main.c` | C pthread/POSIX socket server |
-| `native.keel` | Kova native HTTP framing adapter |
-| `legacy.keel` | Kova compatibility adapter for pre-hardening runtimes |
-| `api.keel` | Shared Kova request validation and response formatting |
+| `native.kova` | Kova native HTTP framing adapter |
+| `legacy.kova` | Kova compatibility adapter for pre-hardening runtimes |
+| `api.kova` | Shared Kova request validation and response formatting |
 | `loadgen.go` | Shared dependency-free loopback load generator |
 
 ## Shared order codec
@@ -39,7 +39,7 @@ sources/
 ```
 
 The Go build compiles `main.go` together with `order.go`; `main.c` includes
-`../order/order.h`; `main.rs` imports `../order/order.rs`; and `api.keel`
+`../order/order.h`; `main.rs` imports `../order/order.rs`; and `api.kova`
 imports the `order` package. The source files intentionally remain
 byte-identical to the core commit; staging is the runner's job.
 
@@ -50,11 +50,11 @@ order codec. Kova compilation also needs the matching core `std/` checkout:
 
 ```sh
 KOVA_ROOT=/path/to/kova-core \
-  kova build native.keel -O3 -o /tmp/t3-http-gateway
+  kova build native.kova -O3 -o /tmp/t3-http-gateway
 ```
 
-`native.keel` requires a runtime that exports the HTTP keep-alive framing ABI;
-use `legacy.keel` for older runtimes. There are no committed result artifacts
+`native.kova` requires a runtime that exports the HTTP keep-alive framing ABI;
+use `legacy.kova` for older runtimes. There are no committed result artifacts
 for this shard. Smoke or loaded reports must stay outside the worktree.
 
 ## Fair-benchmark charter

@@ -35,7 +35,7 @@ The Kova source uses the v1.0-era `catch |error|` / `orelse` syntax from the
 source commit. Compile it with the compiler pinned to `281da163`:
 
 ```sh
-KOVA_ROOT=/path/to/kova-core kova build main.keel -O3 -o /tmp/t1b-dispatch-kova
+KOVA_ROOT=/path/to/kova-core kova build main.kova -O3 -o /tmp/t1b-dispatch-kova
 ```
 
 Current post-v1.0 compilers intentionally reject that retired syntax; this is

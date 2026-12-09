@@ -6,6 +6,8 @@ import argparse
 from dataclasses import asdict, dataclass
 import json
 import os
+import platform
+import re
 from pathlib import Path
 import re
 import subprocess
@@ -128,10 +130,17 @@ def run_isolated_target(
     else:
         cmd = ["python3", "-c", "import hashlib; print(hashlib.sha256(b'kova-probe').hexdigest()[:16])"]
 
-    gnu_time = Path("/usr/bin/time")
+    sys_time = Path("/usr/bin/time")
     rss_file = work_root / "work" / f"rss_{os.getpid()}.txt"
-    use_gnu_time = gnu_time.is_file()
-    full_cmd = [str(gnu_time), "-f", "%M", "-o", str(rss_file), *cmd] if use_gnu_time else cmd
+    sys_name = platform.system()
+    use_gnu_time = sys_name == "Linux" and sys_time.is_file()
+    use_bsd_time = sys_name == "Darwin" and sys_time.is_file()
+    if use_gnu_time:
+        full_cmd = [str(sys_time), "-f", "%M", "-o", str(rss_file), *cmd]
+    elif use_bsd_time:
+        full_cmd = [str(sys_time), "-l", *cmd]
+    else:
+        full_cmd = cmd
 
     t0 = time.perf_counter_ns()
     proc = subprocess.run(full_cmd, env=env, check=True, text=True, capture_output=True)
@@ -144,6 +153,10 @@ def run_isolated_target(
         except (ValueError, IndexError):
             max_rss_kib = 0
         rss_file.unlink(missing_ok=True)
+    elif use_bsd_time and proc.stderr:
+        m_rss = re.search(r"(\d+)\s+maximum resident set size", proc.stderr)
+        if m_rss:
+            max_rss_kib = int(m_rss.group(1)) // 1024
 
     det: Dict[str, int] = {}
     if metrics_file.is_file():

@@ -240,6 +240,7 @@ class _LinuxUsage:
         self.rss_peak = 0
         self.orphans = {}
         self.root_io = {}
+        self.reaped_io = {}
         self.clock_ticks = os.sysconf("SC_CLK_TCK")
 
     def observe(self, group, root_exited):
@@ -282,7 +283,8 @@ class _LinuxUsage:
     def apply(self, sample, usage):
         sample.max_rss_kib = max(self.rss_peak, usage.ru_maxrss)
         for key, field_name in _LINUX_IO_FIELDS.items():
-            value = self.root_io.get(key, 0) + sum(io.get(key, 0) for io, _, _ in self.orphans.values())
+            root_val = max(self.root_io.get(key, 0), self.reaped_io.get(key, 0))
+            value = root_val + sum(io.get(key, 0) for io, _, _ in self.orphans.values())
             setattr(sample, field_name, value)
         sample.cpu_user_ns += sum(user for _, user, _ in self.orphans.values()) * 10**9 // self.clock_ticks
         sample.cpu_sys_ns += sum(sys for _, _, sys in self.orphans.values()) * 10**9 // self.clock_ticks
@@ -373,10 +375,22 @@ def _profile_posix(cmd, cwd, env, timeout, sample):
     start = time.perf_counter_ns()
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True)
     deadline = start + int(timeout * 1e9)
+    has_waitid = hasattr(os, "waitid")
+    reaped = None
     try:
         while True:
-            exited = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
-            active = observer.observe(proc.pid, root_exited=bool(exited))
+            if has_waitid:
+                exited = bool(os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT))
+                active = observer.observe(proc.pid, root_exited=exited)
+            else:
+                # Observe before wait4(WNOHANG) so proc_pid_rusage captures exited zombies before XNU reaps them.
+                active = observer.observe(proc.pid, root_exited=reaped is not None)
+                if reaped is None:
+                    wpid, wstatus, wusage = os.wait4(proc.pid, os.WNOHANG)
+                    if wpid == proc.pid:
+                        reaped = (wstatus, wusage)
+                        active = observer.observe(proc.pid, root_exited=True)
+                exited = reaped is not None
             if exited and not active:
                 break
             remaining = (deadline - time.perf_counter_ns()) / 1e9
@@ -387,9 +401,24 @@ def _profile_posix(cmd, cwd, env, timeout, sample):
                 break
             time.sleep(min(observer.poll_interval, remaining))
         if sample.timed_out:
-            os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
-            observer.observe(proc.pid, root_exited=True)
-        _, status, usage = os.wait4(proc.pid, 0)
+            if has_waitid:
+                os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+                observer.observe(proc.pid, root_exited=True)
+            elif reaped is None:
+                _, wstatus, wusage = os.wait4(proc.pid, 0)
+                reaped = (wstatus, wusage)
+                observer.observe(proc.pid, root_exited=True)
+        if reaped is not None:
+            status, usage = reaped
+        else:
+            io_before = _parse_proc_io(_proc_text(Path("/proc/self/io"))) if sample.platform == "Linux" else {}
+            _, status, usage = os.wait4(proc.pid, 0)
+            if sample.platform == "Linux" and io_before:
+                io_after = _parse_proc_io(_proc_text(Path("/proc/self/io")))
+                observer.reaped_io = {
+                    k: max(0, io_after.get(k, 0) - io_before.get(k, 0))
+                    for k in _LINUX_IO_FIELDS
+                }
         proc.returncode = os.waitstatus_to_exitcode(status)
     finally:
         if proc.returncode is None:
