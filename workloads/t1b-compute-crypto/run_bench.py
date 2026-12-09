@@ -160,7 +160,7 @@ def build_binary(lang: str, scale: str) -> Tuple[Optional[Path], str]:
         env = os.environ.copy()
         for key in ("KEEL_CACHE_DIR", "KEEL_GLOBAL_CACHE_DIR", "KOVA_CACHE_DIR"):
             env[key] = str(cache / "kova-compiler-cache")
-        proc = run([kova, "build", str(HERE / "kova" / "main.keel"), "-O3", "-o", str(out)], env=env)
+        proc = run([kova, "build", str(HERE / "kova" / "main.kova"), "-O3", "-o", str(out)], env=env)
         return (out, proc.stderr.strip()) if proc.returncode == 0 else (None, proc.stderr.strip())
 
     return None, f"unknown language: {lang}"

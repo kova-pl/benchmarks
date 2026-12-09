@@ -49,7 +49,7 @@ temporary directory unless `--keep-work` is passed.
 ## Files
 
 - `oracle.py` — exact reference checksum and canonical buffer specification
-- `kova/main.keel` — live Kova Wasm source validated with the supplied v0.4.4 tree compiler
+- `kova/main.kova` — live Kova Wasm source validated with the supplied v0.4.4 tree compiler
 - `node/harness.mjs` — universal Node instantiation and execution harness
 - `js/baseline.mjs`, `rust/main.rs`, `zig/main.zig` — optional references
 - `run_bench.py`, `run_kova.sh`, `run_node.sh` — cross-platform driver and entrypoints

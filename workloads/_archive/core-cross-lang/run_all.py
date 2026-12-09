@@ -137,7 +137,7 @@ def toolchain():
     archive, _ = command(["git", "-C", ROOT, "archive", revision, "std"])
     command(["/usr/bin/tar", "-xf", "-", "-C", WORK], data=archive)
     if native_http:
-        http_sources = "\n".join(p.read_text() for p in sorted((WORK / "std/http").glob("*.keel")))
+        http_sources = "\n".join(p.read_text() for p in sorted((WORK / "std/http").glob("*.kova")))
         require("pub struct HttpKeepAliveConn" in http_sources, "runtime supports HTTP framing but the std snapshot lacks HttpKeepAliveConn")
     # Pre-Wave-2 keelc rejects --version. Keep the exact executable and archive
     # digests as identifiers even when a later compiler also reports a version.
@@ -207,7 +207,7 @@ def source_files(workload, extension, adapter):
         order_ext = "h" if extension == "c" else extension
         files.append(SUITE / "order" / f"order.{order_ext}")
     if workload == B3 and extension == "keel":
-        files.append(SUITE / B3 / "api.keel")
+        files.append(SUITE / B3 / "api.kova")
     return files
 
 
@@ -461,7 +461,7 @@ import {pathToFileURL} from "node:url";
 
 const [single, layered] = process.argv.slice(1);
 const {instance} = await WebAssembly.instantiate(await readFile(single));
-assert.equal(instance.exports.keel_fn_main(), 42n);
+assert.equal(instance.exports.kova_fn_main(), 42n);
 const {createLoader} = await import(pathToFileURL(join(layered, "keel-loader.mjs")));
 const fetched = new Set();
 const loader = await createLoader("https://keel.test/importmap.json", {
@@ -482,7 +482,7 @@ console.log(JSON.stringify([...fetched].sort()));
 def wasm_closure(env):
     node = shutil.which("node")
     require(node, "--wasm-closure requires Node.js")
-    source = WORK / "pure.keel"
+    source = WORK / "pure.kova"
     source.write_text("fn main() -> i64 { return 42 }\n")
     single = WORK / "standalone.wasm"
     app = shutil.copytree(WASM_FIXTURE, WORK / "wasm-fixture")

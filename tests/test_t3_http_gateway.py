@@ -18,16 +18,16 @@ class TestT3HttpGateway(unittest.TestCase):
     def test_source_layout_is_complete(self) -> None:
         for name in (
             "README.md",
-            "api.keel",
-            "legacy.keel",
+            "api.kova",
+            "legacy.kova",
             "loadgen.go",
             "main.c",
             "main.go",
             "main.rs",
-            "native.keel",
+            "native.kova",
         ):
             self.assertTrue((SUITE / name).is_file(), msg=name)
-        for name in ("order.go", "order.h", "order.keel", "order.rs"):
+        for name in ("order.go", "order.h", "order.kova", "order.rs"):
             self.assertTrue((ORDER / name).is_file(), msg=name)
 
     def test_go_c_rust_and_loadgen_compile(self) -> None:

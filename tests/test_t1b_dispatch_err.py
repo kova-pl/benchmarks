@@ -22,7 +22,7 @@ def tool(name: str) -> str | None:
 
 class TestT1bDispatchErr(unittest.TestCase):
     def test_keel_source_and_contract_are_preserved(self) -> None:
-        source = (SUITE / "main.keel").read_text(encoding="utf-8")
+        source = (SUITE / "main.kova").read_text(encoding="utf-8")
         self.assertIn("Key[i64]", source)
         self.assertIn("orelse", source)
         self.assertIn("++", source)

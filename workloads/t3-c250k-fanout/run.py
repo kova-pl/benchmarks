@@ -62,7 +62,7 @@ def positive_rounds(value):
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--keelc", type=Path, help="path to a prebuilt native keelc")
+    parser.add_argument("--kova", "--keelc", dest="keelc", type=Path, help="path to a prebuilt native kova compiler")
     parser.add_argument("--rounds", type=positive_rounds, default=3)
     parser.add_argument("--smoke", action="store_true", help="run one measured round at reduced widths")
     parser.add_argument("--verify-sync", action="store_true", help="verify the existing JSON and Markdown pair")
@@ -353,8 +353,8 @@ def build(work, env, compiler):
             if profile == "keel-o3":
                 stage = work / workload
                 stage.mkdir()
-                source = stage / f"{workload}.keel"
-                shutil.copyfile(SUITE / "keel" / source.name, source)
+                source = stage / f"{workload}.kova"
+                shutil.copyfile(SUITE / "kova" / source.name, source)
                 args = [compiler, "build", source, "-O3", "-o", output]
             elif profile == "go":
                 args = ["go", "build", "-trimpath", "-o", output, SUITE / f"go/{workload}.{extension}"]

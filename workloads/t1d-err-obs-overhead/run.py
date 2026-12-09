@@ -368,7 +368,7 @@ def build_error_programs(keelc, work, env):
         "cpp-exceptions": work / "err-cpp-exceptions",
     }
     specs = {
-        "keel-o3": [keelc, "build", SUITE_PATH / "err_path/main.keel", "-O3",
+        "keel-o3": [keelc, "build", SUITE_PATH / "err_path/main.kova", "-O3",
                     "-o", binaries["keel-o3"]],
         "rust-release": ["rustc", "--edition=2024", "-C", "opt-level=3",
                          "-C", "debug-assertions=no",
@@ -441,7 +441,7 @@ def measure_error_workload(binaries, calls, rounds, warmup, env):
 
 def build_http_programs(keelc, work, env, headers):
     bridge_source = SUITE_PATH / "obs_overhead/obs_bridge.c"
-    server_source = SUITE_PATH / "obs_overhead/server.keel"
+    server_source = SUITE_PATH / "obs_overhead/server.kova"
     loadgen_source = SUITE_PATH / "obs_overhead/loadgen.go"
     bridge_off = work / "obs_bridge_off.o"
     bridge_obs = work / "obs_bridge_obs.o"
@@ -1649,7 +1649,7 @@ def configuration_for(args):
 
 def run_benchmark(args, keelc):
     configuration = configuration_for(args)
-    obsd_path = adjacent_artifact(keelc, ("keel-obsd",))
+    obsd_path = adjacent_artifact(keelc, ("kova-obsd", "keel-obsd"))
     openssl_path = shutil.which("openssl")
     require(openssl_path, "openssl is required for ephemeral mTLS certificates")
     require(DARWIN_TIME.is_file(), "Darwin /usr/bin/time is required for Peak RSS")
@@ -1711,7 +1711,9 @@ def run_benchmark(args, keelc):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--kova",
         "--keelc",
+        dest="keelc",
         type=Path,
         help="path to keelc (default: auto-detect build/keelc)",
     )

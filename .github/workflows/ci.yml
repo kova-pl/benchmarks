@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Harness & Workload Verification (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Kova nightly toolchain
+        id: setup-kova
+        uses: kova-pl/setup-kova@main
+        with:
+          channel: nightly
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run benchmark harness and workload unit tests
+        env:
+          KOVA_BIN: ${{ steps.setup-kova.outputs.kova-path }}
+          PYTHONPATH: src
+        run: |
+          "${KOVA_BIN}" --version
+          python3 -m unittest discover -s tests -v

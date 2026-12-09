@@ -578,9 +578,9 @@ def benchmark_environment(work: Path, cache: Path | None = None) -> dict[str, st
         "TEMP": str(work),
     }
     if cache is not None:
-        environment["KEEL_GLOBAL_CACHE_DIR"] = str(cache / "global")
-        environment["KEEL_LOCAL_CACHE_DIR"] = str(cache / "local")
-        environment["KEEL_CACHE_DIR"] = str(cache / "frontend")
+        environment["KOVA_GLOBAL_CACHE_DIR"] = environment["KEEL_GLOBAL_CACHE_DIR"] = str(cache / "global")
+        environment["KOVA_LOCAL_CACHE_DIR"] = environment["KEEL_LOCAL_CACHE_DIR"] = str(cache / "local")
+        environment["KOVA_CACHE_DIR"] = environment["KEEL_CACHE_DIR"] = str(cache / "frontend")
     return environment
 
 
@@ -1315,7 +1315,7 @@ def package_count(value: str) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--keelc", type=Path, help="path to keelc")
+    parser.add_argument("--kova", "--keelc", dest="keelc", type=Path, help="path to kova compiler")
     parser.add_argument(
         "--packages",
         type=package_count,
