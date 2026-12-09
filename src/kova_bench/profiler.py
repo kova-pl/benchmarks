@@ -381,13 +381,16 @@ def _profile_posix(cmd, cwd, env, timeout, sample):
         while True:
             if has_waitid:
                 exited = bool(os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT))
+                active = observer.observe(proc.pid, root_exited=exited)
             else:
+                # Observe before wait4(WNOHANG) so proc_pid_rusage captures exited zombies before XNU reaps them.
+                active = observer.observe(proc.pid, root_exited=reaped is not None)
                 if reaped is None:
                     wpid, wstatus, wusage = os.wait4(proc.pid, os.WNOHANG)
                     if wpid == proc.pid:
                         reaped = (wstatus, wusage)
+                        active = observer.observe(proc.pid, root_exited=True)
                 exited = reaped is not None
-            active = observer.observe(proc.pid, root_exited=exited)
             if exited and not active:
                 break
             remaining = (deadline - time.perf_counter_ns()) / 1e9
