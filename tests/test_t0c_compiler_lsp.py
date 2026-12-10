@@ -25,6 +25,23 @@ def load_runner():
     return module
 
 
+def test_kova_build_generated_lsp_workspace(build_kova, kova_bin, tmp_path):
+    workspace = tmp_path / "workspace"
+    packages, main = load_runner().write_workspace(workspace, 7)
+    binary = build_kova(workspace)
+    result = subprocess.run([binary], capture_output=True, text=True, check=True, timeout=30)
+    assert result.stdout.strip() == "bench b13 ok"
+    node = shutil.which("node")
+    assert node, "Node.js is required to verify the real Kova LSP session"
+    result = subprocess.run(
+        [node, SUITE / "lsp_bench.mjs", "--keelc", kova_bin,
+         "--workspace", workspace, "--file", main, "--definition-file", packages[-1],
+         "--prefix", "p06", "--iterations", "1"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 class TestT0cCompilerLsp(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -37,11 +54,11 @@ class TestT0cCompilerLsp(unittest.TestCase):
         self.assertEqual(runner.SOURCE_COMMIT, "281da163028bd9f989a53b0c2fe876668db90821")
         self.assertEqual(
             runner.FULL_STAGE1_ENTRY,
-            runner.CORE_ROOT / "stage1" / "keelc_s1.keel",
+            runner.CORE_ROOT / "compiler" / "kova_s1.keel",
         )
         self.assertEqual(
             runner.SMOKE_STAGE1_ENTRY,
-            runner.CORE_ROOT / "stage1" / "tests" / "struct_handle_mutation.keel",
+            runner.CORE_ROOT / "compiler" / "tests" / "struct_handle_mutation.keel",
         )
 
     def test_workspace_generation_is_deterministic(self) -> None:

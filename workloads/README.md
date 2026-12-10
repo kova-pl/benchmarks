@@ -63,17 +63,15 @@ The last line printed to `stdout` is recorded as the deterministic output checks
 
 ### 5. `t0c-compiler-lsp` (`T0-C`: Self-hosted Compiler & Workspace LSP)
 
-- Migrated from core `benchmarks/b13_compiler_lsp/` at `281da163`; the
-  `lsp_bench.mjs` client is preserved byte-for-byte, while `run.py`,
-  `test_run.py`, and the suite README were adapted for portability and
-  provenance (see `receipts/P-KOV-118-E01.md`).
+- Migrated from core `benchmarks/b13_compiler_lsp/` at `281da163`. The driver and LSP client use the current Kova compiler
+  layout and generate a `mod.kova` workspace.
 - `run.py` measures Stage-1 self-host compile wall time, LOC/s, Darwin peak
   RSS, KIR/object/binary sizes and checksums, compiler phase timings, and the
   self-link path.
 - `lsp_bench.mjs` drives persistent stdio `initialize`, workspace symbol,
   diagnostics, completion, definition, and hover queries; the driver also
-  times `keelc check --json` and `--emit-sema-json`.
-- Set `KOVA_ROOT` (or `KEEL_ROOT`) to the core checkout that owns `stage1/`,
+  times `kova check --json` and `--emit-sema-json`.
+- Set `KOVA_ROOT` (or `KEEL_ROOT`) to the core checkout that owns `compiler/`,
   `std/`, and `keel_backend_libs.rsp`.
 
 ### 6. `t1b-dispatch-err` (`T1-B`: Dispatch, Generators & Context)

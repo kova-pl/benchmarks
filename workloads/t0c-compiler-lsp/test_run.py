@@ -55,16 +55,16 @@ def sample_report():
         "workloads": {
             "a_self_hosted_compile": {
                 "description": "test",
-                "full_entry": "stage1/keelc_s1.keel",
-                "smoke_entry": "stage1/tests/struct_handle_mutation.keel",
+                "full_entry": "compiler/kova_s1.keel",
+                "smoke_entry": "compiler/tests/struct_handle_mutation.keel",
             },
             "b_workspace_queries": {
                 "description": "test",
                 "packages": 30,
                 "workspace_files": 31,
                 "workspace_sloc": 1000,
-                "target_file": "src/main.keel",
-                "definition_file": "src/pkg29.keel",
+                "target_file": "src/main.kova",
+                "definition_file": "src/pkg29.kova",
                 "target_prefix": "p29",
                 "lsp_iterations": 10,
                 "lsp_sessions": 1,
@@ -85,7 +85,7 @@ def sample_report():
             "a_self_hosted_compile": [
                 {
                     "profile": "release-self-link",
-                    "source": "stage1/tests/struct_handle_mutation.keel",
+                    "source": "compiler/tests/struct_handle_mutation.keel",
                     "smoke_source": True,
                     "stage1_sloc": 36097,
                     "stage1_file_count": 51,
@@ -231,8 +231,8 @@ class WorkloadGenerationTest(unittest.TestCase):
             self.assertIn("let doubled = p06_value(total)", main)
             self.assertIn("import pkg06", main)
             self.assertEqual(
-                (first / "keel.mod").read_text(),
-                (second / "keel.mod").read_text(),
+                (first / "mod.kova").read_text(),
+                (second / "mod.kova").read_text(),
             )
 
     def test_every_package_exposes_workspace_symbol_probes(self):
@@ -262,29 +262,29 @@ class WorkloadGenerationTest(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(RUN.source_sloc([path]), 3)
-        stage1 = RUN.CORE_ROOT / "stage1"
+        stage1 = RUN.COMPILER_SOURCE
         if not stage1.is_dir():
-            self.skipTest("core stage1 checkout not available; set KOVA_ROOT")
+            self.skipTest("core compiler checkout not available; set KOVA_ROOT")
         files = sorted(stage1.rglob("*.keel"))
         self.assertGreater(len(files), 0)
         self.assertGreater(RUN.source_sloc(files), 0)
 
     def test_full_compile_closure_excludes_unimported_probes(self):
-        if not (RUN.CORE_ROOT / "stage1").is_dir():
-            self.skipTest("core stage1 checkout not available; set KOVA_ROOT")
+        if not (RUN.COMPILER_SOURCE).is_dir():
+            self.skipTest("core compiler checkout not available; set KOVA_ROOT")
         files = RUN.reachable_source_files(RUN.FULL_STAGE1_ENTRY)
         relative = {str(path.relative_to(RUN.CORE_ROOT)) for path in files}
-        self.assertIn("stage1/keelc_s1.keel", relative)
+        self.assertIn("compiler/kova_s1.keel", relative)
         self.assertIn("std/collections/collections.keel", relative)
         for probe in (
-            "stage1/tests/generic_channel.keel",
-            "stage1/tests/native_spawn.keel",
-            "stage1/tests/struct_handle_mutation.keel",
+            "compiler/tests/generic_channel.keel",
+            "compiler/tests/native_spawn.keel",
+            "compiler/tests/struct_handle_mutation.keel",
         ):
             self.assertNotIn(probe, relative)
         stage1_files = [
             path for path in files
-            if path.is_relative_to(RUN.CORE_ROOT / "stage1")
+            if path.is_relative_to(RUN.COMPILER_SOURCE)
         ]
         self.assertGreater(RUN.source_sloc(stage1_files), 0)
         self.assertGreater(RUN.source_sloc(files), RUN.source_sloc(stage1_files))

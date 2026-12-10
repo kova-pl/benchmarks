@@ -28,7 +28,7 @@ def kova_bin():
 @pytest.fixture
 def build_kova(kova_bin, tmp_path):
     def build(source, *flags):
-        binary = tmp_path / source.stem
+        binary = tmp_path / f"{source.stem}-bench"
         for args in (["check", source], ["build", source, "-O3", "-o", binary]):
             proc = subprocess.run([kova_bin, *args, *flags], cwd=tmp_path,
                                   capture_output=True, text=True, timeout=300)

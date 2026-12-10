@@ -41,8 +41,9 @@ SMOKE_PACKAGES = 30
 FULL_LSP_ITERATIONS = 50
 SMOKE_LSP_ITERATIONS = 10
 SECRET_BIAS_SYMBOLS_PER_PACKAGE = 10
-FULL_STAGE1_ENTRY = CORE_ROOT / "stage1" / "keelc_s1.keel"
-SMOKE_STAGE1_ENTRY = CORE_ROOT / "stage1" / "tests" / "struct_handle_mutation.keel"
+COMPILER_SOURCE = CORE_ROOT / "compiler"
+FULL_STAGE1_ENTRY = COMPILER_SOURCE / "kova_s1.keel"
+SMOKE_STAGE1_ENTRY = COMPILER_SOURCE / "tests" / "struct_handle_mutation.keel"
 
 PHASES = (
     "project_resolve_us",
@@ -65,12 +66,13 @@ REPORTED_PHASES = (
     "lld_link_us",
 )
 
-MANIFEST = """{
+MANIFEST = """pub const mod_info = Mod {
     name: "bench_monorepo",
+    fingerprint: 0x413b_0da1_7ef8_2bed,
     version: "0.1.0",
-    keel: "0.2.0",
-    paths: ["src", "keel.mod"],
+    kova: "0.4.6",
     capabilities: [],
+    deps: .{},
 }
 """
 
@@ -445,6 +447,7 @@ def generate_main(package_count: int) -> str:
         lines.append(f"import {package_name(index)}")
     lines += [
         "",
+        "@io",
         "pub fn main() -> i64 {",
         "    let mut acc: i64 = 0",
         "    let seed: i64 = 0",
@@ -472,12 +475,12 @@ def generate_main(package_count: int) -> str:
 def write_workspace(root: Path, package_count: int) -> tuple[list[Path], Path]:
     source = root / "src"
     source.mkdir(parents=True, exist_ok=True)
-    (root / "keel.mod").write_text(MANIFEST, encoding="utf-8")
-    main = source / "main.keel"
+    (root / "mod.kova").write_text(MANIFEST, encoding="utf-8")
+    main = source / "main.kova"
     main.write_text(generate_main(package_count), encoding="utf-8")
     files: list[Path] = []
     for index in range(package_count):
-        target = source / f"{package_name(index)}.keel"
+        target = source / f"{package_name(index)}.kova"
         target.write_text(generate_package(index, dependencies(index)), encoding="utf-8")
         files.append(target)
     return files, main
@@ -511,7 +514,11 @@ def resolve_source_import(
     leaf = parts[-1]
     relative = Path(*parts)
     nested = relative / f"{leaf}.keel"
-    if parts[0] in {"std", "x"}:
+    if parts[0] in {"rt", "stage1"}:
+        prefix = "runtime" if parts[0] == "rt" else "compiler"
+        resolved = Path(prefix, *parts[1:])
+        candidates = (bundled_root / f"{resolved}.keel", bundled_root / resolved / f"{leaf}.keel")
+    elif parts[0] in {"std", "x", "core"}:
         candidates = (
             bundled_root / nested,
             bundled_root / f"{relative}.keel",
@@ -617,7 +624,7 @@ def compile_stage1_once(
     backend_rsp: Path,
 ) -> dict:
     round_dir.mkdir(parents=True, exist_ok=True)
-    executable = round_dir / "keelc-stage1"
+    executable = round_dir / "kova-stage1"
     kir = round_dir / "stage1.kir"
     object_file = round_dir / "stage1.o"
     command = [
@@ -679,9 +686,9 @@ def measure_stage1(
     warmup: int,
     backend_rsp: Path,
 ) -> tuple[dict, dict]:
-    all_stage1 = sorted((CORE_ROOT / "stage1").rglob("*.keel"))
+    all_stage1 = sorted(COMPILER_SOURCE.rglob("*.keel"))
     stage1_sloc = source_sloc(all_stage1)
-    require(stage1_sloc > 0, "stage1 contains no SLOC")
+    require(stage1_sloc > 0, "compiler source tree contains no SLOC")
     source = SMOKE_STAGE1_ENTRY if smoke else FULL_STAGE1_ENTRY
     require(source.is_file(), f"Stage-1 entry not found: {source}")
     compiled_sloc = source_sloc(reachable_source_files(source))
@@ -930,7 +937,7 @@ def measure_workspace_queries(
     target = main
     definition_target = files[-1]
     prefix = symbol_prefix(packages - 1)
-    require(definition_target.name == f"{package_name(packages - 1)}.keel",
+    require(definition_target.name == f"{package_name(packages - 1)}.kova",
             "LSP definition package mismatch")
     require("lsp_state.total" in target.read_text(encoding="utf-8"), "LSP completion marker missing")
     require(f"{prefix}_value" in target.read_text(encoding="utf-8"), "LSP definition marker missing")
@@ -1115,7 +1122,7 @@ def render_markdown(report: dict, json_sha256: str) -> str:
         "## Workload A · Self-hosted Stage-1 compile",
         "",
         f"`stage1_sloc` is the exact non-blank, non-comment inventory of all "
-        f"`stage1/**/*.keel` files: **{stage1['stage1_sloc']:,}** across "
+        f"`compiler/**/*.keel` files: **{stage1['stage1_sloc']:,}** across "
         f"{stage1['stage1_file_count']} files. Measured entry "
         f"`{stage1['source']}` compiles a **{stage1['compiled_sloc']:,}** SLOC "
         "source closure, including reachable bundled imports.",
