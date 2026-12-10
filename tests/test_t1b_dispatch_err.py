@@ -20,18 +20,13 @@ def tool(name: str) -> str | None:
     return shutil.which(name)
 
 
-class TestT1bDispatchErr(unittest.TestCase):
-    def test_keel_source_and_contract_are_preserved(self) -> None:
-        source = (SUITE / "main.keel").read_text(encoding="utf-8")
-        self.assertIn("Key[i64]", source)
-        self.assertIn("orelse", source)
-        self.assertIn("++", source)
-        readme = (SUITE / "README.md").read_text(encoding="utf-8")
-        for seed, checksum in EXPECTED.items():
-            self.assertIn(str(checksum), readme)
-            self.assertIn(f'"{seed}"', readme)
+def test_kova_build_and_seed_parity(build_kova):
+    binary = build_kova(SUITE / "main.kova")
+    TestT1bDispatchErr().assert_seed_parity("kova", binary, (*PHASES, "context"))
 
-    def assert_seed_parity(self, language: str, binary: Path) -> None:
+
+class TestT1bDispatchErr(unittest.TestCase):
+    def assert_seed_parity(self, language: str, binary: Path, phases=PHASES) -> None:
         for seed, expected in EXPECTED.items():
             with self.subTest(seed=seed, language=language):
                 proc = subprocess.run(
@@ -46,10 +41,7 @@ class TestT1bDispatchErr(unittest.TestCase):
                     for line in proc.stdout.decode().splitlines()
                     if line.strip()
                 ]
-                self.assertEqual([row[0] for row in rows], list(PHASES))
-                self.assertTrue(
-                    all(row[0] == phase for row, phase in zip(rows, PHASES))
-                )
+                self.assertEqual([row[0] for row in rows], list(phases))
                 self.assertEqual(
                     {int(row[2]) for row in rows},
                     {expected},

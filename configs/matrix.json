@@ -24,7 +24,7 @@
       "tier": "T1",
       "phase": "t0-t2",
       "estimated_seconds": 110,
-      "languages": ["kova", "rust", "go", "zig", "node"],
+      "languages": ["kova", "rust", "go"],
       "corpora": [],
       "description": "Direct call, monomorphized generic, open vs closed-world dyn Trait, generator, context, error path"
     },

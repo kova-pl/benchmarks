@@ -303,11 +303,11 @@
     },
     {
       "source": "benchmarks/cross_lang/b5_dispatch_gen/main.keel",
-      "destination": "workloads/t1b-dispatch-err/main.keel",
+      "destination": "workloads/t1b-dispatch-err/main.kova",
       "source_bytes": 3366,
       "source_sha256": "cd49ca8d0540ae7345fed38b8c9a2e0ab3837dfb2e2ea744dccd0544cd9232a5",
-      "destination_sha256": "cd49ca8d0540ae7345fed38b8c9a2e0ab3837dfb2e2ea744dccd0544cd9232a5",
-      "adapted": false
+      "destination_sha256": "5eec2c080c5bb4e280fb8427b424f415fb2d6bef31cd92a76fdf4ac848ab7204",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b5_dispatch_gen/main.rs",
