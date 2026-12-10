@@ -4,20 +4,31 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from dataclasses import asdict
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 
+from .abba import resolve_workload_dir
 from .gcloud import GCloudRunner
 from .gcs_cache import (
     build_deterministic_bundle,
     gcs_suite_cache_uris,
     parse_completed_shards,
 )
-from .stats import WelchComparison, apply_holm_bonferroni_gate, welch_compare_samples
+from .report import generate_receipt_report
+from .stats import (
+    DETERMINISTIC_METRIC_KEYS,
+    WelchComparison,
+    apply_holm_bonferroni_gate,
+    filter_numeric_samples,
+    welch_compare_samples,
+)
 from .zones import (
     MACHINE_CATALOG,
     estimate_stage_cost_usd,
@@ -25,15 +36,68 @@ from .zones import (
     select_cheapest_zone,
 )
 
+FORBIDDEN_PAID_SPOT_GHA_EVENTS: Set[str] = {
+    "push",
+    "release",
+    "schedule",
+    "pull_request",
+}
+
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def load_matrix() -> List[Dict[str, Any]]:
-    matrix_path = repo_root() / "configs" / "matrix.json"
-    data = json.loads(matrix_path.read_text(encoding="utf-8"))
-    return list(data["shards"])
+def validate_matrix_integrity(
+    shards: Sequence[Mapping[str, Any]],
+    workloads_root: Optional[Path] = None,
+) -> None:
+    """Fail closed if matrix.json is empty or references any missing workload dir or run_<lang>.sh."""
+    if not shards:
+        raise ValueError("configs/matrix.json contains zero shards")
+
+    wroot = Path(workloads_root) if workloads_root is not None else (repo_root() / "workloads")
+    seen_ids: Set[str] = set()
+    for shard in shards:
+        shard_id = str(shard.get("id", "")).strip()
+        if not shard_id:
+            raise ValueError("Matrix shard entry is missing a non-empty 'id'")
+        if shard_id in seen_ids:
+            raise ValueError(f"Duplicate shard ID {shard_id!r} in configs/matrix.json")
+        seen_ids.add(shard_id)
+
+        wdir = resolve_workload_dir(wroot, shard_id)
+        if not wdir.is_dir():
+            raise FileNotFoundError(
+                f"Matrix shard {shard_id!r} references missing workload directory: {wdir}"
+            )
+
+        langs = list(shard.get("languages", []))
+        if not langs:
+            raise ValueError(f"Matrix shard {shard_id!r} declares zero languages")
+        for lang in langs:
+            runner_sh = wdir / f"run_{lang}.sh"
+            if not runner_sh.is_file():
+                raise FileNotFoundError(
+                    f"Matrix shard {shard_id!r} is missing entrypoint {runner_sh}"
+                )
+
+
+def load_matrix(
+    validate: bool = True,
+    *,
+    matrix_path: Optional[Path] = None,
+    workloads_root: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    resolved_matrix = Path(matrix_path) if matrix_path is not None else (repo_root() / "configs" / "matrix.json")
+    data = json.loads(resolved_matrix.read_text(encoding="utf-8"))
+    raw_shards = data.get("shards")
+    if not isinstance(raw_shards, list) or not raw_shards:
+        raise ValueError(f"Matrix configuration {resolved_matrix} contains zero shards")
+    shards = [dict(s) for s in raw_shards]
+    if validate:
+        validate_matrix_integrity(shards, workloads_root=workloads_root)
+    return shards
 
 
 def filter_shards(
@@ -207,8 +271,34 @@ def _execute_stage_group(
 
 
 def cmd_run(args: argparse.Namespace) -> int:
+    if not args.dry_run:
+        gha_event = os.environ.get("GITHUB_EVENT_NAME", "").strip()
+        if gha_event in FORBIDDEN_PAID_SPOT_GHA_EVENTS:
+            raise PermissionError(
+                f"Paid GCP Spot execution is prohibited on automated GitHub event {gha_event!r}"
+            )
+        if not getattr(args, "confirm_paid_spot", False):
+            raise PermissionError(
+                "Paid GCP Spot execution is frozen; pass --confirm-paid-spot explicitly (or use --dry-run)"
+            )
+
     root = repo_root()
-    run_id = args.resume_run or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S")
+    langs = [x.strip() for x in args.langs.split(",") if x.strip()]
+    if not langs:
+        raise ValueError("--langs must specify at least one language")
+
+    matrix_shards = load_matrix(validate=True)
+    all_shards = filter_shards(matrix_shards, args.phase, langs)
+    if not all_shards:
+        raise ValueError(
+            f"Zero shards matched phase={args.phase!r} and langs={langs!r} in configs/matrix.json"
+        )
+
+    run_id = (
+        getattr(args, "run_id", "")
+        or args.resume_run
+        or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S")
+    )
     runner = GCloudRunner(project=args.project, bucket=args.bucket, dry_run=args.dry_run)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -221,11 +311,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         runner.stage_suite_bundle(bundle_path, cache_uri, run_uri)
 
     completed = parse_completed_shards(runner.list_completed_shards(run_id))
-    langs = [x.strip() for x in args.langs.split(",") if x.strip()]
     archs = ["x86_64", "aarch64"] if args.arch == "both" else [args.arch]
     allowed_regions = {r.strip() for r in args.regions.split(",") if r.strip()} if args.regions else None
 
-    all_shards = filter_shards(load_matrix(), args.phase, langs)
     by_stage: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for shard in all_shards:
         by_stage[shard["phase"]].append(shard)
@@ -262,31 +350,70 @@ def analyze_jsonl_files(
     jsonl_files: Sequence[Path],
     baseline_target: str,
     experiment_target: str,
+    *,
+    expected_run_id: Optional[str] = None,
 ) -> List[WelchComparison]:
+    if not jsonl_files:
+        raise ValueError("Zero shard JSONL files provided for analysis")
+    if baseline_target == experiment_target:
+        raise ValueError(
+            f"baseline_target and experiment_target must differ (got {baseline_target!r})"
+        )
+
     grouped_wall: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
-    grouped_det: Dict[str, Dict[str, Dict[str, List[float]]]] = defaultdict(
+    grouped_det: Dict[str, Dict[str, Dict[str, List[object]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(list))
     )
+    non_warmup_records = 0
 
     for jpath in sorted(jsonl_files):
         for line in jpath.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             rec = json.loads(line)
+            if rec.get("is_warmup"):
+                continue
+            rec_run_id = rec.get("run_id")
+            if (
+                expected_run_id
+                and expected_run_id != "local"
+                and rec_run_id
+                and str(rec_run_id) != expected_run_id
+            ):
+                raise ValueError(
+                    f"Run ID mismatch in {jpath.name}: record has run_id={rec_run_id!r}, "
+                    f"expected {expected_run_id!r}"
+                )
+            non_warmup_records += 1
             shard = rec["shard"]
             target = rec["target"]
             grouped_wall[shard][target].append(float(rec["wall_ns"]))
-            for dkey in ("alloc_count", "alloc_bytes", "text_bytes", "bss_bytes"):
+            for dkey in DETERMINISTIC_METRIC_KEYS:
                 if rec.get(dkey) is not None:
-                    grouped_det[shard][target][dkey].append(float(rec[dkey]))
+                    grouped_det[shard][target][dkey].append(rec[dkey])
+
+    if non_warmup_records == 0:
+        raise ValueError("Zero non-warmup benchmark records found in JSONL files")
 
     raw_comps: List[WelchComparison] = []
     for shard in sorted(grouped_wall):
         targets = grouped_wall[shard]
-        if baseline_target not in targets or experiment_target not in targets:
-            continue
-        det_b = {k: sum(v) / len(v) for k, v in grouped_det[shard][baseline_target].items() if v}
-        det_e = {k: sum(v) / len(v) for k, v in grouped_det[shard][experiment_target].items() if v}
+        missing = [t for t in (baseline_target, experiment_target) if t not in targets]
+        if missing:
+            raise ValueError(
+                f"Shard {shard!r} is missing required comparison target(s) {missing} "
+                f"(present targets: {sorted(targets)})"
+            )
+        det_b = {}
+        for k, vals in grouped_det[shard][baseline_target].items():
+            nums = filter_numeric_samples(vals)
+            if nums:
+                det_b[k] = sum(nums) / len(nums)
+        det_e = {}
+        for k, vals in grouped_det[shard][experiment_target].items():
+            nums = filter_numeric_samples(vals)
+            if nums:
+                det_e[k] = sum(nums) / len(nums)
         raw_comps.append(
             welch_compare_samples(
                 shard=shard,
@@ -299,6 +426,9 @@ def analyze_jsonl_files(
             )
         )
 
+    if not raw_comps:
+        raise ValueError("Zero valid shard comparisons produced from JSONL inputs")
+
     return apply_holm_bonferroni_gate(raw_comps)
 
 
@@ -307,7 +437,7 @@ def render_markdown_report(run_id: str, results: Sequence[WelchComparison]) -> s
         f"# Kova Benchmark Report (`{run_id}`)",
         "",
         "| Shard | Baseline | Experiment | Norm Speedup | Mean Delta | 95% CI | Adj p-val | Det Alerts | Status |",
-        "| :--- | :--- | :--- | ---: | ---: | :--- | ---: | :--- | :--- |",
+        "| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- | :--- |",
     ]
     for r in results:
         alerts = ", ".join(r.deterministic_alerts) if r.deterministic_alerts else "-"
@@ -321,6 +451,9 @@ def render_markdown_report(run_id: str, results: Sequence[WelchComparison]) -> s
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
+    if args.bucket and not args.input_dir and not args.run_id:
+        raise ValueError("--run-id is required when --bucket is specified without --input-dir")
+
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     local_shards = Path(args.input_dir) if args.input_dir else out_dir / "shards"
@@ -329,36 +462,70 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     run_id = args.run_id or "local"
     if args.bucket and not args.input_dir:
         clean = args.bucket.removeprefix("gs://").strip("/")
-        if args.latest:
-            ls_runs = subprocess.run(
-                ["gcloud", "storage", "ls", f"gs://{clean}/runs/"],
-                check=True,
-                text=True,
-                capture_output=True,
-            )
-            prefixes = sorted(
-                line.strip().rstrip("/").rsplit("/", 1)[-1]
-                for line in ls_runs.stdout.splitlines()
-                if line.strip()
-            )
-            if not prefixes:
-                raise RuntimeError(f"No runs found in gs://{clean}/runs/")
-            run_id = prefixes[-1]
         subprocess.run(
             ["gcloud", "storage", "cp", f"gs://{clean}/runs/{run_id}/shards/*.jsonl", str(local_shards)],
             check=True,
         )
 
     files = sorted(local_shards.glob("*.jsonl"))
-    results = analyze_jsonl_files(files, args.baseline_target, args.experiment_target)
+    results = analyze_jsonl_files(
+        files,
+        args.baseline_target,
+        args.experiment_target,
+        expected_run_id=run_id,
+    )
     md = render_markdown_report(run_id, results)
     (out_dir / "report.md").write_text(md, encoding="utf-8")
+    report_payload = {
+        "run_id": run_id,
+        "baseline_target": args.baseline_target,
+        "experiment_target": args.experiment_target,
+        "comparisons": [asdict(r) for r in results],
+    }
     (out_dir / "report.json").write_text(
-        json.dumps([r.__dict__ for r in results], indent=2),
+        json.dumps(report_payload, indent=2) + "\n",
         encoding="utf-8",
     )
     print(md)
     return 1 if any(r.status == "regression" for r in results) else 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    root = repo_root()
+    lock_path = Path(args.lock_file) if args.lock_file else (root / "configs" / "toolchains.lock.json")
+    matrix_path = Path(args.matrix_file) if args.matrix_file else (root / "configs" / "matrix.json")
+    wroot = Path(args.workloads_dir) if args.workloads_dir else (root / "workloads")
+
+    receipt = generate_receipt_report(
+        input_dir=Path(args.input_dir),
+        output_dir=Path(args.output_dir),
+        lock_path=lock_path,
+        matrix_path=matrix_path,
+        cache_state=args.cache_state,
+        machine_profile=args.machine_profile,
+        track=args.track,
+        baseline_target=args.baseline_target,
+        experiment_target=args.experiment_target,
+        run_id=args.run_id or "local",
+        workloads_root=wroot,
+        audit_workloads=True,
+        verify_oracles=args.verify_oracles,
+    )
+    md_path = Path(args.output_dir) / "receipt.md"
+    print(md_path.read_text(encoding="utf-8"))
+
+    has_regression = any(c.get("status") == "regression" for c in receipt.get("comparisons", []))
+    audit_failed = bool(
+        args.audit_workloads
+        and receipt.get("fairness_audit") is not None
+        and not receipt["fairness_audit"].get("passed", True)
+    )
+    oracle_failed = bool(
+        args.verify_oracles
+        and receipt.get("oracle_verification") is not None
+        and not receipt["oracle_verification"].get("passed", True)
+    )
+    return 1 if (has_regression or audit_failed or oracle_failed) else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -384,19 +551,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--rounds", type=int, default=10)
     p_run.add_argument("--track", choices=["idiomatic", "safe-tuned"], default="idiomatic")
     p_run.add_argument("--regions", default="")
+    p_run.add_argument("--run-id", default="")
     p_run.add_argument("--resume-run", default="")
+    p_run.add_argument("--confirm-paid-spot", action="store_true")
     p_run.add_argument("--dry-run", action="store_true")
     p_run.set_defaults(func=cmd_run)
 
     p_an = sub.add_parser("analyze", help="Run Welch + Holm-Bonferroni analysis on shard JSONL files.")
     p_an.add_argument("--bucket", default="")
     p_an.add_argument("--run-id", default="")
-    p_an.add_argument("--latest", action="store_true")
     p_an.add_argument("--input-dir", default="")
     p_an.add_argument("--output-dir", default=".bench-local-out")
     p_an.add_argument("--baseline-target", default="kova:v0.4.3")
     p_an.add_argument("--experiment-target", default="kova:HEAD")
     p_an.set_defaults(func=cmd_analyze)
+
+    p_rep = sub.add_parser(
+        "report",
+        help="Audit 5-language fairness charter and export receipt.json + receipt.md.",
+    )
+    p_rep.add_argument("--input-dir", required=True, help="Directory containing shard *.jsonl files")
+    p_rep.add_argument("--output-dir", default=".bench-local-out", help="Destination directory for receipt files")
+    p_rep.add_argument("--track", choices=["idiomatic", "safe-tuned"], default="idiomatic")
+    p_rep.add_argument("--machine-profile", default="local-dev")
+    p_rep.add_argument("--cache-state", default="warm-gcs")
+    p_rep.add_argument("--run-id", default="local")
+    p_rep.add_argument("--baseline-target", default="kova:v0.4.3")
+    p_rep.add_argument("--experiment-target", default="kova:HEAD")
+    p_rep.add_argument("--audit-workloads", action="store_true", help="Fail if fairness charter violations exist")
+    p_rep.add_argument("--verify-oracles", action="store_true", help="Verify deterministic and negative oracle checks")
+    p_rep.add_argument("--workloads-dir", default="", help="Optional override path to workloads directory")
+    p_rep.add_argument("--lock-file", default="", help="Optional override path to toolchains.lock.json")
+    p_rep.add_argument("--matrix-file", default="", help="Optional override path to matrix.json")
+    p_rep.set_defaults(func=cmd_report)
 
     return p
 
@@ -404,7 +591,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except (ValueError, FileNotFoundError, PermissionError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

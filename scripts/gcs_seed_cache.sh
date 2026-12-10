@@ -220,6 +220,11 @@ JSON_EOF
 for tool in rust go zig node oha; do
   ver=\$(jq -r ".toolchains.\${tool}.version" /tmp/seed/lock.json)
   url=\$(jq -r ".toolchains.\${tool}.\${ARCH}" /tmp/seed/lock.json)
+  expected_sha=\$(jq -r ".toolchains.\${tool}.sha256.\${ARCH} // empty" /tmp/seed/lock.json)
+  if [[ -z "\${expected_sha}" || ! "\${expected_sha}" =~ ^[0-9a-fA-F]{64}\$ ]]; then
+    echo "Error: missing or invalid sha256 digest for \${tool} (\${ARCH}) in toolchains.lock.json" >&2
+    exit 1
+  fi
   dest="gs://\${BUCKET}/cache/toolchains/\${ARCH}/\${tool}-\${ver}.tar.zst"
   if gcloud storage ls "\${dest}" >/dev/null 2>&1; then
     continue
@@ -227,7 +232,9 @@ for tool in rust go zig node oha; do
   rm -rf /tmp/seed/dl /tmp/seed/unpack
   mkdir -p /tmp/seed/dl /tmp/seed/unpack
   fname="\$(basename "\${url}")"
-  curl -fsSL "\${url}" -o "/tmp/seed/dl/\${fname}"
+  curl -fsSL -A "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)" \
+    "\${url}" -o "/tmp/seed/dl/\${fname}"
+  printf '%s  %s\n' "\${expected_sha}" "/tmp/seed/dl/\${fname}" | sha256sum -c -
   case "\${fname}" in
     *.tar.xz) tar -xJf "/tmp/seed/dl/\${fname}" -C /tmp/seed/unpack --strip-components=1 ;;
     *.tar.gz) tar -xzf "/tmp/seed/dl/\${fname}" -C /tmp/seed/unpack --strip-components=1 ;;

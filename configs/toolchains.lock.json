@@ -5,27 +5,182 @@
     "rust": {
       "version": "1.96.1",
       "x86_64": "https://static.rust-lang.org/dist/rust-1.96.1-x86_64-unknown-linux-gnu.tar.xz",
-      "aarch64": "https://static.rust-lang.org/dist/rust-1.96.1-aarch64-unknown-linux-gnu.tar.xz"
+      "aarch64": "https://static.rust-lang.org/dist/rust-1.96.1-aarch64-unknown-linux-gnu.tar.xz",
+      "sha256": {
+        "x86_64": "d29ccb1559a177c4e72291f6e5f629de7fe8885e7521ca47802627544b121e95",
+        "aarch64": "3abcb9489d001d95f30e8cfe68118be85afb0adbf0a9b21438909719689c08fb"
+      }
     },
     "go": {
       "version": "1.27.3",
       "x86_64": "https://go.dev/dl/go1.27.3.linux-amd64.tar.gz",
-      "aarch64": "https://go.dev/dl/go1.27.3.linux-arm64.tar.gz"
+      "aarch64": "https://go.dev/dl/go1.27.3.linux-arm64.tar.gz",
+      "sha256": {
+        "x86_64": "65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40",
+        "aarch64": "a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49"
+      }
     },
     "zig": {
       "version": "0.17.1",
       "x86_64": "https://ziglang.org/download/0.17.1/zig-linux-x86_64-0.17.1.tar.xz",
-      "aarch64": "https://ziglang.org/download/0.17.1/zig-linux-aarch64-0.17.1.tar.xz"
+      "aarch64": "https://ziglang.org/download/0.17.1/zig-linux-aarch64-0.17.1.tar.xz",
+      "sha256": {
+        "x86_64": "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a",
+        "aarch64": "a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795"
+      }
     },
     "node": {
       "version": "24.12.0",
       "x86_64": "https://nodejs.org/dist/v24.12.0/node-v24.12.0-linux-x64.tar.xz",
-      "aarch64": "https://nodejs.org/dist/v24.12.0/node-v24.12.0-linux-arm64.tar.xz"
+      "aarch64": "https://nodejs.org/dist/v24.12.0/node-v24.12.0-linux-arm64.tar.xz",
+      "sha256": {
+        "x86_64": "bdebee276e58d0ef5448f3d5ac12c67daa963dd5e0a9bb621a53d1cefbc852fd",
+        "aarch64": "a06d42807fb500f7459e5f3fa6cb431447352826ee6f07e14adfeec58a1b3210"
+      }
     },
     "oha": {
       "version": "1.5.0",
       "x86_64": "https://github.com/hatoo/oha/releases/download/v1.5.0/oha-linux-amd64",
-      "aarch64": "https://github.com/hatoo/oha/releases/download/v1.5.0/oha-linux-arm64"
+      "aarch64": "https://github.com/hatoo/oha/releases/download/v1.5.0/oha-linux-arm64",
+      "sha256": {
+        "x86_64": "2f866e7f941e7ea849e0b66ea93c94180d1449e3700c3939858659fe1c4d0614",
+        "aarch64": "0a23f7f976e34cf62dfcd54cff91baf17dd1c917b6c5eb5eec34ba78118e92b9"
+      }
+    }
+  },
+  "tracks": {
+    "idiomatic": {
+      "description": "Natural safe standard-library code without manual memory pooling, raw pointers, or unchecked execution.",
+      "memory_safety_required": true,
+      "allow_unsafe": false,
+      "languages": {
+        "kova": {
+          "compiler_flags": ["--release", "-O3"],
+          "extensions": [".kova", ".keel"],
+          "forbidden_patterns": [
+            "\\bunsafe\\s*\\{",
+            "\\bunsafe\\s+fn\\b",
+            "@ffi\\b",
+            "\\bptr_load\\b",
+            "\\bptr_store\\b"
+          ],
+          "policy": "Safe Kova stdlib idioms (@no_ffi, scoped ArenaIsland/std containers, zero raw pointer casts or unsafe blocks)."
+        },
+        "rust": {
+          "compiler_flags": ["-C", "opt-level=3", "-C", "lto=thin"],
+          "extensions": [".rs"],
+          "recommended_attributes": ["#![forbid(unsafe_code)]"],
+          "forbidden_patterns": [
+            "\\bunsafe\\s*\\{",
+            "\\bunsafe\\s+fn\\b",
+            "\\bunsafe\\s+impl\\b",
+            "\\bunsafe\\s+extern\\b"
+          ],
+          "policy": "Safe Rust stdlib idioms with #![forbid(unsafe_code)] and zero unsafe blocks."
+        },
+        "go": {
+          "compiler_flags": ["-trimpath"],
+          "extensions": [".go"],
+          "forbidden_patterns": [
+            "\\bunsafe\\.Pointer\\b",
+            "\\bunsafe\\.Slice\\b",
+            "\\bunsafe\\.StringData\\b",
+            "\"unsafe\""
+          ],
+          "policy": "Default go build without unsafe.Pointer, unsafe package imports, or cgo."
+        },
+        "zig": {
+          "compiler_flags": ["-O", "ReleaseSafe"],
+          "extensions": [".zig"],
+          "forbidden_patterns": [
+            "@setRuntimeSafety\\s*\\(\\s*false\\s*\\)",
+            "@ptrCast\\s*\\(",
+            "@intToPtr\\s*\\("
+          ],
+          "policy": "Zig -O ReleaseSafe retaining runtime safety checks without @setRuntimeSafety(false) or @ptrCast."
+        },
+        "node": {
+          "compiler_flags": [],
+          "extensions": [".mjs", ".js"],
+          "forbidden_patterns": [
+            "process\\.dlopen\\s*\\(",
+            "\\.node['\"]\\s*\\)",
+            "\\bnode-gyp\\b",
+            "\\bffi-napi\\b"
+          ],
+          "policy": "Standard safe JavaScript and TypedArrays on V8 without native C/C++ N-API addons."
+        }
+      }
+    },
+    "safe-tuned": {
+      "description": "Throughput-tuned safe implementations permitting explicit buffer/arena reuse and streaming parsers while retaining 100% memory and bounds safety.",
+      "memory_safety_required": true,
+      "allow_unsafe": false,
+      "allowed_optimizations": [
+        "ArenaMgr / ScratchArena / FrozenIsland explicit capacity reuse",
+        "sync.Pool and runtime/debug.SetMemoryLimit tuning",
+        "ArenaAllocator.reset(.retain_capacity) and pre-sized slices",
+        "Flat TypedArray / BigInt64Array slabs without per-request object churn",
+        "Zero-DOM streaming parsers and pre-allocated serialization buffers"
+      ],
+      "languages": {
+        "kova": {
+          "compiler_flags": ["--release", "-O3"],
+          "extensions": [".kova", ".keel"],
+          "forbidden_patterns": [
+            "\\bunsafe\\s*\\{",
+            "\\bunsafe\\s+fn\\b",
+            "@ffi\\b",
+            "\\bptr_load\\b",
+            "\\bptr_store\\b"
+          ],
+          "policy": "Zero unsafe blocks; permits ArenaMgr/FrozenIsland reuse, pre-sized collections, and zero-DOM streaming."
+        },
+        "rust": {
+          "compiler_flags": ["-C", "opt-level=3", "-C", "lto=thin"],
+          "extensions": [".rs"],
+          "recommended_attributes": ["#![forbid(unsafe_code)]"],
+          "forbidden_patterns": [
+            "\\bunsafe\\s*\\{",
+            "\\bunsafe\\s+fn\\b",
+            "\\bunsafe\\s+impl\\b",
+            "\\bunsafe\\s+extern\\b"
+          ],
+          "policy": "Zero unsafe blocks (#![forbid(unsafe_code)] retained); permits reusable scratch buffers, Vec::clear capacity reuse, and streaming serde."
+        },
+        "go": {
+          "compiler_flags": ["-trimpath"],
+          "extensions": [".go"],
+          "forbidden_patterns": [
+            "\\bunsafe\\.Pointer\\b",
+            "\\bunsafe\\.Slice\\b",
+            "\\bunsafe\\.StringData\\b",
+            "\"unsafe\""
+          ],
+          "policy": "Zero unsafe.Pointer or cgo; permits sync.Pool, pre-sized buffers, and debug.SetMemoryLimit."
+        },
+        "zig": {
+          "compiler_flags": ["-O", "ReleaseSafe"],
+          "extensions": [".zig"],
+          "forbidden_patterns": [
+            "@setRuntimeSafety\\s*\\(\\s*false\\s*\\)",
+            "@ptrCast\\s*\\(",
+            "@intToPtr\\s*\\("
+          ],
+          "policy": "Retains -O ReleaseSafe bounds checks without @setRuntimeSafety(false) or @ptrCast; permits ArenaAllocator.reset(.retain_capacity)."
+        },
+        "node": {
+          "compiler_flags": [],
+          "extensions": [".mjs", ".js"],
+          "forbidden_patterns": [
+            "process\\.dlopen\\s*\\(",
+            "\\.node['\"]\\s*\\)",
+            "\\bnode-gyp\\b",
+            "\\bffi-napi\\b"
+          ],
+          "policy": "Zero native C/C++ addons; permits pre-allocated TypedArray slabs and reusable object pools."
+        }
+      }
     }
   },
   "apt_packages": [

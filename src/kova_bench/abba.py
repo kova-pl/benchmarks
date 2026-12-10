@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 from dataclasses import asdict, dataclass
 import json
 import os
-import platform
-import re
 from pathlib import Path
 import re
-import subprocess
-import time
-from typing import Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Set, Union
+
+from .telemetry import run_sampled_command
+from .trajectory import (
+    DEFAULT_TRAJECTORY_SEED,
+    PREEMPTED_EXIT_CODE,
+    replay_trajectory_sessions,
+)
 
 
 @dataclass
@@ -29,6 +33,15 @@ class SampleRecord:
     text_bytes: Optional[int] = None
     bss_bytes: Optional[int] = None
     checksum: str = ""
+    simultaneous_tree_peak_rss_kib: Optional[Union[int, str]] = None
+    simultaneous_tree_peak_pss_kib: Optional[Union[int, str]] = None
+    os_read_bytes: Optional[Union[int, str]] = None
+    os_write_bytes: Optional[Union[int, str]] = None
+    allocated_disk_bytes: Optional[Union[int, str]] = None
+    unique_inode_count: Optional[int] = None
+    session_id: Optional[str] = None
+    step_id: Optional[str] = None
+    run_id: Optional[str] = None
 
 
 def resolve_workload_dir(workloads_root: Path, shard: str) -> Path:
@@ -94,6 +107,18 @@ def generate_abba_schedule(candidates: Sequence[str], rounds: int) -> List[tuple
     return schedule
 
 
+def _validate_candidate_entrypoints(wdir: Path, shard: str, candidates: Sequence[str]) -> None:
+    if not wdir.is_dir():
+        raise FileNotFoundError(f"Workload directory does not exist for shard {shard!r}: {wdir}")
+    for target in candidates:
+        lang, _, _ = target.partition(":")
+        runner_script = wdir / f"run_{lang}.sh"
+        if not runner_script.is_file():
+            raise FileNotFoundError(
+                f"Runner script missing for target {target!r} in shard {shard!r}: {runner_script}"
+            )
+
+
 def run_isolated_target(
     *,
     work_root: Path,
@@ -103,11 +128,19 @@ def run_isolated_target(
     pair_index: int,
     leg: str,
     loadgen_ip: str = "",
+    run_id: Optional[str] = None,
 ) -> SampleRecord:
-    """Invoke a single target in a fresh child process and collect timing + RSS."""
+    """Invoke a single target in a fresh child process and collect timing + tree telemetry."""
     lang, _, tag = target.partition(":")
     wdir = resolve_workload_dir(work_root / "suite" / "workloads", shard)
+    if not wdir.is_dir():
+        raise FileNotFoundError(f"Workload directory does not exist for shard {shard!r}: {wdir}")
     runner_script = wdir / f"run_{lang}.sh"
+    if not runner_script.is_file():
+        raise FileNotFoundError(
+            f"Runner script missing for target {target!r} in shard {shard!r}: {runner_script}"
+        )
+
     metrics_file = work_root / "work" / f"metrics_{shard}_{pair_index}_{leg}_{lang}.json"
     metrics_file.parent.mkdir(parents=True, exist_ok=True)
     metrics_file.unlink(missing_ok=True)
@@ -124,48 +157,34 @@ def run_isolated_target(
             "KOVA_BENCH_METRICS_JSON": str(metrics_file),
         }
     )
+    if run_id:
+        env["BENCH_RUN_ID"] = run_id
 
-    if runner_script.is_file():
-        cmd = ["/usr/bin/env", "bash", str(runner_script)]
-    else:
-        cmd = ["python3", "-c", "import hashlib; print(hashlib.sha256(b'kova-probe').hexdigest()[:16])"]
+    cmd = ["/usr/bin/env", "bash", str(runner_script)]
 
-    sys_time = Path("/usr/bin/time")
-    rss_file = work_root / "work" / f"rss_{os.getpid()}.txt"
-    sys_name = platform.system()
-    use_gnu_time = sys_name == "Linux" and sys_time.is_file()
-    use_bsd_time = sys_name == "Darwin" and sys_time.is_file()
-    if use_gnu_time:
-        full_cmd = [str(sys_time), "-f", "%M", "-o", str(rss_file), *cmd]
-    elif use_bsd_time:
-        full_cmd = [str(sys_time), "-l", *cmd]
-    else:
-        full_cmd = cmd
+    sampled = run_sampled_command(
+        cmd,
+        env=env,
+        capture_stdout=True,
+        capture_stderr=True,
+        check=True,
+    )
+    wall_ns = sampled.wall_ns
+    max_rss_kib = sampled.max_rss_kib
 
-    t0 = time.perf_counter_ns()
-    proc = subprocess.run(full_cmd, env=env, check=True, text=True, capture_output=True)
-    wall_ns = time.perf_counter_ns() - t0
-
-    max_rss_kib = 0
-    if use_gnu_time and rss_file.is_file():
-        try:
-            max_rss_kib = int(rss_file.read_text(encoding="utf-8").strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            max_rss_kib = 0
-        rss_file.unlink(missing_ok=True)
-    elif use_bsd_time and proc.stderr:
-        m_rss = re.search(r"(\d+)\s+maximum resident set size", proc.stderr)
-        if m_rss:
-            max_rss_kib = int(m_rss.group(1)) // 1024
-
-    det: Dict[str, int] = {}
+    det: Dict[str, Any] = {}
     if metrics_file.is_file():
         det = json.loads(metrics_file.read_text(encoding="utf-8"))
         wall_ns = int(det.get("wall_ns", wall_ns))
         max_rss_kib = int(det.get("max_rss_kib", max_rss_kib))
         metrics_file.unlink(missing_ok=True)
 
-    checksum = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "ok"
+    stdout_lines = [ln.strip() for ln in sampled.stdout.splitlines() if ln.strip()]
+    if not stdout_lines:
+        raise RuntimeError(
+            f"Runner script {runner_script} exited 0 with empty stdout (missing checksum line) for {shard}/{target}"
+        )
+    checksum = stdout_lines[-1]
 
     return SampleRecord(
         shard=shard,
@@ -180,11 +199,63 @@ def run_isolated_target(
         text_bytes=det.get("text_bytes"),
         bss_bytes=det.get("bss_bytes"),
         checksum=checksum,
+        simultaneous_tree_peak_rss_kib=det.get(
+            "simultaneous_tree_peak_rss_kib",
+            sampled.simultaneous_tree_peak_rss_kib,
+        ),
+        simultaneous_tree_peak_pss_kib=det.get(
+            "simultaneous_tree_peak_pss_kib",
+            sampled.simultaneous_tree_peak_pss_kib,
+        ),
+        os_read_bytes=det.get("os_read_bytes", sampled.os_read_bytes),
+        os_write_bytes=det.get("os_write_bytes", sampled.os_write_bytes),
+        allocated_disk_bytes=det.get("allocated_disk_bytes", sampled.allocated_disk_bytes),
+        unique_inode_count=det.get("unique_inode_count", sampled.unique_inode_count),
+        run_id=run_id or None,
     )
 
 
+def _load_completed_abba_pairs(
+    output_path: Path,
+    expected_counts_by_pair: Dict[int, int],
+) -> Set[int]:
+    if not output_path.is_file():
+        return set()
+
+    by_pair: Dict[int, List[str]] = defaultdict(list)
+    pair_order: List[int] = []
+    for raw_line in output_path.read_text(encoding="utf-8").splitlines():
+        if not raw_line.strip():
+            continue
+        try:
+            rec = json.loads(raw_line)
+        except json.JSONDecodeError:
+            continue
+        pidx = int(rec.get("pair_index", -1))
+        if pidx < 0:
+            continue
+        if pidx not in by_pair:
+            pair_order.append(pidx)
+        by_pair[pidx].append(json.dumps(rec, sort_keys=True))
+
+    completed: Set[int] = set()
+    clean_lines: List[str] = []
+    rewrite = False
+    for pidx in pair_order:
+        lines = by_pair[pidx]
+        if len(lines) == expected_counts_by_pair.get(pidx, -1):
+            completed.add(pidx)
+            clean_lines.extend(lines)
+        else:
+            rewrite = True
+
+    if rewrite:
+        output_path.write_text(("\n".join(clean_lines) + "\n") if clean_lines else "", encoding="utf-8")
+    return completed
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Execute ABBA interleaved shard samples.")
+    parser = argparse.ArgumentParser(description="Execute ABBA or stateful trajectory shard samples.")
     parser.add_argument("--work-root", type=Path, required=True)
     parser.add_argument("--shard", required=True)
     parser.add_argument("--rounds", type=int, default=10)
@@ -194,38 +265,108 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--track", default="idiomatic")
     parser.add_argument("--loadgen-ip", default="")
+    parser.add_argument("--run-id", default=None)
+    parser.add_argument("--mode", choices=["auto", "abba", "trajectory"], default="auto")
+    parser.add_argument("--seed", type=int, default=DEFAULT_TRAJECTORY_SEED)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
 
+    eff_run_id: Optional[str] = args.run_id if args.run_id else None
     langs = [x.strip() for x in args.langs.split(",") if x.strip()]
     candidates = build_candidates(langs, args.anchor_base, args.anchor_prev, args.head)
+    wdir = resolve_workload_dir(args.work_root / "suite" / "workloads", args.shard)
+    _validate_candidate_entrypoints(wdir, args.shard, candidates)
 
-    for target in candidates:
-        run_isolated_target(
+    mode = args.mode
+    if mode == "auto":
+        mode = "trajectory" if (wdir / "trajectory.json").is_file() else "abba"
+
+    if mode == "trajectory":
+        return replay_trajectory_sessions(
             work_root=args.work_root,
             shard=args.shard,
-            target=target,
+            candidates=candidates,
+            sessions=args.rounds,
+            output_path=args.output,
             track=args.track,
-            pair_index=-1,
-            leg="warmup",
             loadgen_ip=args.loadgen_ip,
+            seed=args.seed,
+            run_id=eff_run_id,
         )
 
+    preempted_marker = args.work_root / "PREEMPTED"
+    staging_pair = Path(f"{args.output}.pair.tmp")
+    staging_pair.unlink(missing_ok=True)
+    if preempted_marker.exists():
+        return PREEMPTED_EXIT_CODE
+
     schedule = generate_abba_schedule(candidates, args.rounds)
+    grouped_pairs: Dict[int, List[tuple[str, str]]] = defaultdict(list)
+    pair_indices: List[int] = []
+    for pair_idx, leg, target in schedule:
+        if pair_idx not in grouped_pairs:
+            pair_indices.append(pair_idx)
+        grouped_pairs[pair_idx].append((leg, target))
+
+    expected_counts = {p: len(items) for p, items in grouped_pairs.items()}
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as out:
-        for pair_idx, leg, target in schedule:
-            rec = run_isolated_target(
+    completed_pairs = _load_completed_abba_pairs(args.output, expected_counts)
+
+    if not completed_pairs:
+        for target in candidates:
+            if preempted_marker.exists():
+                return PREEMPTED_EXIT_CODE
+            run_isolated_target(
                 work_root=args.work_root,
                 shard=args.shard,
                 target=target,
                 track=args.track,
-                pair_index=pair_idx,
-                leg=leg,
+                pair_index=-1,
+                leg="warmup",
                 loadgen_ip=args.loadgen_ip,
+                run_id=eff_run_id,
             )
-            out.write(json.dumps(asdict(rec), sort_keys=True) + "\n")
+
+    for pair_idx in pair_indices:
+        if pair_idx in completed_pairs:
+            continue
+        if preempted_marker.exists():
+            staging_pair.unlink(missing_ok=True)
+            return PREEMPTED_EXIT_CODE
+
+        staged_lines: List[str] = []
+        with staging_pair.open("w", encoding="utf-8") as st_fh:
+            for leg, target in grouped_pairs[pair_idx]:
+                if preempted_marker.exists():
+                    break
+                rec = run_isolated_target(
+                    work_root=args.work_root,
+                    shard=args.shard,
+                    target=target,
+                    track=args.track,
+                    pair_index=pair_idx,
+                    leg=leg,
+                    loadgen_ip=args.loadgen_ip,
+                    run_id=eff_run_id,
+                )
+                if preempted_marker.exists():
+                    break
+                line = json.dumps(asdict(rec), sort_keys=True)
+                staged_lines.append(line)
+                st_fh.write(line + "\n")
+                st_fh.flush()
+
+        if preempted_marker.exists() or len(staged_lines) != len(grouped_pairs[pair_idx]):
+            staging_pair.unlink(missing_ok=True)
+            return PREEMPTED_EXIT_CODE
+
+        with args.output.open("a", encoding="utf-8") as out:
+            for line in staged_lines:
+                out.write(line + "\n")
             out.flush()
+            os.fsync(out.fileno())
+        staging_pair.unlink(missing_ok=True)
+
     return 0
 
 

@@ -3,6 +3,11 @@ name: Manual GCP Spot Benchmark
 on:
   workflow_dispatch:
     inputs:
+      confirm_paid_spot:
+        description: "Explicit confirmation to authorize paid GCP Spot VM execution"
+        required: true
+        default: false
+        type: boolean
       phase:
         description: "Execution phase (t0-t2 single-VM, t3 multi-VM, or all)"
         required: true
@@ -63,7 +68,16 @@ jobs:
   spot-benchmark:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      BENCH_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
+      - name: Verify explicit paid Spot confirmation
+        run: |
+          if [[ "${{ inputs.confirm_paid_spot }}" != "true" ]]; then
+            echo "::error::Paid GCP Spot execution is frozen; set confirm_paid_spot=true to run." >&2
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -84,6 +98,8 @@ jobs:
           ./scripts/benchctl run \
             --project "${GCP_PROJECT}" \
             --bucket "${GCS_BUCKET}" \
+            --run-id "${BENCH_RUN_ID}" \
+            --confirm-paid-spot \
             --phase "${{ inputs.phase }}" \
             --arch "${{ inputs.arch }}" \
             --langs "${{ inputs.languages }}" \
@@ -99,7 +115,9 @@ jobs:
         run: |
           ./scripts/benchctl analyze \
             --bucket "${GCS_BUCKET}" \
-            --latest \
+            --run-id "${BENCH_RUN_ID}" \
+            --baseline-target "kova:${{ inputs.kova_anchor_base }}" \
+            --experiment-target "kova:${{ inputs.kova_head_tag }}" \
             --output-dir .bench-local-out
 
       - name: Upload Markdown and JSON summary artifact
