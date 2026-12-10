@@ -55,8 +55,13 @@
       "allow_unsafe": false,
       "languages": {
         "kova": {
-          "compiler_flags": ["--release", "-O3"],
-          "extensions": [".kova", ".keel"],
+          "compiler_flags": [
+            "--release",
+            "-O3"
+          ],
+          "extensions": [
+            ".kova"
+          ],
           "forbidden_patterns": [
             "\\bunsafe\\s*\\{",
             "\\bunsafe\\s+fn\\b",
@@ -67,9 +72,18 @@
           "policy": "Safe Kova stdlib idioms (@no_ffi, scoped ArenaIsland/std containers, zero raw pointer casts or unsafe blocks)."
         },
         "rust": {
-          "compiler_flags": ["-C", "opt-level=3", "-C", "lto=thin"],
-          "extensions": [".rs"],
-          "recommended_attributes": ["#![forbid(unsafe_code)]"],
+          "compiler_flags": [
+            "-C",
+            "opt-level=3",
+            "-C",
+            "lto=thin"
+          ],
+          "extensions": [
+            ".rs"
+          ],
+          "recommended_attributes": [
+            "#![forbid(unsafe_code)]"
+          ],
           "forbidden_patterns": [
             "\\bunsafe\\s*\\{",
             "\\bunsafe\\s+fn\\b",
@@ -79,8 +93,12 @@
           "policy": "Safe Rust stdlib idioms with #![forbid(unsafe_code)] and zero unsafe blocks."
         },
         "go": {
-          "compiler_flags": ["-trimpath"],
-          "extensions": [".go"],
+          "compiler_flags": [
+            "-trimpath"
+          ],
+          "extensions": [
+            ".go"
+          ],
           "forbidden_patterns": [
             "\\bunsafe\\.Pointer\\b",
             "\\bunsafe\\.Slice\\b",
@@ -90,8 +108,13 @@
           "policy": "Default go build without unsafe.Pointer, unsafe package imports, or cgo."
         },
         "zig": {
-          "compiler_flags": ["-O", "ReleaseSafe"],
-          "extensions": [".zig"],
+          "compiler_flags": [
+            "-O",
+            "ReleaseSafe"
+          ],
+          "extensions": [
+            ".zig"
+          ],
           "forbidden_patterns": [
             "@setRuntimeSafety\\s*\\(\\s*false\\s*\\)",
             "@ptrCast\\s*\\(",
@@ -101,7 +124,10 @@
         },
         "node": {
           "compiler_flags": [],
-          "extensions": [".mjs", ".js"],
+          "extensions": [
+            ".mjs",
+            ".js"
+          ],
           "forbidden_patterns": [
             "process\\.dlopen\\s*\\(",
             "\\.node['\"]\\s*\\)",
@@ -125,8 +151,13 @@
       ],
       "languages": {
         "kova": {
-          "compiler_flags": ["--release", "-O3"],
-          "extensions": [".kova", ".keel"],
+          "compiler_flags": [
+            "--release",
+            "-O3"
+          ],
+          "extensions": [
+            ".kova"
+          ],
           "forbidden_patterns": [
             "\\bunsafe\\s*\\{",
             "\\bunsafe\\s+fn\\b",
@@ -137,9 +168,18 @@
           "policy": "Zero unsafe blocks; permits ArenaMgr/FrozenIsland reuse, pre-sized collections, and zero-DOM streaming."
         },
         "rust": {
-          "compiler_flags": ["-C", "opt-level=3", "-C", "lto=thin"],
-          "extensions": [".rs"],
-          "recommended_attributes": ["#![forbid(unsafe_code)]"],
+          "compiler_flags": [
+            "-C",
+            "opt-level=3",
+            "-C",
+            "lto=thin"
+          ],
+          "extensions": [
+            ".rs"
+          ],
+          "recommended_attributes": [
+            "#![forbid(unsafe_code)]"
+          ],
           "forbidden_patterns": [
             "\\bunsafe\\s*\\{",
             "\\bunsafe\\s+fn\\b",
@@ -149,8 +189,12 @@
           "policy": "Zero unsafe blocks (#![forbid(unsafe_code)] retained); permits reusable scratch buffers, Vec::clear capacity reuse, and streaming serde."
         },
         "go": {
-          "compiler_flags": ["-trimpath"],
-          "extensions": [".go"],
+          "compiler_flags": [
+            "-trimpath"
+          ],
+          "extensions": [
+            ".go"
+          ],
           "forbidden_patterns": [
             "\\bunsafe\\.Pointer\\b",
             "\\bunsafe\\.Slice\\b",
@@ -160,8 +204,13 @@
           "policy": "Zero unsafe.Pointer or cgo; permits sync.Pool, pre-sized buffers, and debug.SetMemoryLimit."
         },
         "zig": {
-          "compiler_flags": ["-O", "ReleaseSafe"],
-          "extensions": [".zig"],
+          "compiler_flags": [
+            "-O",
+            "ReleaseSafe"
+          ],
+          "extensions": [
+            ".zig"
+          ],
           "forbidden_patterns": [
             "@setRuntimeSafety\\s*\\(\\s*false\\s*\\)",
             "@ptrCast\\s*\\(",
@@ -171,7 +220,10 @@
         },
         "node": {
           "compiler_flags": [],
-          "extensions": [".mjs", ".js"],
+          "extensions": [
+            ".mjs",
+            ".js"
+          ],
           "forbidden_patterns": [
             "process\\.dlopen\\s*\\(",
             "\\.node['\"]\\s*\\)",

@@ -1,148 +1,45 @@
-# Workload Runner Contract
+# Workload Runner Contract & Dual-Track Fairness Charter
 
-Each shard listed in `configs/matrix.json` resolves (after stripping `-x86_64` / `-aarch64` host suffixes) to `workloads/<shard-id>/run_<lang>.sh`.
+`kova-pl/benchmarks` is the canonical owner of cross-language and macro system benchmarks for Kova (while `kova-pl/kova` retains only lightweight micro/smoke benchmarks under the E01 R11 boundary).
+
+Every shard registered in `configs/matrix.json` maps (after stripping `-x86_64` / `-aarch64` host suffixes) to `workloads/<shard-id>/` and must provide executable `run_<lang>.sh` wrappers for 100% of its declared languages. Missing directories, missing `run_<lang>.sh` entrypoints, empty stdout checksums, or zero-comparison runs fail closed immediately.
 
 ## Environment Variables Supplied by `kova_bench.abba`
 
-- `BENCH_WORK_ROOT`: Root workspace on the Spot VM (`/mnt/bench`, mounted on local Titanium NVMe when present).
+- `BENCH_WORK_ROOT`: Root workspace (`/mnt/bench` on cloud runners or isolated temporary directory locally).
 - `BENCH_SHARD`: Shard identifier (e.g., `t0-compiler-build-x86_64`).
 - `BENCH_LANG`: Target language (`kova`, `rust`, `go`, `zig`, `node`).
-- `BENCH_TAG`: For `kova`, the unpacked anchor or head directory under `/mnt/bench/kova/<tag>`.
-- `BENCH_TRACK`: `idiomatic` or `safe-tuned`.
-- `BENCH_LOADGEN_IP`: Internal VPC IP of the co-located `c4-highcpu-8` load generator VM during `T3` stages.
-- `KOVA_BENCH_METRICS_JSON`: Optional output path where the workload script writes deterministic and isolated target metrics:
+- `BENCH_TAG`: For `kova`, the unpacked anchor or head directory tag.
+- `BENCH_TRACK`: `idiomatic` or `safe-tuned` (enforced by `configs/toolchains.lock.json` and `kova_bench.report`).
+- `BENCH_LOADGEN_IP`: Internal load-generator IP during multi-VM `T3` runs (defaults to loopback in single-host runs).
+- `KOVA_BENCH_METRICS_JSON`: Output path where the runner writes deterministic and process-tree telemetry metrics (`wall_ns`, `max_rss_kib`, `simultaneous_tree_peak_rss_kib`, `simultaneous_tree_peak_pss_kib`, `os_write_bytes`, `allocated_disk_bytes`, `unique_inode_count`, `alloc_count`, `alloc_bytes`, `text_bytes`, `bss_bytes`).
 
-```json
-{
-  "wall_ns": 12450800,
-  "max_rss_kib": 24576,
-  "alloc_count": 1024,
-  "alloc_bytes": 65536,
-  "text_bytes": 54208,
-  "bss_bytes": 4096
-}
-```
+The final non-empty line printed to `stdout` is verified against the workload's deterministic `oracle.py` checksum.
 
-The last line printed to `stdout` is recorded as the deterministic output checksum.
+## Five-Language Dual-Track Fairness Charter (`configs/toolchains.lock.json`)
 
-## Implemented Cross-Language Suites (`kova`, `rust`, `go`, `zig`, `node`)
+All toolchain tarballs in `configs/toolchains.lock.json` lock verified `x86_64` and `aarch64` SHA-256 digests and enforce two memory-safe comparison tracks:
 
-### 1. `t0-compiler-build` (`T0`: Build Speed, Early Cutoff & Binary Footprint)
+1. **`idiomatic`**: Natural safe standard-library implementations with zero manual pooling or unsafe escapes (Kova `@no_ffi` safe stdlib, Rust `#![forbid(unsafe_code)]` `-C opt-level=3 -C lto=thin`, Go `-trimpath` without `unsafe.Pointer`/cgo, Zig `-O ReleaseSafe` without `@setRuntimeSafety(false)`/`@ptrCast`, Node.js safe JS/TypedArrays without native N-API addons).
+2. **`safe-tuned`**: Throughput-tuned implementations allowing explicit buffer/arena reuse (`ArenaMgr`/`FrozenIsland`, `Vec::clear`, `sync.Pool`, `ArenaAllocator.reset(.retain_capacity)`, pre-allocated `TypedArray` slabs) while retaining 100% bounds and memory safety.
 
-- `gen_workspace.py`: Generates a deterministic 50-package (`BENCH_T0_PACKAGES`, default `50`) diamond dependency DAG for Kova (`mod.kova` v0.4.2 unified syntax + `keel.mod` fallback), Rust (`Cargo` workspace), Go (`go.mod` internal packages), Zig (`@import` DAG), and Node.js (ESM graph).
-- Measures:
-  1. Clean cold optimized build (`-O3` / `--release` / `-OReleaseFast` / V8 cold parse+eval) and verifies the pre-edit 64-bit DAG checksum.
-  2. Private leaf function body mutation (`--mode edit-leaf`, preserving public package signatures to exercise `.bmeta` Early Cutoff) followed by incremental rebuild and post-edit checksum verification.
-  3. Stripped `.text` and `.bss` byte counts via `workloads/_common/elf_sections.py`.
+Run `./scripts/benchctl report --input-dir <shards_dir> --output-dir <out_dir> --audit-workloads --verify-oracles` to audit all sources against the charter, run negative-input preflight checks across all `oracle.py` modules, and export `receipt.json` + `receipt.md` with Welch / Session-Block Bootstrap 95% confidence intervals.
 
-### 2. `t1a-modal-alloc` (`T1-A`: Modal Memory Islands, `SlotMap` ABA & Request Churn)
+## Core `configs/matrix.json` Cross-Language Shards (8 Shards, T0–T3)
 
-- `oracle.py`: Reference implementation and exact 60-bit checksum oracle (`DEFAULT_PARAMS = (65536, 4096, 20000)` -> `632472800206892017`).
-- Three-phase workload + preflight malformed-frame rejection across all 5 languages:
-  1. **Preflight Guard**: Rejects truncated/empty frames (`declared_items != actual_tags_len`) before timing begins.
-  2. **Phase 1 — Retained 16 MiB Snapshot (`BENCH_T1A_NODES`, default `65536` x 256B)**: Builds a 16 MiB live catalog snapshot (`ArenaIsland` -> `freeze(move builder)` `FrozenIsland` in Kova; live heap slices/objects in Rust, Go, Zig, and Node.js).
-  3. **Phase 2 — Generational `SlotMap` (`BENCH_T1A_SLOTS`, default `4096`)**: Evicts and re-inserts active tenant sessions on every request wave, verifying stale-handle rejection both immediately after removal and after physical slot reuse with an incremented generation (`aba_rejects == 2 * requests`).
-  4. **Phase 3 — Per-Request Order Scratch (`BENCH_T1A_REQUESTS`, default `20000` x 32 items)**: Contrasts `idiomatic` per-request allocation (`ArenaIsland` scope in Kova, `Vec` in `#![forbid(unsafe_code)]` Rust, GC slices in Go, per-request `ArenaAllocator` in Zig, JS objects in Node.js) against `safe-tuned` zero-`unsafe` buffer reuse (`ScratchArena::clear`, `sync.Pool` + `debug.SetMemoryLimit`, `ArenaAllocator.reset(.retain_capacity)`, flat `BigInt64Array` slab).
+1. **`t0-compiler-build`** (`T0` · `kova`, `rust`, `go`, `zig`, `node`): 50-package diamond DAG (`diamond-50`) and 12-layer deep pipeline chain (`chain-12x48fn`) cold/incremental builds (`mod.kova` v0.4.5+ FNV-1a manifest), stripped `.text`/`.bss` sizes, and startup RSS.
+2. **`t1a-modal-alloc`** (`T1` · `kova`, `rust`, `go`, `zig`, `node`): 16 MiB `MutIsland` -> `FrozenIsland` catalog snapshot, generational `SlotMap` ABA guard (`aba_rejects == 2 * requests`), and per-request scratch allocation churn (`632472800206892017`).
+3. **`t1b-compute-crypto`** (`T1` · `kova`, `rust`, `go`, `zig`, `node`): Numeric/matrix mixing, Lomuto quicksort + heapsort, streaming SHA-256 + BLAKE3-style compression, and a 16-way bytecode dispatch VM.
+4. **`t1b-dispatch-err`** (`T1` · `kova`, `rust`, `go`, `zig`, `node`): Direct call, monomorphized generic, open vs closed-world `dyn Trait` dispatch, generator iteration, implicit context, and 1% / 50% value-error paths (`26969733879718937`), plus B5 seed parity (`2142414646` / `882769167`).
+5. **`t1c-json-text`** (`T1` · `kova`, `rust`, `go`, `zig`, `node`): 10,000 nested NDJSON record parsing, filtering, canonical projection, string escaping, and FNV-1a 64 checksum (`14908833035170882605`).
+6. **`t2a-concurrency`** (`T2` · `kova`, `rust`, `go`, `node`): Bounded MPMC channel fan-in/fan-out, worker scheduling, and deterministic reduction checksum with corrupt-delivery rejection.
+7. **`t3-http-gateway`** (`T3` · `kova`, `rust`, `go`, `zig`, `node`): Open-loop HTTP gateway routing, JSON payload transform (with shared `workloads/t3-http-gateway/order/` codec), and live I-2 observability tax toggle (`obs_off` vs `obs_prod_standard`).
+8. **`t3-c250k-fanout`** (`T3` · `kova`, `rust`, `go`, `zig`, `node`): High-density idle + active pub/sub connection fan-out measuring `bytes/conn` and `p50`/`p99`/`p99.9` tail delivery latency.
 
-### 3. `t1b-compute-crypto` (`T1-B`: Scalar Compute, Sorting, Hashing & Bytecode Dispatch)
+## Specialized Compiler, Incremental & Runtime Suites (5 Suites)
 
-- `oracle.py`: Deterministic 64-bit checksum oracle with `--scale small|default`, phase-level output (`numeric`, `sort`, `hash`, `vm`), and a CLI JSON report. The default scale uses 1,000,000 numeric rounds, 200,000 sort keys, an 8 MiB deterministic hash buffer, and 1,000,000 VM operations.
-- Four kernels run in Kova, Rust, Go, Zig, and Node.js and must emit the same per-phase and combined checksums:
-  1. **Numeric/bitwise mix**: `xorshift64*`, FNV-style mixing, SipHash-style rotate/XOR/multiply, and an 8x8 integer matrix dot product over mutation-shared matrices.
-  2. **In-place sort**: deterministic signed `i64` keys sorted independently by Lomuto quicksort and heapsort; both sorted arrays are folded and checked for equality.
-  3. **SHA-256 + BLAKE3-style compression**: a streaming 8 MiB deterministic buffer passes through an unrolled SHA-256 message schedule and a chained 7-round BLAKE3-style compression loop. Hash throughput is reported as MiB/s.
-  4. **Bytecode dispatch**: a 1,024-instruction generated program executes 1,000,000 VM operations through a 16-way `match`/`switch` dispatch with arithmetic, rotate/shift, memory, swap, and conditional-jump opcodes.
-- `run_bench.py`: Cross-platform Python driver that discovers toolchains, builds native targets into a shared executable cache, executes each target as a fresh process, validates phase checksums against the oracle, and writes JSON with wall time and hash MiB/s. It honors `KOVA_BIN`, `KOVA_BENCH_ZIG`, and `KOVA_BENCH_EXEC_CACHE`.
-- `run_<lang>.sh`: Standard ABBA-compatible wrappers.
-
-### 4. `t1c-json-text` (`T1-C`: JSON Parsing, Projection & String Processing)
-
-- `oracle.py`: Deterministic generator for `10,000` API-style NDJSON records with nested arrays, escaped quotes, integers, booleans, and tabs; canonical projection; exact FNV-1a 64 checksum.
-- Five-language parse/filter/project/re-serialize loop across Kova `std.json` + `std.text` + `std.fmt`, Rust zero-crate stdlib, Go `encoding/json`, Zig `std.json`, and Node.js `JSON.parse` / `JSON.stringify`.
-- `run_bench.py`: cross-platform toolchain discovery, exact checksum enforcement, wall latency, peak RSS, records/sec, matched records/sec, and input MiB/s. Default checksum: `14908833035170882605`.
-
-### 5. `t0c-compiler-lsp` (`T0-C`: Self-hosted Compiler & Workspace LSP)
-
-- Migrated from core `benchmarks/b13_compiler_lsp/` at `281da163`; the
-  `lsp_bench.mjs` client is preserved byte-for-byte, while `run.py`,
-  `test_run.py`, and the suite README were adapted for portability and
-  provenance (see `receipts/P-KOV-118-E01.md`).
-- `run.py` measures Stage-1 self-host compile wall time, LOC/s, Darwin peak
-  RSS, KIR/object/binary sizes and checksums, compiler phase timings, and the
-  self-link path.
-- `lsp_bench.mjs` drives persistent stdio `initialize`, workspace symbol,
-  diagnostics, completion, definition, and hover queries; the driver also
-  times `keelc check --json` and `--emit-sema-json`.
-- Set `KOVA_ROOT` (or `KEEL_ROOT`) to the core checkout that owns `stage1/`,
-  `std/`, and `keel_backend_libs.rsp`.
-
-### 6. `t1b-dispatch-err` (`T1-B`: Dispatch, Generators & Context)
-
-- Source-only successor migrated from core `benchmarks/cross_lang/b5_dispatch_gen/`
-  at `281da163`.
-- C, Go, Rust, and Kova compare dynamic dispatch, direct/monomorphized calls,
-  generator traversal, and a plain loop over 5,000,000 iterations.
-- Input byte `"0"` must produce checksum `2142414646`; input byte `"1"` must
-  produce `882769167`.
-
-### 7. `t1d-err-obs-overhead` (`T1-D`: Error Path & Live Observability)
-
-- Migrated byte-for-byte from core `benchmarks/b12_err_obs_overhead/` at
-  `281da163`, with only core-root discovery and provenance additions.
-- Measures a three-level typed error chain across Kova, Rust, Go,
-  `std::expected` C++, and exception C++, plus an HTTP keep-alive server with
-  observability disabled, stub-idle, and live `keel-obsd`.
-- Verifies closed-form error counts/checksums and requires the live collector
-  to observe every expected event.
-
-### 8. `t3-http-gateway` (`T3`: HTTP/1.1 Gateway)
-
-- Source-only successor migrated from core `benchmarks/cross_lang/b3_http_api/`
-  plus the shared `loadgen.go` at `281da163`.
-- Go, Rust, C, and Kova server implementations parse and format the same
-  order fixture. The shared codec lives under
-  `_archive/core-cross-lang/order/`; stage it as a sibling directory when
-  building C/Rust/Kova.
-- The load generator rejects a malformed order during preflight, then requires
-  zero errors and zero new measured connections over 32/64 keep-alive
-  connections.
-
-### 9. `t3-c250k-fanout` (`T3`: C10K Keep-alive & Spawn Fanout)
-
-- Migrated from core `benchmarks/b8_c10k_io/` at `281da163`, with only
-  core-root discovery and provenance additions.
-- Measures 1,000/5,000/10,000 persistent HTTP/1.1 connections, idle heartbeat
-  delivery, delayed-request tail latency, peak RSS per connection, and
-  10,000-task spawn/barrier/teardown across Kova, Go, Rust, and C.
-- Set `KOVA_ROOT` (or `KEEL_ROOT`) so `HEAD:std` is extracted from the matching
-  core checkout.
-
-## Migrated historical suites
-
-`workloads/_archive/core-cross-lang/` preserves the original B1-B6 harness,
-shared order codec, and canonical `results.json` / `results.md` pair.
-`workloads/_archive/core-b-series/` preserves the historical suite index.
-These archives are reference-only and are not registered as ABBA shards.
-See `workloads/e01-migration.json` for the exact 50-file source-to-destination
-mapping, skipped classifications, and R11 deletion candidates.
-
-## Provenance and fairness
-
-- Source migration base: core commit `281da163028bd9f989a53b0c2fe876668db90821`.
-- Destination base: `kova-pl/benchmarks` commit `db898612`.
-- Measure on an otherwise unloaded host. Do not run other benchmarks, builds,
-  or parallel suite instances alongside a measured run.
-- Use the prebuilt Kova compiler and runtime archives. Benchmark worktrees must
-  not rebuild the compiler or leave binary artifacts behind.
-- Keep workload inputs, iteration counts, warmup rounds, and deterministic
-  checksums identical across languages. Any output or checksum mismatch fails
-  the suite.
-- Treat results as host- and toolchain-specific. Only compare reports with
-  matching compiler/runtime hashes, platform, CPU, memory, rounds, and
-  timestamps.
-- Publish `results.json` and `results.md` atomically as a pair. Do not commit
-  smoke or otherwise loaded measurements; canonical reports are generated from
-  a clean, unloaded run.
-- Migrated Keel sources retain the v1.0-era `catch |error|`, `orelse`, and `++`
-  dialect from `281da163`. They require the compiler pinned to that commit;
-  post-v1.0 compilers reject the retired syntax.
+- **`t0-compiler-resources`**: 10/50/200-package DAG resource profiler across Kova (`mod.kova` v0.4.5+), Rust, Go, and Zig (`cold_clean`, `warm_noop`, `incr_private_body`, `incr_public_api`).
+- **`t0b-incremental-matrix`**: Kova cache-acceleration x CGU count incremental compilation matrix (`mod.kova` v0.4.5+).
+- **`t0c-compiler-lsp`**: Self-hosted compiler (`compiler/kova_s1.kova`) throughput, CLI agent JSON queries (`kova check --json` / `--emit-sema-json`), and persistent stdio `kova lsp` latency (`lsp_bench.mjs`).
+- **`t1d-err-obs-overhead`**: Three-level typed value-error chain vs C++ `std::expected`/exceptions and HTTP keep-alive observability bridge overhead (`obs_bridge.c`).
+- **`t2b-wasm-runtime`**: `wasm32-unknown-unknown` single-chunk Kova/Rust/Zig guest execution and host instantiation benchmark.

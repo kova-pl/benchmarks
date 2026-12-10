@@ -19,11 +19,7 @@ fi
 PROFILE="${BENCH_BUILD_PROFILE:-release}"
 
 KOVA_EXE="$(resolve_kova_bin)"
-BIN_BASENAME="$(basename "${KOVA_EXE}")"
 LANG_MODE="kova"
-if [[ "${BIN_BASENAME}" == "keelc" ]]; then
-  LANG_MODE="kova-legacy"
-fi
 
 EXEC_BASE="$(resolve_exec_cache_dir)"
 SANDBOX="$(mktemp -d "${EXEC_BASE}/t0-kova-XXXXXX")"

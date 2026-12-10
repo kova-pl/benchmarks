@@ -15,7 +15,7 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SUITE = REPO_ROOT / "workloads" / "t3-http-gateway"
-ORDER = REPO_ROOT / "workloads" / "_archive" / "core-cross-lang" / "order"
+ORDER = SUITE / "order"
 
 
 def _load_mod(path: Path, name: str):

@@ -182,6 +182,22 @@ class TestKovaStaticAudit(unittest.TestCase):
 
         self.assertEqual(violations, [], msg="\n".join(violations))
 
+
+    def test_repository_hygiene_zero_legacy_keel_or_archives(self) -> None:
+        keel_files = [
+            str(p.relative_to(REPO_ROOT))
+            for p in REPO_ROOT.rglob("*")
+            if ".git" not in p.parts and p.is_file() and (p.suffix == ".keel" or p.name == "keel.mod")
+        ]
+        self.assertEqual(keel_files, [], msg=f"Retired .keel / keel.mod files remain: {keel_files}")
+        self.assertFalse((WORKLOADS_DIR / "_archive").exists(), "workloads/_archive must be retired")
+        legacy_dirs = [
+            str(p.relative_to(REPO_ROOT))
+            for p in REPO_ROOT.rglob("*kova-legacy*")
+            if ".git" not in p.parts
+        ]
+        self.assertEqual(legacy_dirs, [], msg=f"Legacy kova-legacy directories remain: {legacy_dirs}")
+
     def test_all_mod_kova_manifests_have_valid_fingerprints(self) -> None:
         mod_files = sorted(WORKLOADS_DIR.rglob("mod.kova"))
         self.assertGreaterEqual(len(mod_files), 2)
@@ -376,7 +392,7 @@ class TestKovaCompileSmoke(unittest.TestCase):
         for name in ("api.kova", "legacy.kova", "native.kova"):
             shutil.copy2(WORKLOADS_DIR / "t3-http-gateway" / name, gw_stage / name)
         shutil.copy2(
-            WORKLOADS_DIR / "_archive" / "core-cross-lang" / "order" / "order.kova",
+            WORKLOADS_DIR / "t3-http-gateway" / "order" / "order.kova",
             gw_stage / "order.kova",
         )
         self._compile_kova(gw_stage / "native.kova", "t3_http_gateway_native")
