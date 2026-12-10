@@ -25,6 +25,11 @@ def kova_bin():
     pytest.fail("A working Kova compiler is required. Set KOVA_BIN or put kova on PATH.")
 
 
+@pytest.fixture(scope="class")
+def use_kova_bin(request, kova_bin):
+    request.cls.kova = str(kova_bin)
+
+
 @pytest.fixture
 def build_kova(kova_bin, tmp_path):
     def build(source, *flags):

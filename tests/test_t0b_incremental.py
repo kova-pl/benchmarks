@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+import pytest
 from unittest import mock
 
 from kova_bench.profiler import profile_command
@@ -26,29 +28,6 @@ def load_bench():
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
-
-
-def find_kova() -> Path | None:
-    explicit = os.environ.get("KOVA_BIN") or os.environ.get("KEEL_BIN")
-    if explicit:
-        candidate = Path(explicit).expanduser()
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return candidate.resolve()
-    for root in (REPO_ROOT.parent, REPO_ROOT.parent.parent):
-        for name in ("kova", "keelc"):
-            for candidate in (
-                root / "keel-v044-main" / "build-unified" / name,
-                root / "build-unified" / name,
-                root / "build" / name,
-                REPO_ROOT / "build" / name,
-            ):
-                if candidate.is_file() and os.access(candidate, os.X_OK):
-                    return candidate.resolve()
-    for name in ("kova", "keelc"):
-        resolved = __import__("shutil").which(name)
-        if resolved:
-            return Path(resolved).resolve()
-    return None
 
 
 class TestGenerator(unittest.TestCase):
@@ -240,13 +219,11 @@ class TestGenerator(unittest.TestCase):
             self.assertEqual(timings["cgu_total"], 0)
 
 
+@pytest.mark.usefixtures("use_kova_bin")
 class TestLiveSmoke(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.bench = load_bench()
-        cls.kova = find_kova()
-        if cls.kova is None:
-            raise unittest.SkipTest("Kova compiler not found; set KOVA_BIN")
 
     def test_runner_smoke_and_profiler_accounting(self):
         bench = self.bench

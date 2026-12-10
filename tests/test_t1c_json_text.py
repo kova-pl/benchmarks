@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+import pytest
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKLOAD = REPO_ROOT / "workloads" / "t1c-json-text"
@@ -26,24 +28,6 @@ def load_oracle():
     sys.modules["t1c_oracle"] = module
     spec.loader.exec_module(module)
     return module
-
-
-def find_kova() -> str | None:
-    env = os.environ.get("KOVA_BIN") or os.environ.get("KEEL_BIN")
-    if env and Path(env).is_file() and tool_probe(env, "help"):
-        return env
-    for candidate in (
-        REPO_ROOT.parent / "keel-v044-main" / "build" / "kova",
-        REPO_ROOT.parent / "keel-v044-main" / "build-unified" / "kova",
-        REPO_ROOT.parent / "keel" / "build" / "kova",
-    ):
-        if candidate.is_file() and os.access(candidate, os.X_OK) and tool_probe(str(candidate), "help"):
-            return str(candidate)
-    for name in ("kova", "keelc"):
-        found = shutil.which(name)
-        if found:
-            return found
-    return None
 
 
 def tool_probe(candidate: str, *probe: str) -> bool:
@@ -141,6 +125,7 @@ class TestT1cJsonTextOracle(unittest.TestCase):
         self.assertEqual(proc.stdout.strip(), DEFAULT_CHECKSUM)
 
 
+@pytest.mark.usefixtures("use_kova_bin")
 class TestT1cJsonTextToolchains(unittest.TestCase):
     def test_resource_measurement_drains_both_output_pipes(self):
         spec = importlib.util.spec_from_file_location("t1c_runner", WORKLOAD / "run_bench.py")
@@ -191,14 +176,11 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
         self.assert_run("zig")
 
     def test_kova_live(self) -> None:
-        kova = find_kova()
-        if not kova:
-            self.skipTest("Kova compiler not found; set KOVA_BIN")
         result = run_json(
             "--records", str(DEFAULT_RECORDS),
             "--rounds", str(DEFAULT_ROUNDS),
             "--langs", "kova",
-            "--kova-bin", kova,
+            "--kova-bin", self.kova,
         )
         self.assertEqual(result["failures"], [])
         row = result["results"][0]
@@ -207,10 +189,7 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
         self.assertGreater(row["max_rss_kib"], 0)
 
     def test_kova_parser_rejects_malformed_frame(self) -> None:
-        kova = find_kova()
-        if not kova:
-            self.skipTest("Kova compiler not found; set KOVA_BIN")
-        proc = run_kova_self_test(kova)
+        proc = run_kova_self_test(self.kova)
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
 
     def test_small_sweep_all_available(self) -> None:
@@ -224,13 +203,9 @@ class TestT1cJsonTextToolchains(unittest.TestCase):
             )
             if tool_available(lang, *probe)
         ]
-        kova = find_kova()
-        if kova and "kova" not in langs:
-            langs.append("kova")
-        if not langs:
-            self.skipTest("no toolchains installed")
-        extra = ["--kova-bin", kova] if kova and "kova" in langs else []
-        result = run_json("--records", "100", "--rounds", "1", "--langs", ",".join(langs), *extra)
+        langs.append("kova")
+        result = run_json("--records", "100", "--rounds", "1", "--langs", ",".join(langs),
+                          "--kova-bin", self.kova)
         self.assertEqual(sorted(row["lang"] for row in result["results"]), sorted(langs))
         self.assertTrue(all(row["checksum"] == result["expected_checksum"] for row in result["results"]))
 

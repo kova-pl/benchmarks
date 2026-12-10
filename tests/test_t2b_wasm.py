@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+import pytest
 from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -47,23 +49,6 @@ def node_binary() -> str | None:
     return candidate
 
 
-def kova_binary() -> str | None:
-    explicit = os.environ.get("KOVA_BIN") or os.environ.get("KEEL_BIN")
-    if explicit and Path(explicit).is_file():
-        return explicit
-    for name in ("kova", "keelc"):
-        candidate = shutil.which(name)
-        if candidate:
-            return candidate
-    search_root = Path.home() / "code"
-    if search_root.is_dir():
-        for pattern in ("keel*/build/kova", "keel*/build/keelc", "kova*/build/kova"):
-            for candidate in sorted(search_root.glob(pattern), reverse=True):
-                if candidate.is_file() and os.access(candidate, os.X_OK):
-                    return str(candidate)
-    return None
-
-
 class TestOracle(unittest.TestCase):
     def test_canonical_checksum_and_sha256(self) -> None:
         oracle = load_module(ORACLE, "t2b_oracle_test")
@@ -93,12 +78,10 @@ class TestOracle(unittest.TestCase):
         self.assertNotEqual(oracle.compute_checksum(buffer), original)
 
 
+@pytest.mark.usefixtures("use_kova_bin")
 class TestLiveKovaWasm(unittest.TestCase):
     def test_live_kova_build_and_node_execution(self) -> None:
-        compiler = kova_binary()
         node = node_binary()
-        if compiler is None:
-            self.skipTest("Kova compiler not available")
         if node is None:
             self.skipTest("Node.js not available")
 
@@ -110,7 +93,7 @@ class TestLiveKovaWasm(unittest.TestCase):
                     sys.executable,
                     str(RUNNER),
                     "--compiler",
-                    compiler,
+                    self.kova,
                     "--node",
                     node,
                     "--backends",

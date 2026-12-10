@@ -26,7 +26,7 @@ fn compute(base: i64, length: i64, passes: i64) -> i64 {
     let mut table: [256]u32 = [0; 256]
     let mut n = 0
     while n < 256 {
-        let mut c: u32 = n as u32
+        let mut c: u32 = builtin.truncate[u32](n)
         let mut bit = 0
         while bit < 8 {
             if (c & 1) != 0 {
@@ -48,14 +48,14 @@ fn compute(base: i64, length: i64, passes: i64) -> i64 {
         while i < length {
             let byte = unsafe { ptr_load[u8](base, i) }
             crc = table[((crc ^ (byte as u32)) & 255) as i64] ^ (crc >> 8)
-            state = state.wrapping_mul(MIX_MUL).wrapping_add(MIX_ADD).wrapping_add((p * length + i) as u64)
+            state = state.wrapping_mul(MIX_MUL).wrapping_add(MIX_ADD).wrapping_add(builtin.bitcast[u64](p * length + i))
             checksum = checksum ^ state
             checksum = checksum.wrapping_mul(FNV_MUL).wrapping_add((crc as u64) ^ ((byte as u64) << 32))
             i += 1
         }
         p += 1
     }
-    let result = checksum ^ state ^ (crc as u64) ^ ((passes * length) as u64)
+    let result = checksum ^ state ^ (crc as u64) ^ (builtin.bitcast[u64](passes * length))
     return builtin.bitcast[i64](result)
 }
 

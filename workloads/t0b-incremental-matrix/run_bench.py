@@ -193,7 +193,7 @@ def generate_workspace(root: Path, count: int) -> None:
         f"import {package_name(index)}.{{compute_{package_name(index)}}}"
         for index in range(count)
     )
-    lines.extend(["", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
+    lines.extend(["", "@io", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
     lines.extend(
         f"    total = total + compute_{package_name(index)}({index + 1})"
         f" * {HASH_WEIGHT_BASE + HASH_WEIGHT_STRIDE * index}"
