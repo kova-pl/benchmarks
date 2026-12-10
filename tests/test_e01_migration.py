@@ -1,4 +1,4 @@
-"""Audit P-KOV-118 E01 migration mapping, counts, and path hygiene."""
+"""Audit P-KOV-118 E01 migration mapping, KOV-1423 archive retirement, and path hygiene."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = REPO_ROOT / "workloads" / "e01-migration.json"
 MIGRATED_ROOTS = (
-    REPO_ROOT / "workloads" / "_archive",
     REPO_ROOT / "workloads" / "t0c-compiler-lsp",
     REPO_ROOT / "workloads" / "t1b-dispatch-err",
     REPO_ROOT / "workloads" / "t1d-err-obs-overhead",
@@ -73,14 +72,24 @@ class TestE01Migration(unittest.TestCase):
             "db898612f9d59140cf7f9647fbce867fe0d32494",
         )
 
-    def test_migrated_paths_are_unique_and_hashes_match(self) -> None:
+    def test_archive_and_legacy_dirs_retired_and_active_hashes_match(self) -> None:
+        self.assertFalse((REPO_ROOT / "workloads" / "_archive").exists())
+        self.assertFalse((REPO_ROOT / "workloads" / "t1a-modal-alloc" / "kova-legacy").exists())
+
         destinations = set()
+        active_count = 0
+        retired_count = 0
         for item in self.manifest["migrated"]:
             source = item["source"]
             destination = item["destination"]
-            path = REPO_ROOT / destination
             self.assertNotIn(destination, destinations)
             destinations.add(destination)
+            path = REPO_ROOT / destination
+            if item.get("retired_in_kov_1423"):
+                retired_count += 1
+                self.assertFalse(path.exists(), msg=f"retired archive path still exists: {destination}")
+                continue
+            active_count += 1
             self.assertTrue(path.is_file(), msg=f"missing {destination} for {source}")
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertEqual(
@@ -92,6 +101,12 @@ class TestE01Migration(unittest.TestCase):
                 self.assertNotEqual(item["source_sha256"], digest)
             else:
                 self.assertEqual(item["source_sha256"], digest)
+
+        self.assertEqual(active_count, 42)
+        self.assertEqual(retired_count, 8)
+        r11_meta = self.manifest["r11_deduplication_status"]
+        self.assertEqual(r11_meta["ticket"], "KOV-1423")
+        self.assertEqual(r11_meta["canonical_macro_and_cross_lang_owner"], "kova-pl/benchmarks")
 
     def test_no_machine_specific_paths_in_migrated_contents(self) -> None:
         failures = []
@@ -109,28 +124,6 @@ class TestE01Migration(unittest.TestCase):
                 if token in text:
                     failures.append(f"{MANIFEST_PATH.name} contains {token!r}")
         self.assertEqual(failures, [])
-
-    def test_cross_language_report_provenance_and_digest_survive(self) -> None:
-        suite = REPO_ROOT / "workloads" / "_archive" / "core-cross-lang"
-        report = json.loads((suite / "results.json").read_text(encoding="utf-8"))
-        provenance = report["provenance"]
-        for key in (
-            "git_head_sha",
-            "git_dirty",
-            "stdlib_tree_sha",
-            "keelc_sha256",
-            "libkeel_rt_sha256",
-            "platform",
-            "cpu",
-            "rounds",
-            "warmup",
-            "timestamp_utc",
-        ):
-            self.assertIn(key, provenance)
-        digest = hashlib.sha256((suite / "results.json").read_bytes()).hexdigest()
-        markdown = (suite / "results.md").read_text(encoding="utf-8")
-        self.assertIn(f"Report JSON SHA-256 `{digest}`", markdown)
-        self.assertIn("<xcode-toolchain>/usr/bin/strip", report["toolchain"]["strip"])
 
     def test_skipped_classes_are_not_migrated(self) -> None:
         migrated_sources = {item["source"] for item in self.manifest["migrated"]}

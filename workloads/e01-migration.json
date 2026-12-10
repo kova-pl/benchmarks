@@ -1,10 +1,226 @@
 {
-  "schema_version": 1,
-  "task": "P-KOV-118 / KOV-1041",
-  "source_repository": "kova-pl/kova",
-  "source_sha": "281da163028bd9f989a53b0c2fe876668db90821",
-  "destination_repository": "kova-pl/benchmarks",
-  "destination_base": "db898612f9d59140cf7f9647fbce867fe0d32494",
+  "already_present": [
+    {
+      "destination": "workloads/t0b-incremental-matrix/",
+      "rationale": "T0-B incremental matrix successor exists.",
+      "source": "benchmarks/b10_monorepo_incremental/README.md"
+    },
+    {
+      "destination": "workloads/t0b-incremental-matrix/",
+      "rationale": "T0-B incremental matrix successor exists.",
+      "source": "benchmarks/b10_monorepo_incremental/generators.py"
+    },
+    {
+      "destination": "workloads/t0b-incremental-matrix/",
+      "rationale": "T0-B incremental matrix successor exists.",
+      "source": "benchmarks/b10_monorepo_incremental/run.py"
+    },
+    {
+      "destination": "workloads/t0b-incremental-matrix/",
+      "rationale": "T0-B incremental matrix successor exists.",
+      "source": "benchmarks/b10_monorepo_incremental/test_run.py"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/README.md"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/host_v8.mjs"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/js/compute.mjs"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/keel/compute.keel"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/keel/minimal.keel"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/run.py"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/rust/compute.rs"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/rust/minimal.rs"
+    },
+    {
+      "destination": "workloads/t2b-wasm-runtime/",
+      "rationale": "T2-B Wasm runtime successor exists.",
+      "source": "benchmarks/b11_wasm_runtime/test_run.py"
+    },
+    {
+      "destination": "workloads/t1c-json-text/",
+      "rationale": "T1-C JSON/text successor exists.",
+      "source": "benchmarks/b7_json_string_cow/README.md"
+    },
+    {
+      "destination": "workloads/t1c-json-text/",
+      "rationale": "T1-C JSON/text successor exists.",
+      "source": "benchmarks/b7_json_string_cow/c/main.c"
+    },
+    {
+      "destination": "workloads/t1c-json-text/",
+      "rationale": "T1-C JSON/text successor exists.",
+      "source": "benchmarks/b7_json_string_cow/go/main.go"
+    },
+    {
+      "destination": "workloads/t1c-json-text/",
+      "rationale": "T1-C JSON/text successor exists.",
+      "source": "benchmarks/b7_json_string_cow/keel/main.keel"
+    },
+    {
+      "destination": "workloads/t1c-json-text/",
+      "rationale": "T1-C JSON/text successor exists.",
+      "source": "benchmarks/b7_json_string_cow/run.py"
+    },
+    {
+      "destination": "workloads/t1c-json-text/",
+      "rationale": "T1-C JSON/text successor exists.",
+      "source": "benchmarks/b7_json_string_cow/rust/main.rs"
+    },
+    {
+      "destination": "workloads/t1c-json-text/",
+      "rationale": "T1-C JSON/text successor exists.",
+      "source": "benchmarks/b7_json_string_cow/test_run.py"
+    },
+    {
+      "destination": "workloads/t2a-concurrency/",
+      "rationale": "T2-A concurrency successor exists.",
+      "source": "benchmarks/cross_lang/b1_concurrency/main.c"
+    },
+    {
+      "destination": "workloads/t2a-concurrency/",
+      "rationale": "T2-A concurrency successor exists.",
+      "source": "benchmarks/cross_lang/b1_concurrency/main.go"
+    },
+    {
+      "destination": "workloads/t2a-concurrency/",
+      "rationale": "T2-A concurrency successor exists.",
+      "source": "benchmarks/cross_lang/b1_concurrency/main.keel"
+    },
+    {
+      "destination": "workloads/t2a-concurrency/",
+      "rationale": "T2-A concurrency successor exists.",
+      "source": "benchmarks/cross_lang/b1_concurrency/main.rs"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.go"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.h"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.keel"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.rs"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.c"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.go"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.keel"
+    },
+    {
+      "destination": "workloads/t1a-modal-alloc/",
+      "rationale": "T1-A modal/allocation successor exists.",
+      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.rs"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.go"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.h"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.keel"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.rs"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/main.c"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/main.go"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/main.keel"
+    },
+    {
+      "destination": "workloads/t1b-compute-crypto/",
+      "rationale": "T1-B compute/crypto successor exists.",
+      "source": "benchmarks/cross_lang/b4_cpu_compute/main.rs"
+    },
+    {
+      "destination": "workloads/t0-compiler-build/",
+      "rationale": "T0 compiler-build successor exists.",
+      "source": "benchmarks/cross_lang/b6_ergonomics/main.c"
+    },
+    {
+      "destination": "workloads/t0-compiler-build/",
+      "rationale": "T0 compiler-build successor exists.",
+      "source": "benchmarks/cross_lang/b6_ergonomics/main.go"
+    },
+    {
+      "destination": "workloads/t0-compiler-build/",
+      "rationale": "T0 compiler-build successor exists.",
+      "source": "benchmarks/cross_lang/b6_ergonomics/main.keel"
+    },
+    {
+      "destination": "workloads/t0-compiler-build/",
+      "rationale": "T0 compiler-build successor exists.",
+      "source": "benchmarks/cross_lang/b6_ergonomics/main.rs"
+    }
+  ],
   "branch": "feat/e01-migrate-core-benchmarks",
   "classification_counts": {
     "ALREADY_PRESENT": 44,
@@ -12,738 +228,568 @@
     "KEEP_IN_CORE_SMOKE": 4,
     "MIGRATE_TO_DEST": 50
   },
-  "migrated": [
-    {
-      "source": "benchmarks/b12_err_obs_overhead/README.md",
-      "destination": "workloads/t1d-err-obs-overhead/README.md",
-      "source_bytes": 8228,
-      "source_sha256": "8db21ec2f163d0bff7ae43fb1bbcb3e4d089af81c49bc56b61d438d639892b07",
-      "destination_sha256": "b51ff0fba6de7be84644869a2cd1429089eb67d64fcd41a1f018c7786b67bb20",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/err_path/main.go",
-      "destination": "workloads/t1d-err-obs-overhead/err_path/main.go",
-      "source_bytes": 1328,
-      "source_sha256": "6ac00cadabccf78748a6f4ed82d80c5415bbf12eb94458afdd07ffed0da27e3a",
-      "destination_sha256": "6ac00cadabccf78748a6f4ed82d80c5415bbf12eb94458afdd07ffed0da27e3a",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/err_path/main.keel",
-      "destination": "workloads/t1d-err-obs-overhead/err_path/main.kova",
-      "source_bytes": 2398,
-      "source_sha256": "26c6bcc1ff12b7aa382390c4109e7c0206d07e0a76c0495f33bbcbcb2b2f54a0",
-      "destination_sha256": "739129df9f4b6e51e7d165827f9f9fc5a56da84b8d7ff2a7d747efcf4e2734d8",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/err_path/main.rs",
-      "destination": "workloads/t1d-err-obs-overhead/err_path/main.rs",
-      "source_bytes": 1610,
-      "source_sha256": "1d39b4b319af0570d7a15589afbef654dcb54e873ba910faccc5c8d6f5f8cab0",
-      "destination_sha256": "1d39b4b319af0570d7a15589afbef654dcb54e873ba910faccc5c8d6f5f8cab0",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/err_path/main_exceptions.cpp",
-      "destination": "workloads/t1d-err-obs-overhead/err_path/main_exceptions.cpp",
-      "source_bytes": 2083,
-      "source_sha256": "a3af1fcc9f916514d9671b84721a0d3d63860b98ffc55333f2af37f45c112128",
-      "destination_sha256": "a3af1fcc9f916514d9671b84721a0d3d63860b98ffc55333f2af37f45c112128",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/err_path/main_expected.cpp",
-      "destination": "workloads/t1d-err-obs-overhead/err_path/main_expected.cpp",
-      "source_bytes": 2256,
-      "source_sha256": "d3c41bb91acc27ee1c9f70de64c9de3446a776e0b99b22ae6048313481139b96",
-      "destination_sha256": "d3c41bb91acc27ee1c9f70de64c9de3446a776e0b99b22ae6048313481139b96",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/obs_overhead/loadgen.go",
-      "destination": "workloads/t1d-err-obs-overhead/obs_overhead/loadgen.go",
-      "source_bytes": 5717,
-      "source_sha256": "318f71f28fb981910cd5286d0093e8a158b5cee0e442c00451755942c3f2ac60",
-      "destination_sha256": "318f71f28fb981910cd5286d0093e8a158b5cee0e442c00451755942c3f2ac60",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/obs_overhead/obs_bridge.c",
-      "destination": "workloads/t1d-err-obs-overhead/obs_overhead/obs_bridge.c",
-      "source_bytes": 3849,
-      "source_sha256": "d31c784d352bbf9e64b1b6a3720169dc0b6336517e0144d303ed6f131c4b1660",
-      "destination_sha256": "d31c784d352bbf9e64b1b6a3720169dc0b6336517e0144d303ed6f131c4b1660",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/obs_overhead/server.keel",
-      "destination": "workloads/t1d-err-obs-overhead/obs_overhead/server.kova",
-      "source_bytes": 5509,
-      "source_sha256": "e90e7c5d231ebd0d1463ee511a157441841074fc963882d84585fd70e2f51f9e",
-      "destination_sha256": "144756724a4b5542f028f845d44fb3b14d61d77eb36502fcaf479f5fc71963e7",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/run.py",
-      "destination": "workloads/t1d-err-obs-overhead/run.py",
-      "source_bytes": 62598,
-      "source_sha256": "dd84b87a2dc2d296e8207cfd371fc9db548a405c00f63997196c9eb183818b9b",
-      "destination_sha256": "08704a22140788aa9aeb646b70fc8e746ad66a47d40e8814f78255d5d7dc4212",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b12_err_obs_overhead/test_run.py",
-      "destination": "workloads/t1d-err-obs-overhead/test_run.py",
-      "source_bytes": 14951,
-      "source_sha256": "56dec0686cd958b533045007bd62d20079a94f99a656c2806905acc7d1da8982",
-      "destination_sha256": "56dec0686cd958b533045007bd62d20079a94f99a656c2806905acc7d1da8982",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b13_compiler_lsp/README.md",
-      "destination": "workloads/t0c-compiler-lsp/README.md",
-      "source_bytes": 5920,
-      "source_sha256": "624c16e8a9d524a3a2857b4cf81956d4aced69f15dc18129f5a7323859e349b1",
-      "destination_sha256": "56aaf97c118e7d8c356368bf793f5d71938a5a0da362d6ed687c3830890aee60",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b13_compiler_lsp/lsp_bench.mjs",
-      "destination": "workloads/t0c-compiler-lsp/lsp_bench.mjs",
-      "source_bytes": 19862,
-      "source_sha256": "670e9432a002f5ce6c3102c264c8ba344d07518717335babf7811191fb8700f8",
-      "destination_sha256": "fa74a8bb94a6526585f7b490d971afd36d4f3da06dff2b15590ee1726b2ec5d7",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b13_compiler_lsp/run.py",
-      "destination": "workloads/t0c-compiler-lsp/run.py",
-      "source_bytes": 45269,
-      "source_sha256": "b6f8179ebe1b8dde683a3c39c0bbfab0ea090f2287b2dbcdb7ef12d5c797c8d5",
-      "destination_sha256": "253b806b69d5c4c22c9382dffd9fdb1ae8629142bb2fc9637c3e056ebba52b45",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b13_compiler_lsp/test_run.py",
-      "destination": "workloads/t0c-compiler-lsp/test_run.py",
-      "source_bytes": 21867,
-      "source_sha256": "3a8523d2921b5b0936fac4f5a702cd7407bbb1d7374325a9ef043143d1f5c9c4",
-      "destination_sha256": "91a249b74ee30ec01b7e28167195e2e5e266ef482dd87ddb822d8496c558b55f",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/README.md",
-      "destination": "workloads/t3-c250k-fanout/README.md",
-      "source_bytes": 5343,
-      "source_sha256": "f5b687526d328a428c755fce4c10d7460fe95cb1a87087a04beed69e56150821",
-      "destination_sha256": "763b645985fd38c6f66e92b2b595892fc14d37f1a378af156c910c27c1b3c7b4",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/c/server.c",
-      "destination": "workloads/t3-c250k-fanout/c/server.c",
-      "source_bytes": 6466,
-      "source_sha256": "de995d97b91335f2949711fe50e85bde3ad6c44594b29dc12fdb94872a24ee65",
-      "destination_sha256": "de995d97b91335f2949711fe50e85bde3ad6c44594b29dc12fdb94872a24ee65",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/c/spawn.c",
-      "destination": "workloads/t3-c250k-fanout/c/spawn.c",
-      "source_bytes": 3893,
-      "source_sha256": "494a9bf4c50fd8c93e61c3503a82724863fc1b9632abc677134ce7f91a9a9561",
-      "destination_sha256": "494a9bf4c50fd8c93e61c3503a82724863fc1b9632abc677134ce7f91a9a9561",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/go/server.go",
-      "destination": "workloads/t3-c250k-fanout/go/server.go",
-      "source_bytes": 1083,
-      "source_sha256": "5f5269ed4edad811c0c55c6de1d0a08ae3c46008a9b3378dbd80d72e2ce379c2",
-      "destination_sha256": "5f5269ed4edad811c0c55c6de1d0a08ae3c46008a9b3378dbd80d72e2ce379c2",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/go/spawn.go",
-      "destination": "workloads/t3-c250k-fanout/go/spawn.go",
-      "source_bytes": 1022,
-      "source_sha256": "d3d1af30b0d10feebe6615b8d62d257f6894e39fc2d0fbdd73873650d0b1ff54",
-      "destination_sha256": "d3d1af30b0d10feebe6615b8d62d257f6894e39fc2d0fbdd73873650d0b1ff54",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/keel/server.keel",
-      "destination": "workloads/t3-c250k-fanout/kova/server.kova",
-      "source_bytes": 2273,
-      "source_sha256": "ed71570e8872ad2eababd37c41e7fc53010dae11c9d222a9637be9c99f1c096b",
-      "destination_sha256": "79d63be41da493ddb423aab96093148826c617bd7aac79a2b3844f69b42a4a70",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/keel/spawn.keel",
-      "destination": "workloads/t3-c250k-fanout/kova/spawn.kova",
-      "source_bytes": 2059,
-      "source_sha256": "657b520b17f7f37d1127ed854f0f259746c7985715f6e62066d1148dda84547e",
-      "destination_sha256": "c189544dd2341894bd4c2c917c138997a3ce67dac0de71d714fc86b61d517f00",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/loadgen.go",
-      "destination": "workloads/t3-c250k-fanout/loadgen.go",
-      "source_bytes": 8968,
-      "source_sha256": "d1dba9aee0dac03f336428457879d4a1902fa2a10994c94d0ccafa42ea7be4ba",
-      "destination_sha256": "d1dba9aee0dac03f336428457879d4a1902fa2a10994c94d0ccafa42ea7be4ba",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/run.py",
-      "destination": "workloads/t3-c250k-fanout/run.py",
-      "source_bytes": 26690,
-      "source_sha256": "df94474941c3ecf3665e82d4329bdca957c7223a0e358195f1a9e6dab840838e",
-      "destination_sha256": "35cc91daf9205782d05fa79030934488a895455fb99f6a270b675fdc1950433d",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/rust/server.rs",
-      "destination": "workloads/t3-c250k-fanout/rust/server.rs",
-      "source_bytes": 8836,
-      "source_sha256": "a65a0df484f4370dd7931e39a0aa5933aa9cb35b9d5b3ca0e5fbb34bb4e22482",
-      "destination_sha256": "a65a0df484f4370dd7931e39a0aa5933aa9cb35b9d5b3ca0e5fbb34bb4e22482",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/rust/spawn.rs",
-      "destination": "workloads/t3-c250k-fanout/rust/spawn.rs",
-      "source_bytes": 2096,
-      "source_sha256": "77fa453aa67b22c016be52452977d24665632da9852ad3bdb884f2abd174f75d",
-      "destination_sha256": "77fa453aa67b22c016be52452977d24665632da9852ad3bdb884f2abd174f75d",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/b8_c10k_io/test_run.py",
-      "destination": "workloads/t3-c250k-fanout/test_run.py",
-      "source_bytes": 10403,
-      "source_sha256": "ef105f8b4510ad144671451015fc4dcc4c0220e7eb4e08006e90af3a25d9ee61",
-      "destination_sha256": "d997e5a1fccafd60add822042d21a60b8f8a474d684be4581f34dc6115f78766",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/README.md",
-      "destination": "workloads/_archive/core-cross-lang/README.md",
-      "source_bytes": 7241,
-      "source_sha256": "94864dd16b494a6659577a5d9e5b5b0d2caf8f6543ff62c4ad291b45165df508",
-      "destination_sha256": "00b3464f904ffd57f378a04cf47ff41848460b7a160405b705b51603ccaf3958",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/b3_http_api/api.keel",
-      "destination": "workloads/t3-http-gateway/api.kova",
-      "source_bytes": 959,
-      "source_sha256": "ab97438ff8f6263737e1c599d74645afcf3a0cfc3be78cd4c4b306e58bd8736d",
-      "destination_sha256": "b9387f4e26567998367f38504cf13fad2d4f365469808e9ef57e317b776cfc65",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/b3_http_api/legacy.keel",
-      "destination": "workloads/t3-http-gateway/legacy.kova",
-      "source_bytes": 3398,
-      "source_sha256": "2da2ab858f85de519750683df842929f001d31aef6cdff5acff8117d236b07b5",
-      "destination_sha256": "574128bbb8b069274cc1b110e979c04a11b6ccb0806d0b02181a18daf77f7367",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/b3_http_api/main.c",
-      "destination": "workloads/t3-http-gateway/main.c",
-      "source_bytes": 5889,
-      "source_sha256": "05c8f556a52ab4b91474c40998f4e64ea600ac754c5f51105cb0f131245ded28",
-      "destination_sha256": "05c8f556a52ab4b91474c40998f4e64ea600ac754c5f51105cb0f131245ded28",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/b3_http_api/main.go",
-      "destination": "workloads/t3-http-gateway/main.go",
-      "source_bytes": 1101,
-      "source_sha256": "b2bfbd0c3642471b3f638371ddfbc187893cfbc77721d63a89f85387504e7104",
-      "destination_sha256": "b2bfbd0c3642471b3f638371ddfbc187893cfbc77721d63a89f85387504e7104",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/b3_http_api/main.rs",
-      "destination": "workloads/t3-http-gateway/main.rs",
-      "source_bytes": 4700,
-      "source_sha256": "0664fd29e5d696995da4883c6b5447070017b09aae7c31c361ea894ca11bc559",
-      "destination_sha256": "0664fd29e5d696995da4883c6b5447070017b09aae7c31c361ea894ca11bc559",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/b3_http_api/native.keel",
-      "destination": "workloads/t3-http-gateway/native.kova",
-      "source_bytes": 1122,
-      "source_sha256": "ffd12b010889734a5b6eaf629b5f8c06c8f85a30a8c67430eb2a9fdcd3164ce2",
-      "destination_sha256": "9a33aaff50cf888fa5204f7364221da482532da01d49022eef9593107348ca0b",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.c",
-      "destination": "workloads/t1b-dispatch-err/main.c",
-      "source_bytes": 2373,
-      "source_sha256": "4a863f9e6f3daddc94c9340d4bd71ebc965a7264234f3b22e9a845f5ec9565fe",
-      "destination_sha256": "4a863f9e6f3daddc94c9340d4bd71ebc965a7264234f3b22e9a845f5ec9565fe",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.go",
-      "destination": "workloads/t1b-dispatch-err/main.go",
-      "source_bytes": 2120,
-      "source_sha256": "ad706d2d1ee2acb073830bdbbc7dc848e2e170e8aa6fec743625996e8161027b",
-      "destination_sha256": "ad706d2d1ee2acb073830bdbbc7dc848e2e170e8aa6fec743625996e8161027b",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.keel",
-      "destination": "workloads/t1b-dispatch-err/main.kova",
-      "source_bytes": 3366,
-      "source_sha256": "cd49ca8d0540ae7345fed38b8c9a2e0ab3837dfb2e2ea744dccd0544cd9232a5",
-      "destination_sha256": "5530d265a7c0eac66d316183d04285c1708b06ad8d61c1f612ffdecc62884e97",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.rs",
-      "destination": "workloads/t1b-dispatch-err/main.rs",
-      "source_bytes": 2268,
-      "source_sha256": "ef9b2970850c101f19faba6d5f70dcec6853b6063f3e874dcf1b5e240684794d",
-      "destination_sha256": "ef9b2970850c101f19faba6d5f70dcec6853b6063f3e874dcf1b5e240684794d",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/loadgen.go",
-      "destination": "workloads/t3-http-gateway/loadgen.go",
-      "source_bytes": 5653,
-      "source_sha256": "958119dcd358bb37fbd4793c99560ccd3fd73ea2d8167b53167dafc473fa5c05",
-      "destination_sha256": "958119dcd358bb37fbd4793c99560ccd3fd73ea2d8167b53167dafc473fa5c05",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/order/order.go",
-      "destination": "workloads/_archive/core-cross-lang/order/order.go",
-      "source_bytes": 1519,
-      "source_sha256": "f9f504376994306c36459ba91a179451668b8a9aee531f07010e61acf8e460f2",
-      "destination_sha256": "f9f504376994306c36459ba91a179451668b8a9aee531f07010e61acf8e460f2",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/order/order.h",
-      "destination": "workloads/_archive/core-cross-lang/order/order.h",
-      "source_bytes": 1765,
-      "source_sha256": "52b5b9bebd986893d5e051adbfc323a47b92d47a4f0d5dea305df713daaefa6f",
-      "destination_sha256": "52b5b9bebd986893d5e051adbfc323a47b92d47a4f0d5dea305df713daaefa6f",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/order/order.keel",
-      "destination": "workloads/_archive/core-cross-lang/order/order.kova",
-      "source_bytes": 2786,
-      "source_sha256": "eb3c589d527db9d76ccc24afbe0647d57dac1df6ecb3b0abd4493f081edc244f",
-      "destination_sha256": "aeacb8e5743658ec45b2671ac1f501ca691734c6105391b0c1ffb58be3205365",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/order/order.rs",
-      "destination": "workloads/_archive/core-cross-lang/order/order.rs",
-      "source_bytes": 1616,
-      "source_sha256": "f1fb9613fe114dc58814adda988d7831cfb7f54c2f346c2fbd738fceb0a96245",
-      "destination_sha256": "f1fb9613fe114dc58814adda988d7831cfb7f54c2f346c2fbd738fceb0a96245",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/results.json",
-      "destination": "workloads/_archive/core-cross-lang/results.json",
-      "source_bytes": 67085,
-      "source_sha256": "f2f87be250a2c59d9da9fb32e006995d4db3612a139b8f283b534b21ad1de607",
-      "destination_sha256": "b44f6a3c8f544fe8aed7d40ba34ffb222f7546bf3bf089fee33e3bd70f304c9b",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/results.md",
-      "destination": "workloads/_archive/core-cross-lang/results.md",
-      "source_bytes": 26142,
-      "source_sha256": "2237341b44078ee4dac56e96b366fffc62590a94154eefb21c56902db662e23d",
-      "destination_sha256": "7d5a0dba5dd309777022430ffe2ad2dafa3a28698b741eb78859773854d74319",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/run_all.py",
-      "destination": "workloads/_archive/core-cross-lang/run_all.py",
-      "source_bytes": 35502,
-      "source_sha256": "c8f746f0ff17670e3fcebaa6e8b41455204739e4065dc614372deeb05b8634de",
-      "destination_sha256": "cadad5893e1db929e70d1652cdb590f2cba90504d887f8c39b4f5f836fd99b11",
-      "adapted": true
-    },
-    {
-      "source": "benchmarks/cross_lang/run_all.sh",
-      "destination": "workloads/_archive/core-cross-lang/run_all.sh",
-      "source_bytes": 141,
-      "source_sha256": "9e26c912d57b56038600b686fb4237ff5c3382270b4b5d23f46a05bc52ec1577",
-      "destination_sha256": "9e26c912d57b56038600b686fb4237ff5c3382270b4b5d23f46a05bc52ec1577",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/cross_lang/test_run_all.py",
-      "destination": "workloads/_archive/core-cross-lang/test_run_all.py",
-      "source_bytes": 4458,
-      "source_sha256": "7afbadb0fc90e7024f575cc230602373afc294dd0aa6149e34ca2e004e07086b",
-      "destination_sha256": "7afbadb0fc90e7024f575cc230602373afc294dd0aa6149e34ca2e004e07086b",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/run_all_suites.py",
-      "destination": "workloads/_archive/core-b-series/run_all_suites.py",
-      "source_bytes": 11631,
-      "source_sha256": "e47873dc681f8aa8d31e1e96c5a8439f9cdf5eb3c88cef2a1e735d1b8e043c66",
-      "destination_sha256": "e47873dc681f8aa8d31e1e96c5a8439f9cdf5eb3c88cef2a1e735d1b8e043c66",
-      "adapted": false
-    },
-    {
-      "source": "benchmarks/test_run_all_suites.py",
-      "destination": "workloads/_archive/core-b-series/test_run_all_suites.py",
-      "source_bytes": 11724,
-      "source_sha256": "0a4ef8228f8e3d9e65cdc28cede9f897761ef3316b6cf2ae6d45ae18dc5a57d8",
-      "destination_sha256": "0a4ef8228f8e3d9e65cdc28cede9f897761ef3316b6cf2ae6d45ae18dc5a57d8",
-      "adapted": false
-    }
-  ],
-  "already_present": [
-    {
-      "source": "benchmarks/b10_monorepo_incremental/README.md",
-      "destination": "workloads/t0b-incremental-matrix/",
-      "rationale": "T0-B incremental matrix successor exists."
-    },
-    {
-      "source": "benchmarks/b10_monorepo_incremental/generators.py",
-      "destination": "workloads/t0b-incremental-matrix/",
-      "rationale": "T0-B incremental matrix successor exists."
-    },
-    {
-      "source": "benchmarks/b10_monorepo_incremental/run.py",
-      "destination": "workloads/t0b-incremental-matrix/",
-      "rationale": "T0-B incremental matrix successor exists."
-    },
-    {
-      "source": "benchmarks/b10_monorepo_incremental/test_run.py",
-      "destination": "workloads/t0b-incremental-matrix/",
-      "rationale": "T0-B incremental matrix successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/README.md",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/host_v8.mjs",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/js/compute.mjs",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/keel/compute.keel",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/keel/minimal.keel",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/run.py",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/rust/compute.rs",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/rust/minimal.rs",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b11_wasm_runtime/test_run.py",
-      "destination": "workloads/t2b-wasm-runtime/",
-      "rationale": "T2-B Wasm runtime successor exists."
-    },
-    {
-      "source": "benchmarks/b7_json_string_cow/README.md",
-      "destination": "workloads/t1c-json-text/",
-      "rationale": "T1-C JSON/text successor exists."
-    },
-    {
-      "source": "benchmarks/b7_json_string_cow/c/main.c",
-      "destination": "workloads/t1c-json-text/",
-      "rationale": "T1-C JSON/text successor exists."
-    },
-    {
-      "source": "benchmarks/b7_json_string_cow/go/main.go",
-      "destination": "workloads/t1c-json-text/",
-      "rationale": "T1-C JSON/text successor exists."
-    },
-    {
-      "source": "benchmarks/b7_json_string_cow/keel/main.keel",
-      "destination": "workloads/t1c-json-text/",
-      "rationale": "T1-C JSON/text successor exists."
-    },
-    {
-      "source": "benchmarks/b7_json_string_cow/run.py",
-      "destination": "workloads/t1c-json-text/",
-      "rationale": "T1-C JSON/text successor exists."
-    },
-    {
-      "source": "benchmarks/b7_json_string_cow/rust/main.rs",
-      "destination": "workloads/t1c-json-text/",
-      "rationale": "T1-C JSON/text successor exists."
-    },
-    {
-      "source": "benchmarks/b7_json_string_cow/test_run.py",
-      "destination": "workloads/t1c-json-text/",
-      "rationale": "T1-C JSON/text successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b1_concurrency/main.c",
-      "destination": "workloads/t2a-concurrency/",
-      "rationale": "T2-A concurrency successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b1_concurrency/main.go",
-      "destination": "workloads/t2a-concurrency/",
-      "rationale": "T2-A concurrency successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b1_concurrency/main.keel",
-      "destination": "workloads/t2a-concurrency/",
-      "rationale": "T2-A concurrency successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b1_concurrency/main.rs",
-      "destination": "workloads/t2a-concurrency/",
-      "rationale": "T2-A concurrency successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.go",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.h",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.keel",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/heap.rs",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.c",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.go",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.keel",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b2_gc_tail_latency/main.rs",
-      "destination": "workloads/t1a-modal-alloc/",
-      "rationale": "T1-A modal/allocation successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.go",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.h",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.keel",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/cpu.rs",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/main.c",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/main.go",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/main.keel",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b4_cpu_compute/main.rs",
-      "destination": "workloads/t1b-compute-crypto/",
-      "rationale": "T1-B compute/crypto successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b6_ergonomics/main.c",
-      "destination": "workloads/t0-compiler-build/",
-      "rationale": "T0 compiler-build successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b6_ergonomics/main.go",
-      "destination": "workloads/t0-compiler-build/",
-      "rationale": "T0 compiler-build successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b6_ergonomics/main.keel",
-      "destination": "workloads/t0-compiler-build/",
-      "rationale": "T0 compiler-build successor exists."
-    },
-    {
-      "source": "benchmarks/cross_lang/b6_ergonomics/main.rs",
-      "destination": "workloads/t0-compiler-build/",
-      "rationale": "T0 compiler-build successor exists."
-    }
-  ],
   "deferred_to_ui": [
     {
-      "source": "benchmarks/b9_ui_ssr_web/README.md",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/README.md",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/README.md"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/browser/cdp_bench.mjs",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/browser/cdp_bench.mjs",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/browser/cdp_bench.mjs"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/browser/handler.keel",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/browser/handler.keel",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/browser/handler.keel"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/browser/page.mjs",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/browser/page.mjs",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/browser/page.mjs"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/browser/page_rehydrate.html",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/browser/page_rehydrate.html",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/browser/page_rehydrate.html"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/browser/page_resume.html",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/browser/page_resume.html",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/browser/page_resume.html"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/fast_refresh/fr_bench.py",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/fast_refresh/fr_bench.py",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/fast_refresh/fr_bench.py"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/fast_refresh/node_hmr_baseline.mjs",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/fast_refresh/node_hmr_baseline.mjs",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/fast_refresh/node_hmr_baseline.mjs"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/run.py",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/run.py",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/run.py"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/ssr/go_ssr.go",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/ssr/go_ssr.go",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/ssr/go_ssr.go"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/ssr/keel_ssr_bench.cpp",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/ssr/keel_ssr_bench.cpp",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/ssr/keel_ssr_bench.cpp"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/ssr/node_ssr.mjs",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/ssr/node_ssr.mjs",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/ssr/node_ssr.mjs"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/ssr/rust_ssr.rs",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/ssr/rust_ssr.rs",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/ssr/rust_ssr.rs"
     },
     {
-      "source": "benchmarks/b9_ui_ssr_web/test_run.py",
       "destination": "keel-ui/benchmarks/archive/b9_ui_ssr_web/test_run.py",
-      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark."
+      "rationale": "B9 was retired from core; the UI repository already owns the live B9 benchmark.",
+      "source": "benchmarks/b9_ui_ssr_web/test_run.py"
     },
     {
-      "source": "benchmarks/web_e1/README.md",
       "destination": "keel-ui/benchmarks/web_e1/README.md",
-      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces."
+      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces.",
+      "source": "benchmarks/web_e1/README.md"
     },
     {
-      "source": "benchmarks/web_e1/budgets.v1.json",
       "destination": "keel-ui/benchmarks/web_e1/budgets.v1.json",
-      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces."
+      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces.",
+      "source": "benchmarks/web_e1/budgets.v1.json"
     },
     {
-      "source": "benchmarks/web_e1/fixtures/four_fixtures_spec.kova",
       "destination": "keel-ui/benchmarks/web_e1/fixtures/four_fixtures_spec.kova",
-      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces."
+      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces.",
+      "source": "benchmarks/web_e1/fixtures/four_fixtures_spec.kova"
     },
     {
-      "source": "benchmarks/web_e1/run_e1_baseline.py",
       "destination": "keel-ui/benchmarks/web_e1/run_e1_baseline.py",
-      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces."
+      "rationale": "E1 spans SSR/SPA/Wasm browser budgets and depends on UI-owned Web runtime surfaces.",
+      "source": "benchmarks/web_e1/run_e1_baseline.py"
     }
   ],
+  "destination_base": "db898612f9d59140cf7f9647fbce867fe0d32494",
+  "destination_repository": "kova-pl/benchmarks",
   "keep_in_core_smoke": [
     {
-      "source": "benchmarks/README.md",
-      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references."
+      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references.",
+      "source": "benchmarks/README.md"
     },
     {
-      "source": "benchmarks/bench_keel.keel",
-      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references."
+      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references.",
+      "source": "benchmarks/bench_keel.keel"
     },
     {
-      "source": "benchmarks/compute_codegen.keel",
-      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references."
+      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references.",
+      "source": "benchmarks/compute_codegen.keel"
     },
     {
-      "source": "benchmarks/run_benchmarks.sh",
-      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references."
+      "rationale": "Compiler/stdlib smoke or codegen probe with existing core build/parity references.",
+      "source": "benchmarks/run_benchmarks.sh"
+    }
+  ],
+  "migrated": [
+    {
+      "adapted": true,
+      "destination": "workloads/t1d-err-obs-overhead/README.md",
+      "destination_sha256": "b51ff0fba6de7be84644869a2cd1429089eb67d64fcd41a1f018c7786b67bb20",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/README.md",
+      "source_bytes": 8228,
+      "source_sha256": "8db21ec2f163d0bff7ae43fb1bbcb3e4d089af81c49bc56b61d438d639892b07"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1d-err-obs-overhead/err_path/main.go",
+      "destination_sha256": "6ac00cadabccf78748a6f4ed82d80c5415bbf12eb94458afdd07ffed0da27e3a",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/err_path/main.go",
+      "source_bytes": 1328,
+      "source_sha256": "6ac00cadabccf78748a6f4ed82d80c5415bbf12eb94458afdd07ffed0da27e3a"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t1d-err-obs-overhead/err_path/main.kova",
+      "destination_sha256": "739129df9f4b6e51e7d165827f9f9fc5a56da84b8d7ff2a7d747efcf4e2734d8",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/err_path/main.keel",
+      "source_bytes": 2398,
+      "source_sha256": "26c6bcc1ff12b7aa382390c4109e7c0206d07e0a76c0495f33bbcbcb2b2f54a0"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1d-err-obs-overhead/err_path/main.rs",
+      "destination_sha256": "1d39b4b319af0570d7a15589afbef654dcb54e873ba910faccc5c8d6f5f8cab0",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/err_path/main.rs",
+      "source_bytes": 1610,
+      "source_sha256": "1d39b4b319af0570d7a15589afbef654dcb54e873ba910faccc5c8d6f5f8cab0"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1d-err-obs-overhead/err_path/main_exceptions.cpp",
+      "destination_sha256": "a3af1fcc9f916514d9671b84721a0d3d63860b98ffc55333f2af37f45c112128",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/err_path/main_exceptions.cpp",
+      "source_bytes": 2083,
+      "source_sha256": "a3af1fcc9f916514d9671b84721a0d3d63860b98ffc55333f2af37f45c112128"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1d-err-obs-overhead/err_path/main_expected.cpp",
+      "destination_sha256": "d3c41bb91acc27ee1c9f70de64c9de3446a776e0b99b22ae6048313481139b96",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/err_path/main_expected.cpp",
+      "source_bytes": 2256,
+      "source_sha256": "d3c41bb91acc27ee1c9f70de64c9de3446a776e0b99b22ae6048313481139b96"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1d-err-obs-overhead/obs_overhead/loadgen.go",
+      "destination_sha256": "318f71f28fb981910cd5286d0093e8a158b5cee0e442c00451755942c3f2ac60",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/obs_overhead/loadgen.go",
+      "source_bytes": 5717,
+      "source_sha256": "318f71f28fb981910cd5286d0093e8a158b5cee0e442c00451755942c3f2ac60"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1d-err-obs-overhead/obs_overhead/obs_bridge.c",
+      "destination_sha256": "d31c784d352bbf9e64b1b6a3720169dc0b6336517e0144d303ed6f131c4b1660",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/obs_overhead/obs_bridge.c",
+      "source_bytes": 3849,
+      "source_sha256": "d31c784d352bbf9e64b1b6a3720169dc0b6336517e0144d303ed6f131c4b1660"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t1d-err-obs-overhead/obs_overhead/server.kova",
+      "destination_sha256": "144756724a4b5542f028f845d44fb3b14d61d77eb36502fcaf479f5fc71963e7",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/obs_overhead/server.keel",
+      "source_bytes": 5509,
+      "source_sha256": "e90e7c5d231ebd0d1463ee511a157441841074fc963882d84585fd70e2f51f9e"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t1d-err-obs-overhead/run.py",
+      "destination_sha256": "08704a22140788aa9aeb646b70fc8e746ad66a47d40e8814f78255d5d7dc4212",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/run.py",
+      "source_bytes": 62598,
+      "source_sha256": "dd84b87a2dc2d296e8207cfd371fc9db548a405c00f63997196c9eb183818b9b"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t1d-err-obs-overhead/test_run.py",
+      "destination_sha256": "95f3f2fe728710951ac6a6fc4218577b21f77fd9885a547b35f148a0fd336610",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b12_err_obs_overhead/test_run.py",
+      "source_bytes": 14951,
+      "source_sha256": "56dec0686cd958b533045007bd62d20079a94f99a656c2806905acc7d1da8982"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t0c-compiler-lsp/README.md",
+      "destination_sha256": "56aaf97c118e7d8c356368bf793f5d71938a5a0da362d6ed687c3830890aee60",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b13_compiler_lsp/README.md",
+      "source_bytes": 5920,
+      "source_sha256": "624c16e8a9d524a3a2857b4cf81956d4aced69f15dc18129f5a7323859e349b1"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t0c-compiler-lsp/lsp_bench.mjs",
+      "destination_sha256": "fa74a8bb94a6526585f7b490d971afd36d4f3da06dff2b15590ee1726b2ec5d7",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b13_compiler_lsp/lsp_bench.mjs",
+      "source_bytes": 19862,
+      "source_sha256": "670e9432a002f5ce6c3102c264c8ba344d07518717335babf7811191fb8700f8"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t0c-compiler-lsp/run.py",
+      "destination_sha256": "253b806b69d5c4c22c9382dffd9fdb1ae8629142bb2fc9637c3e056ebba52b45",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b13_compiler_lsp/run.py",
+      "source_bytes": 45269,
+      "source_sha256": "b6f8179ebe1b8dde683a3c39c0bbfab0ea090f2287b2dbcdb7ef12d5c797c8d5"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t0c-compiler-lsp/test_run.py",
+      "destination_sha256": "91a249b74ee30ec01b7e28167195e2e5e266ef482dd87ddb822d8496c558b55f",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b13_compiler_lsp/test_run.py",
+      "source_bytes": 21867,
+      "source_sha256": "3a8523d2921b5b0936fac4f5a702cd7407bbb1d7374325a9ef043143d1f5c9c4"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-c250k-fanout/README.md",
+      "destination_sha256": "763b645985fd38c6f66e92b2b595892fc14d37f1a378af156c910c27c1b3c7b4",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/README.md",
+      "source_bytes": 5343,
+      "source_sha256": "f5b687526d328a428c755fce4c10d7460fe95cb1a87087a04beed69e56150821"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-c250k-fanout/c/server.c",
+      "destination_sha256": "de995d97b91335f2949711fe50e85bde3ad6c44594b29dc12fdb94872a24ee65",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/c/server.c",
+      "source_bytes": 6466,
+      "source_sha256": "de995d97b91335f2949711fe50e85bde3ad6c44594b29dc12fdb94872a24ee65"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-c250k-fanout/c/spawn.c",
+      "destination_sha256": "494a9bf4c50fd8c93e61c3503a82724863fc1b9632abc677134ce7f91a9a9561",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/c/spawn.c",
+      "source_bytes": 3893,
+      "source_sha256": "494a9bf4c50fd8c93e61c3503a82724863fc1b9632abc677134ce7f91a9a9561"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-c250k-fanout/go/server.go",
+      "destination_sha256": "5f5269ed4edad811c0c55c6de1d0a08ae3c46008a9b3378dbd80d72e2ce379c2",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/go/server.go",
+      "source_bytes": 1083,
+      "source_sha256": "5f5269ed4edad811c0c55c6de1d0a08ae3c46008a9b3378dbd80d72e2ce379c2"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-c250k-fanout/go/spawn.go",
+      "destination_sha256": "d3d1af30b0d10feebe6615b8d62d257f6894e39fc2d0fbdd73873650d0b1ff54",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/go/spawn.go",
+      "source_bytes": 1022,
+      "source_sha256": "d3d1af30b0d10feebe6615b8d62d257f6894e39fc2d0fbdd73873650d0b1ff54"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-c250k-fanout/kova/server.kova",
+      "destination_sha256": "79d63be41da493ddb423aab96093148826c617bd7aac79a2b3844f69b42a4a70",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/keel/server.keel",
+      "source_bytes": 2273,
+      "source_sha256": "ed71570e8872ad2eababd37c41e7fc53010dae11c9d222a9637be9c99f1c096b"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-c250k-fanout/kova/spawn.kova",
+      "destination_sha256": "c189544dd2341894bd4c2c917c138997a3ce67dac0de71d714fc86b61d517f00",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/keel/spawn.keel",
+      "source_bytes": 2059,
+      "source_sha256": "657b520b17f7f37d1127ed854f0f259746c7985715f6e62066d1148dda84547e"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-c250k-fanout/loadgen.go",
+      "destination_sha256": "d1dba9aee0dac03f336428457879d4a1902fa2a10994c94d0ccafa42ea7be4ba",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/loadgen.go",
+      "source_bytes": 8968,
+      "source_sha256": "d1dba9aee0dac03f336428457879d4a1902fa2a10994c94d0ccafa42ea7be4ba"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-c250k-fanout/run.py",
+      "destination_sha256": "35cc91daf9205782d05fa79030934488a895455fb99f6a270b675fdc1950433d",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/run.py",
+      "source_bytes": 26690,
+      "source_sha256": "df94474941c3ecf3665e82d4329bdca957c7223a0e358195f1a9e6dab840838e"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-c250k-fanout/rust/server.rs",
+      "destination_sha256": "a65a0df484f4370dd7931e39a0aa5933aa9cb35b9d5b3ca0e5fbb34bb4e22482",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/rust/server.rs",
+      "source_bytes": 8836,
+      "source_sha256": "a65a0df484f4370dd7931e39a0aa5933aa9cb35b9d5b3ca0e5fbb34bb4e22482"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-c250k-fanout/rust/spawn.rs",
+      "destination_sha256": "77fa453aa67b22c016be52452977d24665632da9852ad3bdb884f2abd174f75d",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/rust/spawn.rs",
+      "source_bytes": 2096,
+      "source_sha256": "77fa453aa67b22c016be52452977d24665632da9852ad3bdb884f2abd174f75d"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-c250k-fanout/test_run.py",
+      "destination_sha256": "d997e5a1fccafd60add822042d21a60b8f8a474d684be4581f34dc6115f78766",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/b8_c10k_io/test_run.py",
+      "source_bytes": 10403,
+      "source_sha256": "ef105f8b4510ad144671451015fc4dcc4c0220e7eb4e08006e90af3a25d9ee61"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/_archive/core-cross-lang/README.md",
+      "destination_sha256": "00b3464f904ffd57f378a04cf47ff41848460b7a160405b705b51603ccaf3958",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/cross_lang/README.md",
+      "source_bytes": 7241,
+      "source_sha256": "94864dd16b494a6659577a5d9e5b5b0d2caf8f6543ff62c4ad291b45165df508"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-http-gateway/api.kova",
+      "destination_sha256": "b9387f4e26567998367f38504cf13fad2d4f365469808e9ef57e317b776cfc65",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b3_http_api/api.keel",
+      "source_bytes": 959,
+      "source_sha256": "ab97438ff8f6263737e1c599d74645afcf3a0cfc3be78cd4c4b306e58bd8736d"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-http-gateway/legacy.kova",
+      "destination_sha256": "574128bbb8b069274cc1b110e979c04a11b6ccb0806d0b02181a18daf77f7367",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b3_http_api/legacy.keel",
+      "source_bytes": 3398,
+      "source_sha256": "2da2ab858f85de519750683df842929f001d31aef6cdff5acff8117d236b07b5"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-http-gateway/main.c",
+      "destination_sha256": "05c8f556a52ab4b91474c40998f4e64ea600ac754c5f51105cb0f131245ded28",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b3_http_api/main.c",
+      "source_bytes": 5889,
+      "source_sha256": "05c8f556a52ab4b91474c40998f4e64ea600ac754c5f51105cb0f131245ded28"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-http-gateway/main.go",
+      "destination_sha256": "b2bfbd0c3642471b3f638371ddfbc187893cfbc77721d63a89f85387504e7104",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b3_http_api/main.go",
+      "source_bytes": 1101,
+      "source_sha256": "b2bfbd0c3642471b3f638371ddfbc187893cfbc77721d63a89f85387504e7104"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-http-gateway/main.rs",
+      "destination_sha256": "0664fd29e5d696995da4883c6b5447070017b09aae7c31c361ea894ca11bc559",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b3_http_api/main.rs",
+      "source_bytes": 4700,
+      "source_sha256": "0664fd29e5d696995da4883c6b5447070017b09aae7c31c361ea894ca11bc559"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-http-gateway/native.kova",
+      "destination_sha256": "9a33aaff50cf888fa5204f7364221da482532da01d49022eef9593107348ca0b",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b3_http_api/native.keel",
+      "source_bytes": 1122,
+      "source_sha256": "ffd12b010889734a5b6eaf629b5f8c06c8f85a30a8c67430eb2a9fdcd3164ce2"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1b-dispatch-err/main.c",
+      "destination_sha256": "4a863f9e6f3daddc94c9340d4bd71ebc965a7264234f3b22e9a845f5ec9565fe",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.c",
+      "source_bytes": 2373,
+      "source_sha256": "4a863f9e6f3daddc94c9340d4bd71ebc965a7264234f3b22e9a845f5ec9565fe"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1b-dispatch-err/main.go",
+      "destination_sha256": "ad706d2d1ee2acb073830bdbbc7dc848e2e170e8aa6fec743625996e8161027b",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.go",
+      "source_bytes": 2120,
+      "source_sha256": "ad706d2d1ee2acb073830bdbbc7dc848e2e170e8aa6fec743625996e8161027b"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t1b-dispatch-err/main.kova",
+      "destination_sha256": "5530d265a7c0eac66d316183d04285c1708b06ad8d61c1f612ffdecc62884e97",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.keel",
+      "source_bytes": 3366,
+      "source_sha256": "cd49ca8d0540ae7345fed38b8c9a2e0ab3837dfb2e2ea744dccd0544cd9232a5"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t1b-dispatch-err/main.rs",
+      "destination_sha256": "ef9b2970850c101f19faba6d5f70dcec6853b6063f3e874dcf1b5e240684794d",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/b5_dispatch_gen/main.rs",
+      "source_bytes": 2268,
+      "source_sha256": "ef9b2970850c101f19faba6d5f70dcec6853b6063f3e874dcf1b5e240684794d"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-http-gateway/loadgen.go",
+      "destination_sha256": "958119dcd358bb37fbd4793c99560ccd3fd73ea2d8167b53167dafc473fa5c05",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/loadgen.go",
+      "source_bytes": 5653,
+      "source_sha256": "958119dcd358bb37fbd4793c99560ccd3fd73ea2d8167b53167dafc473fa5c05"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-http-gateway/order/order.go",
+      "destination_sha256": "f9f504376994306c36459ba91a179451668b8a9aee531f07010e61acf8e460f2",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/order/order.go",
+      "source_bytes": 1519,
+      "source_sha256": "f9f504376994306c36459ba91a179451668b8a9aee531f07010e61acf8e460f2"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-http-gateway/order/order.h",
+      "destination_sha256": "52b5b9bebd986893d5e051adbfc323a47b92d47a4f0d5dea305df713daaefa6f",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/order/order.h",
+      "source_bytes": 1765,
+      "source_sha256": "52b5b9bebd986893d5e051adbfc323a47b92d47a4f0d5dea305df713daaefa6f"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/t3-http-gateway/order/order.kova",
+      "destination_sha256": "aeacb8e5743658ec45b2671ac1f501ca691734c6105391b0c1ffb58be3205365",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/order/order.keel",
+      "source_bytes": 2786,
+      "source_sha256": "eb3c589d527db9d76ccc24afbe0647d57dac1df6ecb3b0abd4493f081edc244f"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/t3-http-gateway/order/order.rs",
+      "destination_sha256": "f1fb9613fe114dc58814adda988d7831cfb7f54c2f346c2fbd738fceb0a96245",
+      "retired_in_kov_1423": false,
+      "source": "benchmarks/cross_lang/order/order.rs",
+      "source_bytes": 1616,
+      "source_sha256": "f1fb9613fe114dc58814adda988d7831cfb7f54c2f346c2fbd738fceb0a96245"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/_archive/core-cross-lang/results.json",
+      "destination_sha256": "b44f6a3c8f544fe8aed7d40ba34ffb222f7546bf3bf089fee33e3bd70f304c9b",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/cross_lang/results.json",
+      "source_bytes": 67085,
+      "source_sha256": "f2f87be250a2c59d9da9fb32e006995d4db3612a139b8f283b534b21ad1de607"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/_archive/core-cross-lang/results.md",
+      "destination_sha256": "7d5a0dba5dd309777022430ffe2ad2dafa3a28698b741eb78859773854d74319",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/cross_lang/results.md",
+      "source_bytes": 26142,
+      "source_sha256": "2237341b44078ee4dac56e96b366fffc62590a94154eefb21c56902db662e23d"
+    },
+    {
+      "adapted": true,
+      "destination": "workloads/_archive/core-cross-lang/run_all.py",
+      "destination_sha256": "cadad5893e1db929e70d1652cdb590f2cba90504d887f8c39b4f5f836fd99b11",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/cross_lang/run_all.py",
+      "source_bytes": 35502,
+      "source_sha256": "c8f746f0ff17670e3fcebaa6e8b41455204739e4065dc614372deeb05b8634de"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/_archive/core-cross-lang/run_all.sh",
+      "destination_sha256": "9e26c912d57b56038600b686fb4237ff5c3382270b4b5d23f46a05bc52ec1577",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/cross_lang/run_all.sh",
+      "source_bytes": 141,
+      "source_sha256": "9e26c912d57b56038600b686fb4237ff5c3382270b4b5d23f46a05bc52ec1577"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/_archive/core-cross-lang/test_run_all.py",
+      "destination_sha256": "7afbadb0fc90e7024f575cc230602373afc294dd0aa6149e34ca2e004e07086b",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/cross_lang/test_run_all.py",
+      "source_bytes": 4458,
+      "source_sha256": "7afbadb0fc90e7024f575cc230602373afc294dd0aa6149e34ca2e004e07086b"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/_archive/core-b-series/run_all_suites.py",
+      "destination_sha256": "e47873dc681f8aa8d31e1e96c5a8439f9cdf5eb3c88cef2a1e735d1b8e043c66",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/run_all_suites.py",
+      "source_bytes": 11631,
+      "source_sha256": "e47873dc681f8aa8d31e1e96c5a8439f9cdf5eb3c88cef2a1e735d1b8e043c66"
+    },
+    {
+      "adapted": false,
+      "destination": "workloads/_archive/core-b-series/test_run_all_suites.py",
+      "destination_sha256": "0a4ef8228f8e3d9e65cdc28cede9f897761ef3316b6cf2ae6d45ae18dc5a57d8",
+      "retired_in_kov_1423": true,
+      "source": "benchmarks/test_run_all_suites.py",
+      "source_bytes": 11724,
+      "source_sha256": "0a4ef8228f8e3d9e65cdc28cede9f897761ef3316b6cf2ae6d45ae18dc5a57d8"
     }
   ],
   "r11_core_deletion_candidates": [
@@ -860,9 +906,21 @@
     "benchmarks/web_e1/fixtures/four_fixtures_spec.kova",
     "benchmarks/web_e1/run_e1_baseline.py"
   ],
+  "r11_deduplication_status": {
+    "active_migrated_files": 42,
+    "canonical_macro_and_cross_lang_owner": "kova-pl/benchmarks",
+    "core_repo_retained_scope": "micro_and_smoke_benchmarks_only",
+    "retired_archive_files": 8,
+    "status": "completed_in_benchmarks_repo",
+    "ticket": "KOV-1423"
+  },
   "reference_updates_required_before_deletion": {
     "scripts/bench_coro_ablation.py": "benchmarks/cross_lang",
     "tests/dwu/024/run_tests.py": "benchmarks/cross_lang/results.{json,md} and benchmark ignore rules",
     "tools/kova_web/kova_route_size_cpu_shaker.py": "benchmarks/web_e1/budgets.v1.json"
-  }
+  },
+  "schema_version": 1,
+  "source_repository": "kova-pl/kova",
+  "source_sha": "281da163028bd9f989a53b0c2fe876668db90821",
+  "task": "P-KOV-118 / KOV-1041"
 }

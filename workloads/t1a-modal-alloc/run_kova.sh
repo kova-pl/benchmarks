@@ -15,7 +15,6 @@ SAFE_BOOL="false"
 [[ "${TRACK}" == "safe-tuned" ]] && SAFE_BOOL="true"
 
 KOVA_EXE="$(resolve_kova_bin)"
-BIN_BASENAME="$(basename "${KOVA_EXE}")"
 EXEC_BASE="$(resolve_exec_cache_dir)"
 CACHE_DIR="${EXEC_BASE}/t1a-kova-${TAG}-${TRACK}-${NODES}-${SLOTS}-${REQS}"
 WS_STAGE="${CACHE_DIR}/ws"
@@ -28,18 +27,9 @@ export KEEL_GLOBAL_CACHE_DIR="${COMPILER_CACHE}"
 export KOVA_CACHE_DIR="${COMPILER_CACHE}"
 
 if [[ ! -x "${BIN_OUT}" || "${DIR}/kova/src/main.kova" -nt "${BIN_OUT}" || "${KOVA_EXE}" -nt "${BIN_OUT}" ]]; then
-  if [[ "${BIN_BASENAME}" == "keelc" ]]; then
-    cp "${DIR}/kova-legacy/keel.mod" "${WS_STAGE}/keel.mod"
-    sed \
-      -e "s/const CFG_NODES: i64 = 65536/const CFG_NODES: i64 = ${NODES}/" \
-      -e "s/const CFG_SLOTS: i64 = 4096/const CFG_SLOTS: i64 = ${SLOTS}/" \
-      -e "s/const CFG_REQUESTS: i64 = 20000/const CFG_REQUESTS: i64 = ${REQS}/" \
-      -e "s/const CFG_SAFE_TUNED: bool = false/const CFG_SAFE_TUNED: bool = ${SAFE_BOOL}/" \
-      "${DIR}/kova-legacy/src/main.keel" > "${WS_STAGE}/src/main.keel"
-  else
-    cp "${DIR}/kova/mod.kova" "${WS_STAGE}/mod.kova"
-    cp "${DIR}/kova/src/main.kova" "${WS_STAGE}/src/main.kova"
-    cat > "${WS_STAGE}/src/bench_cfg.kova" <<EOF
+  cp "${DIR}/kova/mod.kova" "${WS_STAGE}/mod.kova"
+  cp "${DIR}/kova/src/main.kova" "${WS_STAGE}/src/main.kova"
+  cat > "${WS_STAGE}/src/bench_cfg.kova" <<EOF
 package main
 
 pub const CFG_NODES: i64 = ${NODES}
@@ -47,7 +37,6 @@ pub const CFG_SLOTS: i64 = ${SLOTS}
 pub const CFG_REQUESTS: i64 = ${REQS}
 pub const CFG_SAFE_TUNED: bool = ${SAFE_BOOL}
 EOF
-  fi
   "${KOVA_EXE}" build "${WS_STAGE}" -O3 -o "${BIN_OUT}" >/dev/null
 fi
 

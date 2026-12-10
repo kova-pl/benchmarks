@@ -123,38 +123,31 @@ def expected_checksum(
     return sum(eval_pkg(i, i + 1) for i in range(count))
 
 
-def _write_kova_manifest(root: Path, ws_name: str, legacy_keel: bool) -> None:
-    if legacy_keel:
-        (root / "keel.mod").write_text(
-            f'{{\n  name: "{ws_name}",\n  version: "0.1.0",\n  keel: "0.2.0",\n  paths: ["src"],\n  capabilities: [],\n}}\n',
-            encoding="utf-8",
-        )
-    else:
-        fp = kova_mod_fingerprint(ws_name)
-        (root / "mod.kova").write_text(
-            "pub const mod_info = Mod {\n"
-            f'    name: "{ws_name}",\n'
-            f"    fingerprint: 0x{fp:016x},\n"
-            '    version: "0.1.0",\n'
-            '    kova: "0.4.5",\n'
-            "    capabilities: [],\n"
-            "    deps: .{},\n"
-            "}\n",
-            encoding="utf-8",
-        )
+def _write_kova_manifest(root: Path, ws_name: str) -> None:
+    fp = kova_mod_fingerprint(ws_name)
+    (root / "mod.kova").write_text(
+        "pub const mod_info = Mod {\n"
+        f'    name: "{ws_name}",\n'
+        f"    fingerprint: 0x{fp:016x},\n"
+        '    version: "0.1.0",\n'
+        '    kova: "0.4.5",\n'
+        "    capabilities: [],\n"
+        "    deps: .{},\n"
+        "}\n",
+        encoding="utf-8",
+    )
 
 
 def write_kova_workspace(
     root: Path,
     count: int,
-    legacy_keel: bool = False,
     topology: str = "diamond-50",
     fns_per_layer: int = 48,
 ) -> None:
-    ext = "keel" if legacy_keel else "kova"
+    ext = "kova"
     src_dir = root / "src"
     src_dir.mkdir(parents=True, exist_ok=True)
-    _write_kova_manifest(root, "t0_workspace", legacy_keel)
+    _write_kova_manifest(root, "t0_workspace")
 
     if topology == "chain-12x48fn":
         for l_idx in range(count):
@@ -738,9 +731,8 @@ def edit_leaf_body(
     else:
         raise ValueError(f"Unsupported topology: {topology}")
 
-    if lang in ("kova", "kova-legacy"):
-        ext = "keel" if lang == "kova-legacy" else "kova"
-        target = root / "src" / p / f"{p}.{ext}"
+    if lang == "kova":
+        target = root / "src" / p / f"{p}.kova"
         before, after = "return 3", "return 11"
     elif lang == "rust":
         target = root / "crates" / p / "src" / "lib.rs"
@@ -767,7 +759,7 @@ def edit_leaf_body(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="T0 multi-package DAG and deep-chain generator.")
     parser.add_argument("--mode", choices=["generate", "edit-leaf", "checksum"], required=True)
-    parser.add_argument("--lang", choices=["kova", "kova-legacy", "rust", "go", "zig", "node"], default="kova")
+    parser.add_argument("--lang", choices=["kova", "rust", "go", "zig", "node"], default="kova")
     parser.add_argument("--dir", type=Path, default=Path("."))
     parser.add_argument(
         "--topology",
@@ -807,15 +799,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         write_kova_workspace(
             args.dir,
             packages,
-            legacy_keel=False,
-            topology=args.topology,
-            fns_per_layer=args.fns_per_layer,
-        )
-    elif args.lang == "kova-legacy":
-        write_kova_workspace(
-            args.dir,
-            packages,
-            legacy_keel=True,
             topology=args.topology,
             fns_per_layer=args.fns_per_layer,
         )

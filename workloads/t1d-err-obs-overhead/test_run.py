@@ -337,7 +337,8 @@ class ReportTests(unittest.TestCase):
         def fail_markdown(path, destination):
             if destination == self.md_path:
                 self.assertTrue(path.is_file())
-                self.assertEqual(path.stat().st_dev, self.directory.stat().st_dev)
+                self.assertEqual(path.parent.parent.resolve(), self.directory.resolve())
+                self.assertEqual(path.stat().st_dev, self.md_path.stat().st_dev)
                 raise OSError("injected Markdown rename failure")
             return replace(path, destination)
 
@@ -365,7 +366,8 @@ class ReportTests(unittest.TestCase):
         def interrupt_markdown(path, destination):
             if destination == self.md_path:
                 self.assertTrue(path.is_file())
-                self.assertEqual(path.stat().st_dev, self.directory.stat().st_dev)
+                self.assertEqual(path.parent.parent.resolve(), self.directory.resolve())
+                self.assertEqual(path.stat().st_dev, self.md_path.stat().st_dev)
                 raise KeyboardInterrupt
             return replace(path, destination)
 

@@ -326,8 +326,6 @@ def _native_t0(workload, work, lang, tools, artifact, tuned):
     packages = int(os.getenv("BENCH_T0_PACKAGES", "50"))
     workspace = work / "ws"
     generator_lang = lang
-    if lang == "kova" and Path(tools["kova"]).stem.lower() == "keelc":
-        generator_lang = "kova-legacy"
     generator["main"]([
         "--mode", "generate", "--lang", generator_lang, "--dir", str(workspace),
         "--packages", str(packages), "--track", "safe-tuned" if tuned else "idiomatic",
@@ -368,24 +366,13 @@ def _stage_native_t1a(workload, work, lang, tool, sizes, tuned):
         )
         return source / "main.zig"
 
-    legacy = Path(tool).stem.lower() == "keelc"
-    if legacy:
-        shutil.copyfile(workload / "kova-legacy/keel.mod", work / "keel.mod")
-        text = (workload / "kova-legacy/src/main.keel").read_text(encoding="utf-8")
-        for (name, value), default in zip(sizes.items(), (65536, 4096, 20000)):
-            text = text.replace(f"CFG_{name.upper()}: i64 = {default}", f"CFG_{name.upper()}: i64 = {value}")
-        (source / "main.keel").write_text(
-            text.replace("CFG_SAFE_TUNED: bool = false", f"CFG_SAFE_TUNED: bool = {safe}"),
-            encoding="utf-8",
-        )
-    else:
-        shutil.copyfile(workload / "kova/mod.kova", work / "mod.kova")
-        shutil.copyfile(workload / "kova/src/main.kova", source / "main.kova")
-        (source / "bench_cfg.kova").write_text(
-            "package main\n\n"
-            + "".join(f"pub const CFG_{name.upper()}: i64 = {value}\n" for name, value in sizes.items())
-            + f"pub const CFG_SAFE_TUNED: bool = {safe}\n", encoding="utf-8",
-        )
+    shutil.copyfile(workload / "kova/mod.kova", work / "mod.kova")
+    shutil.copyfile(workload / "kova/src/main.kova", source / "main.kova")
+    (source / "bench_cfg.kova").write_text(
+        "package main\n\n"
+        + "".join(f"pub const CFG_{name.upper()}: i64 = {value}\n" for name, value in sizes.items())
+        + f"pub const CFG_SAFE_TUNED: bool = {safe}\n", encoding="utf-8",
+    )
     return work
 
 

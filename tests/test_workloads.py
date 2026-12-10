@@ -96,7 +96,6 @@ class TestWorkloads(unittest.TestCase):
             base = Path(tmp)
             expected_files = {
                 "kova": "mod.kova",
-                "kova-legacy": "keel.mod",
                 "rust": "Cargo.toml",
                 "go": "go.mod",
                 "zig": "src/main.zig",
