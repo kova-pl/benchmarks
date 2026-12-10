@@ -21,7 +21,7 @@ ROLE="$(meta_attr bench_role sut)"
 ARCH="$(uname -m)"
 LANGS_CSV="$(meta_attr bench_langs kova)"
 CORPORA_CSV="$(meta_attr bench_corpora "")"
-ANCHOR_BASE="$(meta_attr bench_anchor_base v0.4.3)"
+ANCHOR_BASE="$(meta_attr bench_anchor_base v0.4.6)"
 ANCHOR_PREV="$(meta_attr bench_anchor_prev "")"
 HEAD_TAG="$(meta_attr bench_head_tag HEAD)"
 

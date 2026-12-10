@@ -4,7 +4,28 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import pytest
+
 from kova_bench.abba import build_candidates, generate_abba_schedule, main as abba_main
+
+
+@pytest.mark.parametrize("has_directory", [False, True])
+def test_missing_workload_or_runner_fails_closed(tmp_path, capsys, has_directory):
+    if has_directory:
+        (tmp_path / "suite/workloads/test").mkdir(parents=True)
+    output = tmp_path / "result.jsonl"
+    assert abba_main(["--work-root", str(tmp_path), "--shard", "test",
+                      "--output", str(output)]) != 0
+    assert not output.exists()
+    missing = "runner" if has_directory else "workload"
+    assert f"Missing {missing} entry" in capsys.readouterr().err
+
+
+def test_missing_abba_comparison_pair_fails_closed(tmp_path, capsys):
+    assert abba_main(["--work-root", str(tmp_path), "--shard", "test",
+                      "--output", str(tmp_path / "result.jsonl"),
+                      "--head", "v0.4.6"]) != 0
+    assert "Missing comparison pair" in capsys.readouterr().err
 
 
 class TestAbba(unittest.TestCase):

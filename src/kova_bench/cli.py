@@ -7,10 +7,13 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import subprocess
+import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Set
 
+from .abba import DEFAULT_ANCHOR, DEFAULT_HEAD
 from .gcloud import GCloudRunner
 from .gcs_cache import (
     build_deterministic_bundle,
@@ -28,6 +31,12 @@ from .zones import (
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
+
+
+def validate_run_id(run_id: str) -> str:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", run_id):
+        raise ValueError("Run ID must contain only lowercase letters, numbers and hyphens")
+    return run_id
 
 
 def load_matrix() -> List[Dict[str, Any]]:
@@ -208,7 +217,11 @@ def _execute_stage_group(
 
 def cmd_run(args: argparse.Namespace) -> int:
     root = repo_root()
-    run_id = args.resume_run or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S")
+    run_id = validate_run_id(args.run_id or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S"))
+    langs = [x.strip() for x in args.langs.split(",") if x.strip()]
+    all_shards = filter_shards(load_matrix(), args.phase, langs)
+    if not all_shards:
+        raise ValueError("No workload entries match the selected phase and languages")
     runner = GCloudRunner(project=args.project, bucket=args.bucket, dry_run=args.dry_run)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -221,11 +234,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         runner.stage_suite_bundle(bundle_path, cache_uri, run_uri)
 
     completed = parse_completed_shards(runner.list_completed_shards(run_id))
-    langs = [x.strip() for x in args.langs.split(",") if x.strip()]
     archs = ["x86_64", "aarch64"] if args.arch == "both" else [args.arch]
     allowed_regions = {r.strip() for r in args.regions.split(",") if r.strip()} if args.regions else None
 
-    all_shards = filter_shards(load_matrix(), args.phase, langs)
     by_stage: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for shard in all_shards:
         by_stage[shard["phase"]].append(shard)
@@ -263,28 +274,35 @@ def analyze_jsonl_files(
     baseline_target: str,
     experiment_target: str,
 ) -> List[WelchComparison]:
+    if baseline_target == experiment_target:
+        raise ValueError("Missing comparison pair: baseline and experiment must be distinct")
     grouped_wall: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
     grouped_det: Dict[str, Dict[str, Dict[str, List[float]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(list))
     )
 
     for jpath in sorted(jsonl_files):
+        seen_shards = set()
         for line in jpath.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             rec = json.loads(line)
             shard = rec["shard"]
+            seen_shards.add(shard)
             target = rec["target"]
             grouped_wall[shard][target].append(float(rec["wall_ns"]))
             for dkey in ("alloc_count", "alloc_bytes", "text_bytes", "bss_bytes"):
                 if rec.get(dkey) is not None:
                     grouped_det[shard][target][dkey].append(float(rec[dkey]))
+        if not seen_shards:
+            raise ValueError(f"Zero comparisons: no samples in {jpath}")
 
     raw_comps: List[WelchComparison] = []
     for shard in sorted(grouped_wall):
         targets = grouped_wall[shard]
-        if baseline_target not in targets or experiment_target not in targets:
-            continue
+        if len(targets.get(baseline_target, [])) < 2 or len(targets.get(experiment_target, [])) < 2:
+            raise ValueError(f"Missing comparison pair for shard {shard}: "
+                             f"need at least two samples each for {baseline_target} and {experiment_target}")
         det_b = {k: sum(v) / len(v) for k, v in grouped_det[shard][baseline_target].items() if v}
         det_e = {k: sum(v) / len(v) for k, v in grouped_det[shard][experiment_target].items() if v}
         raw_comps.append(
@@ -299,6 +317,8 @@ def analyze_jsonl_files(
             )
         )
 
+    if not raw_comps:
+        raise ValueError("Zero comparisons: no shard JSONL samples found")
     return apply_holm_bonferroni_gate(raw_comps)
 
 
@@ -321,36 +341,25 @@ def render_markdown_report(run_id: str, results: Sequence[WelchComparison]) -> s
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
+    if args.latest:
+        raise ValueError("--latest is unsupported; analyze requires an explicit --run-id")
+    if not args.run_id:
+        raise ValueError("analyze requires an explicit --run-id")
+    run_id = validate_run_id(args.run_id)
+    if args.bucket:
+        clean = args.bucket.removeprefix("gs://").strip("/")
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(
+                ["gcloud", "storage", "cp", f"gs://{clean}/runs/{run_id}/shards/*.jsonl", tmp],
+                check=True,
+            )
+            results = analyze_jsonl_files(list(Path(tmp).glob("*.jsonl")),
+                                          args.baseline_target, args.experiment_target)
+    else:
+        results = analyze_jsonl_files(list(Path(args.input_dir).glob("*.jsonl")),
+                                      args.baseline_target, args.experiment_target)
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    local_shards = Path(args.input_dir) if args.input_dir else out_dir / "shards"
-    local_shards.mkdir(parents=True, exist_ok=True)
-
-    run_id = args.run_id or "local"
-    if args.bucket and not args.input_dir:
-        clean = args.bucket.removeprefix("gs://").strip("/")
-        if args.latest:
-            ls_runs = subprocess.run(
-                ["gcloud", "storage", "ls", f"gs://{clean}/runs/"],
-                check=True,
-                text=True,
-                capture_output=True,
-            )
-            prefixes = sorted(
-                line.strip().rstrip("/").rsplit("/", 1)[-1]
-                for line in ls_runs.stdout.splitlines()
-                if line.strip()
-            )
-            if not prefixes:
-                raise RuntimeError(f"No runs found in gs://{clean}/runs/")
-            run_id = prefixes[-1]
-        subprocess.run(
-            ["gcloud", "storage", "cp", f"gs://{clean}/runs/{run_id}/shards/*.jsonl", str(local_shards)],
-            check=True,
-        )
-
-    files = sorted(local_shards.glob("*.jsonl"))
-    results = analyze_jsonl_files(files, args.baseline_target, args.experiment_target)
     md = render_markdown_report(run_id, results)
     (out_dir / "report.md").write_text(md, encoding="utf-8")
     (out_dir / "report.json").write_text(
@@ -378,24 +387,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--phase", choices=["t0-t2", "t3", "all"], default="t0-t2")
     p_run.add_argument("--arch", choices=["x86_64", "aarch64", "both"], default="x86_64")
     p_run.add_argument("--langs", default="kova")
-    p_run.add_argument("--anchor-base", default="v0.4.3")
+    p_run.add_argument("--anchor-base", default=DEFAULT_ANCHOR)
     p_run.add_argument("--anchor-prev", default="")
-    p_run.add_argument("--head", default="HEAD")
+    p_run.add_argument("--head", default=DEFAULT_HEAD)
     p_run.add_argument("--rounds", type=int, default=10)
     p_run.add_argument("--track", choices=["idiomatic", "safe-tuned"], default="idiomatic")
     p_run.add_argument("--regions", default="")
-    p_run.add_argument("--resume-run", default="")
+    p_run.add_argument("--run-id", "--resume-run", default="")
     p_run.add_argument("--dry-run", action="store_true")
     p_run.set_defaults(func=cmd_run)
 
     p_an = sub.add_parser("analyze", help="Run Welch + Holm-Bonferroni analysis on shard JSONL files.")
-    p_an.add_argument("--bucket", default="")
+    source = p_an.add_mutually_exclusive_group(required=True)
+    source.add_argument("--bucket", default="")
+    source.add_argument("--input-dir", default="")
     p_an.add_argument("--run-id", default="")
-    p_an.add_argument("--latest", action="store_true")
-    p_an.add_argument("--input-dir", default="")
+    p_an.add_argument("--latest", action="store_true", help=argparse.SUPPRESS)
     p_an.add_argument("--output-dir", default=".bench-local-out")
-    p_an.add_argument("--baseline-target", default="kova:v0.4.3")
-    p_an.add_argument("--experiment-target", default="kova:HEAD")
+    p_an.add_argument("--baseline-target", default=f"kova:{DEFAULT_ANCHOR}")
+    p_an.add_argument("--experiment-target", default=f"kova:{DEFAULT_HEAD}")
     p_an.set_defaults(func=cmd_analyze)
 
     return p
@@ -404,7 +414,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
+        print(f"benchctl error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

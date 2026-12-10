@@ -3,7 +3,30 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import pytest
+
 from kova_bench.cli import main as cli_main
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected_error"),
+    [([], "Zero comparisons"),
+     ([{"shard": "test", "target": "kova:HEAD", "wall_ns": 1}], "Missing comparison pair")],
+)
+def test_analyze_rejects_incomplete_run(tmp_path, capsys, rows, expected_error):
+    out = tmp_path / "out"
+    if rows:
+        (tmp_path / "shard.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    assert cli_main(["analyze", "--run-id", "run-test", "--input-dir", str(tmp_path),
+                     "--output-dir", str(out)]) != 0
+    assert expected_error in capsys.readouterr().err
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("latest", [[], ["--latest"], ["--latest", "--run-id", "run-test"]])
+def test_analyze_requires_only_explicit_run_id(tmp_path, capsys, latest):
+    assert cli_main(["analyze", "--input-dir", str(tmp_path), *latest]) != 0
+    assert "requires an explicit --run-id" in capsys.readouterr().err
 
 
 class TestCliDryRun(unittest.TestCase):
@@ -41,7 +64,7 @@ class TestCliDryRun(unittest.TestCase):
                     json.dumps(
                         {
                             "shard": "t1a-modal-alloc-x86_64",
-                            "target": "kova:v0.4.3",
+                            "target": "kova:v0.4.6",
                             "wall_ns": 10000 + (i % 3) * 20,
                             "alloc_bytes": 1024,
                         }
@@ -62,6 +85,8 @@ class TestCliDryRun(unittest.TestCase):
             rc_an = cli_main(
                 [
                     "analyze",
+                    "--run-id",
+                    "run-test",
                     "--input-dir",
                     str(in_dir),
                     "--output-dir",

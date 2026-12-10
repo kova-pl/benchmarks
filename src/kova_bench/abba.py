@@ -9,8 +9,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 from typing import Dict, List, Optional, Sequence
+
+DEFAULT_ANCHOR = "v0.4.6"
+DEFAULT_HEAD = "HEAD"
 
 
 @dataclass
@@ -36,6 +40,17 @@ def resolve_workload_dir(workloads_root: Path, shard: str) -> Path:
         return direct
     stripped = re.sub(r"-(x86_64|aarch64|arm64|amd64)$", "", shard)
     return workloads_root / stripped
+
+
+def resolve_runner(workloads_root: Path, shard: str, target: str) -> Path:
+    lang = target.partition(":")[0]
+    wdir = resolve_workload_dir(workloads_root, shard)
+    if not wdir.is_dir():
+        raise ValueError(f"Missing workload entry for shard {shard}: {wdir}")
+    script = wdir / f"run_{lang}.sh"
+    if not script.is_file():
+        raise ValueError(f"Missing runner entry for shard {shard}, target {target}: {script}")
+    return script
 
 
 def build_candidates(
@@ -104,8 +119,7 @@ def run_isolated_target(
 ) -> SampleRecord:
     """Invoke a single target in a fresh child process and collect timing + RSS."""
     lang, _, tag = target.partition(":")
-    wdir = resolve_workload_dir(work_root / "suite" / "workloads", shard)
-    runner_script = wdir / f"run_{lang}.sh"
+    runner_script = resolve_runner(work_root / "suite" / "workloads", shard, target)
     metrics_file = work_root / "work" / f"metrics_{shard}_{pair_index}_{leg}_{lang}.json"
     metrics_file.parent.mkdir(parents=True, exist_ok=True)
     metrics_file.unlink(missing_ok=True)
@@ -123,18 +137,19 @@ def run_isolated_target(
         }
     )
 
-    if runner_script.is_file():
-        cmd = ["/usr/bin/env", "bash", str(runner_script)]
-    else:
-        cmd = ["python3", "-c", "import hashlib; print(hashlib.sha256(b'kova-probe').hexdigest()[:16])"]
+    cmd = ["/usr/bin/env", "bash", str(runner_script)]
 
     gnu_time = Path("/usr/bin/time")
     rss_file = work_root / "work" / f"rss_{os.getpid()}.txt"
-    use_gnu_time = gnu_time.is_file()
+    use_gnu_time = sys.platform.startswith("linux") and gnu_time.is_file()
     full_cmd = [str(gnu_time), "-f", "%M", "-o", str(rss_file), *cmd] if use_gnu_time else cmd
 
     t0 = time.perf_counter_ns()
-    proc = subprocess.run(full_cmd, env=env, check=True, text=True, capture_output=True)
+    proc = subprocess.run(full_cmd, env=env, text=True, capture_output=True)
+    if proc.returncode:
+        rss_file.unlink(missing_ok=True)
+        raise ValueError(f"Runner failed for shard {shard}, target {target} "
+                         f"(exit {proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}")
     wall_ns = time.perf_counter_ns() - t0
 
     max_rss_kib = 0
@@ -152,7 +167,9 @@ def run_isolated_target(
         max_rss_kib = int(det.get("max_rss_kib", max_rss_kib))
         metrics_file.unlink(missing_ok=True)
 
-    checksum = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "ok"
+    if not proc.stdout.strip():
+        raise ValueError(f"Runner for shard {shard}, target {target} returned no checksum")
+    checksum = proc.stdout.strip().splitlines()[-1]
 
     return SampleRecord(
         shard=shard,
@@ -176,9 +193,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--shard", required=True)
     parser.add_argument("--rounds", type=int, default=10)
     parser.add_argument("--langs", default="kova")
-    parser.add_argument("--anchor-base", default="v0.4.3")
+    parser.add_argument("--anchor-base", default=DEFAULT_ANCHOR)
     parser.add_argument("--anchor-prev", default="")
-    parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--head", default=DEFAULT_HEAD)
     parser.add_argument("--track", default="idiomatic")
     parser.add_argument("--loadgen-ip", default="")
     parser.add_argument("--output", type=Path, required=True)
@@ -187,6 +204,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     langs = [x.strip() for x in args.langs.split(",") if x.strip()]
     candidates = build_candidates(langs, args.anchor_base, args.anchor_prev, args.head)
 
+    try:
+        if len(candidates) < 2 or (
+            "kova" in langs and (not args.anchor_base or not args.head or args.head == args.anchor_base)
+        ):
+            raise ValueError("Missing comparison pair: provide distinct baseline and experiment targets")
+        if args.rounds < 2:
+            raise ValueError("A comparison pair requires at least two measured rounds")
+        for target in candidates:
+            resolve_runner(args.work_root / "suite" / "workloads", args.shard, target)
+        run_schedule(args, candidates)
+    except (ValueError, OSError) as exc:
+        print(f"ABBA error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def run_schedule(args: argparse.Namespace, candidates: Sequence[str]) -> None:
+    schedule = generate_abba_schedule(candidates, args.rounds)
     for target in candidates:
         run_isolated_target(
             work_root=args.work_root,
@@ -198,7 +233,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             loadgen_ip=args.loadgen_ip,
         )
 
-    schedule = generate_abba_schedule(candidates, args.rounds)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as out:
         for pair_idx, leg, target in schedule:
@@ -213,7 +247,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             )
             out.write(json.dumps(asdict(rec), sort_keys=True) + "\n")
             out.flush()
-    return 0
 
 
 if __name__ == "__main__":

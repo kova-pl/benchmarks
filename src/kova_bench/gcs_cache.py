@@ -70,7 +70,7 @@ def build_deterministic_bundle(
 
     try:
         tar_cmd = [
-            "tar",
+            shutil.which("gtar") or "tar",
             "--sort=name",
             "--mtime=UTC 2020-01-01",
             "--owner=0",
