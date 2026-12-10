@@ -28,6 +28,18 @@ def test_missing_abba_comparison_pair_fails_closed(tmp_path, capsys):
     assert "Missing comparison pair" in capsys.readouterr().err
 
 
+def test_cloud_sample_rejects_missing_staged_compiler(tmp_path, capsys, monkeypatch):
+    directory = tmp_path / "suite/workloads/test"
+    directory.mkdir(parents=True)
+    (directory / "run_kova.sh").write_text("echo fake\n", encoding="utf-8")
+    monkeypatch.setenv("BENCH_REQUIRE_STAGED_KOVA", "1")
+    output = tmp_path / "result.jsonl"
+    assert abba_main(["--work-root", str(tmp_path), "--shard", "test",
+                      "--output", str(output)]) != 0
+    assert "Missing staged Kova compiler for kova:v0.4.6" in capsys.readouterr().err
+    assert not output.exists()
+
+
 class TestAbba(unittest.TestCase):
     def test_build_candidates_deduplicates_anchors(self) -> None:
         cands = build_candidates(["kova", "rust", "zig"], "v0.4.3", "v0.4.3", "HEAD")

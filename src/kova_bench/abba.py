@@ -148,6 +148,15 @@ def run_isolated_target(
             "KOVA_BENCH_METRICS_JSON": str(metrics_file),
         }
     )
+    if lang == "kova" and env.get("BENCH_REQUIRE_STAGED_KOVA") == "1":
+        install = work_root / "kova" / tag
+        candidates = [install / prefix / name for prefix in ("bin", "")
+                      for name in ("kova", "keelc")]
+        compiler = next((path for path in candidates
+                         if path.is_file() and os.access(path, os.X_OK)), None)
+        if compiler is None:
+            raise ValueError(f"Missing staged Kova compiler for {target} under {install}")
+        env["KOVA_BIN"] = str(compiler)
 
     cmd = ["/usr/bin/env", "bash", str(runner_script)]
 

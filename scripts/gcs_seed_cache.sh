@@ -25,7 +25,7 @@ Options:
   --project <id>                 GCP project ID (required)
   --bucket <name>                GCS bucket name (required)
   --arch <x86_64|aarch64>        Target architecture (default: x86_64)
-  --kova-tag <tag>              Tag name for Kova binary archive (e.g. v0.4.3 or HEAD)
+  --kova-tag <tag>              Tag name for Kova binary archive (e.g. v0.4.6 or HEAD)
   --kova-archive <path-or-url>  Local tarball/dir or HTTPS URL for Kova toolchain
   --corpora-dir <dir>            Directory of deterministic corpora subdirs to pack & upload
   --remote-seed                  Spawn a short-lived Spot VM inside GCP to mirror Rust/Go/Zig/Node
@@ -143,7 +143,8 @@ upload_kova_anchor() {
   if [[ -d "${KOVA_ARCHIVE}" ]]; then
     pack_dir_archive "${KOVA_ARCHIVE}" "${out_archive}"
   elif [[ "${KOVA_ARCHIVE}" =~ ^https?:// ]]; then
-    local dl_path="${work_dir}/downloaded.archive"
+    local without_query="${KOVA_ARCHIVE%%\?*}"
+    local dl_path="${work_dir}/${without_query##*/}"
     curl -fsSL -A "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)" \
       "${KOVA_ARCHIVE}" -o "${dl_path}"
     repack_archive "${dl_path}" "${out_archive}"
@@ -218,26 +219,38 @@ $(cat "${LOCK_FILE}")
 JSON_EOF
 
 for tool in rust go zig node oha; do
-  ver=\$(jq -r ".toolchains.\${tool}.version" /tmp/seed/lock.json)
-  url=\$(jq -r ".toolchains.\${tool}.\${ARCH}" /tmp/seed/lock.json)
-  dest="gs://\${BUCKET}/cache/toolchains/\${ARCH}/\${tool}-\${ver}.tar.zst"
-  if gcloud storage ls "\${dest}" >/dev/null 2>&1; then
+  ver=\$(jq -er --arg tool "\${tool}" '.toolchains[\$tool].version' /tmp/seed/lock.json)
+  url=\$(jq -er --arg tool "\${tool}" --arg arch "\${ARCH}" '.toolchains[\$tool][\$arch]' /tmp/seed/lock.json)
+  sha=\$(jq -er --arg tool "\${tool}" --arg arch "\${ARCH}" '
+    .toolchains[\$tool].sha256[\$arch] | select(test("^[0-9a-f]{64}$"))' /tmp/seed/lock.json)
+  dest="gs://\${BUCKET}/cache/toolchains/\${ARCH}/\${tool}-\${ver}-\${sha}"
+  if gcloud storage ls "\${dest}.tar.zst" >/dev/null 2>&1 &&
+     gcloud storage ls "\${dest}.json" >/dev/null 2>&1; then
     continue
   fi
-  rm -rf /tmp/seed/dl /tmp/seed/unpack
+  rm -rf /tmp/seed/dl /tmp/seed/unpack /tmp/seed/install
   mkdir -p /tmp/seed/dl /tmp/seed/unpack
   fname="\$(basename "\${url}")"
   curl -fsSL "\${url}" -o "/tmp/seed/dl/\${fname}"
+  printf '%s  %s\n' "\${sha}" "/tmp/seed/dl/\${fname}" | sha256sum -c -
   case "\${fname}" in
     *.tar.xz) tar -xJf "/tmp/seed/dl/\${fname}" -C /tmp/seed/unpack --strip-components=1 ;;
     *.tar.gz) tar -xzf "/tmp/seed/dl/\${fname}" -C /tmp/seed/unpack --strip-components=1 ;;
     *) mkdir -p /tmp/seed/unpack/bin && cp "/tmp/seed/dl/\${fname}" "/tmp/seed/unpack/bin/\${tool}" && chmod +x "/tmp/seed/unpack/bin/\${tool}" ;;
   esac
-  tar -cf - -C /tmp/seed/unpack . | zstd -3 -T0 -q -o "/tmp/seed/\${tool}.tar.zst"
-  gcloud storage cp "/tmp/seed/\${tool}.tar.zst" "\${dest}"
+  payload=/tmp/seed/unpack
+  if [[ "\${tool}" == "rust" ]]; then
+    /tmp/seed/unpack/install.sh --prefix=/tmp/seed/install --without=rust-docs --disable-ldconfig
+    payload=/tmp/seed/install
+  fi
+  repacked="/tmp/seed/\${tool}.tar.zst"
+  tar -cf - -C "\${payload}" . | zstd -3 -T0 -q -o "\${repacked}"
+  repacked_sha=\$(sha256sum "\${repacked}" | awk '{print \$1}')
+  printf '{"source_sha256":"%s","sha256":"%s"}\n' "\${sha}" "\${repacked_sha}" > /tmp/seed/meta.json
+  gcloud storage cp "\${repacked}" "\${dest}.tar.zst"
+  gcloud storage cp /tmp/seed/meta.json "\${dest}.json"
 done
 
-gcloud storage cp /tmp/seed/lock.json "gs://\${BUCKET}/cache/toolchains/\${ARCH}/toolchains.lock.json"
 touch /tmp/seed/DONE
 gcloud storage cp /tmp/seed/DONE "gs://\${BUCKET}/tmp/${vm_name}.done"
 shutdown -h now || true
@@ -259,9 +272,11 @@ EOF
 
   if [[ "${DRY_RUN}" -eq 0 ]]; then
     echo "Waiting for remote Spot seeder ${vm_name} to populate gs://${BUCKET}/cache/ ..."
+    local seeded=0
     for _ in $(seq 1 90); do
       if gcloud storage ls "gs://${BUCKET}/tmp/${vm_name}.done" --project="${PROJECT}" >/dev/null 2>&1; then
         gcloud storage rm "gs://${BUCKET}/tmp/${vm_name}.done" --project="${PROJECT}" >/dev/null 2>&1 || true
+        seeded=1
         break
       fi
       sleep 10

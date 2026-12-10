@@ -43,6 +43,7 @@ fi
 
 export PATH="${WORK_ROOT}/toolchains/rust/bin:${WORK_ROOT}/toolchains/go/bin:${WORK_ROOT}/toolchains/zig:${WORK_ROOT}/toolchains/node/bin:${WORK_ROOT}/toolchains/oha/bin:${PATH}"
 export PYTHONPATH="${WORK_ROOT}/suite/src"
+export BENCH_REQUIRE_STAGED_KOVA=1
 
 OUT_FILE="${WORK_ROOT}/out/${SHARD_ID}.jsonl"
 rm -f "${OUT_FILE}"

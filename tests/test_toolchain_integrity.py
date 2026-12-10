@@ -1,0 +1,66 @@
+import gzip
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+
+import pytest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_every_toolchain_download_has_a_locked_sha256():
+    lock = json.loads((ROOT / "configs/toolchains.lock.json").read_text())
+    assert lock["toolchains"]
+    for entry in lock["toolchains"].values():
+        for arch in ("x86_64", "aarch64"):
+            assert entry[arch].startswith("https://")
+            assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"][arch])
+
+
+@pytest.mark.parametrize("corrupt", [False, True])
+def test_kova_cache_integrity_checked_before_unpacking(tmp_path, corrupt):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    entry = tarfile.TarInfo("bin/kova")
+    contents = b"fixture payload\n"
+    entry.size = len(contents)
+    in_memory = io.BytesIO()
+    with tarfile.open(fileobj=in_memory, mode="w") as tar:
+        tar.addfile(entry, io.BytesIO(contents))
+    archive = gzip.compress(in_memory.getvalue())
+    (cache / "HEAD.tar.gz").write_bytes(archive + (b"corrupt" if corrupt else b""))
+    (cache / "HEAD.json").write_text(json.dumps({
+        "tag": "HEAD", "arch": "x86_64", "ext": ".tar.gz",
+        "sha256": hashlib.sha256(archive).hexdigest(),
+    }), encoding="utf-8")
+    gcloud = tmp_path / "gcloud"
+    gcloud.write_text(
+        '#!/bin/bash\n'
+        'case "$2" in\n'
+        '  cat) cat "$MOCK_CACHE/${3##*/}" ;;\n'
+        '  cp) cp "$MOCK_CACHE/${3##*/}" "$4" ;;\n'
+        'esac\n',
+        encoding="utf-8",
+    )
+    gcloud.chmod(0o755)
+    target = tmp_path / "target"
+    proc = subprocess.run(
+        ["bash", "-euc", 'source "$1"; fetch_kova_anchor test x86_64 HEAD "$2"',
+         "bash", ROOT / "scripts/cache_integrity.sh", target],
+        env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+             "MOCK_CACHE": str(cache)},
+        capture_output=True, text=True, timeout=30,
+    )
+    if corrupt:
+        assert proc.returncode != 0
+        assert "SHA-256 mismatch" in proc.stderr
+        assert not target.exists()
+    else:
+        assert proc.returncode == 0, proc.stderr
+        assert (target / entry.name).read_bytes() == contents

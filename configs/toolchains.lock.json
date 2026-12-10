@@ -4,28 +4,48 @@
   "toolchains": {
     "rust": {
       "version": "1.96.1",
-      "x86_64": "https://static.rust-lang.org/dist/rust-1.96.1-x86_64-unknown-linux-gnu.tar.xz",
-      "aarch64": "https://static.rust-lang.org/dist/rust-1.96.1-aarch64-unknown-linux-gnu.tar.xz"
+      "x86_64": "https://static.rust-lang.org/dist/2026-06-30/rust-1.96.1-x86_64-unknown-linux-gnu.tar.xz",
+      "aarch64": "https://static.rust-lang.org/dist/2026-06-30/rust-1.96.1-aarch64-unknown-linux-gnu.tar.xz",
+      "sha256": {
+        "x86_64": "d29ccb1559a177c4e72291f6e5f629de7fe8885e7521ca47802627544b121e95",
+        "aarch64": "3abcb9489d001d95f30e8cfe68118be85afb0adbf0a9b21438909719689c08fb"
+      }
     },
     "go": {
       "version": "1.27.3",
       "x86_64": "https://go.dev/dl/go1.27.3.linux-amd64.tar.gz",
-      "aarch64": "https://go.dev/dl/go1.27.3.linux-arm64.tar.gz"
+      "aarch64": "https://go.dev/dl/go1.27.3.linux-arm64.tar.gz",
+      "sha256": {
+        "x86_64": "65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40",
+        "aarch64": "a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49"
+      }
     },
     "zig": {
       "version": "0.17.1",
-      "x86_64": "https://ziglang.org/download/0.17.1/zig-linux-x86_64-0.17.1.tar.xz",
-      "aarch64": "https://ziglang.org/download/0.17.1/zig-linux-aarch64-0.17.1.tar.xz"
+      "x86_64": "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz",
+      "aarch64": "https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz",
+      "sha256": {
+        "x86_64": "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a",
+        "aarch64": "a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795"
+      }
     },
     "node": {
       "version": "24.12.0",
       "x86_64": "https://nodejs.org/dist/v24.12.0/node-v24.12.0-linux-x64.tar.xz",
-      "aarch64": "https://nodejs.org/dist/v24.12.0/node-v24.12.0-linux-arm64.tar.xz"
+      "aarch64": "https://nodejs.org/dist/v24.12.0/node-v24.12.0-linux-arm64.tar.xz",
+      "sha256": {
+        "x86_64": "bdebee276e58d0ef5448f3d5ac12c67daa963dd5e0a9bb621a53d1cefbc852fd",
+        "aarch64": "a06d42807fb500f7459e5f3fa6cb431447352826ee6f07e14adfeec58a1b3210"
+      }
     },
     "oha": {
       "version": "1.5.0",
       "x86_64": "https://github.com/hatoo/oha/releases/download/v1.5.0/oha-linux-amd64",
-      "aarch64": "https://github.com/hatoo/oha/releases/download/v1.5.0/oha-linux-arm64"
+      "aarch64": "https://github.com/hatoo/oha/releases/download/v1.5.0/oha-linux-arm64",
+      "sha256": {
+        "x86_64": "2f866e7f941e7ea849e0b66ea93c94180d1449e3700c3939858659fe1c4d0614",
+        "aarch64": "0a23f7f976e34cf62dfcd54cff91baf17dd1c917b6c5eb5eec34ba78118e92b9"
+      }
     }
   },
   "apt_packages": [

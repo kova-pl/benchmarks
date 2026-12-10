@@ -39,6 +39,7 @@ if [[ -b /dev/nvme0n1 ]] && ! mountpoint -q "${WORK_ROOT}"; then
   mount -o noatime,nodiscard /dev/nvme0n1 "${WORK_ROOT}" || true
 fi
 mkdir -p "${WORK_ROOT}"/{toolchains,kova,corpora,suite,work,out}
+rm -f "${WORK_ROOT}/BOOTSTRAP_READY"
 
 # 2. Install offline .deb cache from GCS if zstd or jq is missing (avoids apt mirror latency).
 if ! command -v zstd >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
@@ -62,8 +63,7 @@ for gov in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
 done
 
 # 4. Stream and unpack required bundles from GCS concurrently.
-LOCK_JSON="${WORK_ROOT}/toolchains/toolchains.lock.json"
-gcloud storage cp "gs://${BUCKET}/cache/toolchains/${ARCH}/toolchains.lock.json" "${LOCK_JSON}" 2>/dev/null || true
+LOCK_JSON="${WORK_ROOT}/suite/configs/toolchains.lock.json"
 
 pids=()
 
@@ -91,39 +91,28 @@ fetch_cached_stem() {
     || fetch_archive_dir "${gcs_stem}.tar.gz" "${target_dir}"
 }
 
-# Always pull the benchmark harness snapshot for this run.
-fetch_archive_dir "gs://${BUCKET}/runs/${RUN_ID}/bundle/suite${SUITE_EXT}" "${WORK_ROOT}/suite" &
-pids+=("$!")
+# Read toolchain pins from the exact suite snapshot for this run.
+fetch_archive_dir "gs://${BUCKET}/runs/${RUN_ID}/bundle/suite${SUITE_EXT}" "${WORK_ROOT}/suite"
+source "${WORK_ROOT}/suite/scripts/cache_integrity.sh"
 
 if [[ "${ROLE}" == "loadgen" ]]; then
-  if [[ -f "${LOCK_JSON}" ]]; then
-    oha_ver="$(jq -r '.toolchains.oha.version' "${LOCK_JSON}")"
-    fetch_cached_stem "gs://${BUCKET}/cache/toolchains/${ARCH}/oha-${oha_ver}" "${WORK_ROOT}/toolchains/oha" &
-    pids+=("$!")
-  fi
+  fetch_locked_toolchain "${BUCKET}" "${ARCH}" oha "${LOCK_JSON}" "${WORK_ROOT}/toolchains/oha" &
+  pids+=("$!")
 else
-  # Pull co-scheduled Kova anchors + HEAD in parallel.
-  for tag in "${ANCHOR_BASE}" "${ANCHOR_PREV}" "${HEAD_TAG}"; do
-    [[ -z "${tag}" ]] && continue
-    if [[ ! -d "${WORK_ROOT}/kova/${tag}" ]]; then
-      (fetch_cached_stem "gs://${BUCKET}/cache/kova/${ARCH}/${tag}" "${WORK_ROOT}/kova/${tag}" || true) &
-      pids+=("$!")
-    fi
-  done
-
-  # Pull only the peer language toolchains requested for this run.
   IFS=',' read -r -a req_langs <<< "${LANGS_CSV}"
   for lang in "${req_langs[@]}"; do
-    [[ "${lang}" == "kova" || -z "${lang}" ]] && continue
-    if [[ -f "${LOCK_JSON}" ]]; then
-      ver="$(jq -r ".toolchains.${lang}.version // empty" "${LOCK_JSON}")"
-      if [[ -n "${ver}" ]]; then
-        (
-          fetch_cached_stem "gs://${BUCKET}/cache/toolchains/${ARCH}/${lang}-${ver}" "${WORK_ROOT}/toolchains/${lang}" || true
-          fetch_cached_stem "gs://${BUCKET}/cache/toolchains/${ARCH}/${lang}-deps" "${WORK_ROOT}/toolchains/${lang}-deps" 2>/dev/null || true
-        ) &
-        pids+=("$!")
+    if [[ "${lang}" == "kova" ]]; then
+      tags=("${ANCHOR_BASE}" "${HEAD_TAG}")
+      if [[ -n "${ANCHOR_PREV}" && "${ANCHOR_PREV}" != "${ANCHOR_BASE}" && "${ANCHOR_PREV}" != "${HEAD_TAG}" ]]; then
+        tags+=("${ANCHOR_PREV}")
       fi
+      for tag in "${tags[@]}"; do
+        fetch_kova_anchor "${BUCKET}" "${ARCH}" "${tag}" "${WORK_ROOT}/kova/${tag}" &
+        pids+=("$!")
+      done
+    else
+      fetch_locked_toolchain "${BUCKET}" "${ARCH}" "${lang}" "${LOCK_JSON}" "${WORK_ROOT}/toolchains/${lang}" &
+      pids+=("$!")
     fi
   done
 
