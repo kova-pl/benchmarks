@@ -40,6 +40,23 @@ def test_cloud_sample_rejects_missing_staged_compiler(tmp_path, capsys, monkeypa
     assert not output.exists()
 
 
+def test_late_runner_failure_leaves_no_partial_result(tmp_path, capsys):
+    directory = tmp_path / "suite/workloads/test"
+    directory.mkdir(parents=True)
+    (directory / "run_kova.sh").write_text(
+        'case "$KOVA_BENCH_METRICS_JSON" in\n'
+        '  *_1_B_*) echo "late runner failure" >&2; exit 1 ;;\n'
+        'esac\n'
+        'echo checksum\n',
+        encoding="utf-8",
+    )
+    output = tmp_path / "out/result.jsonl"
+    assert abba_main(["--work-root", str(tmp_path), "--shard", "test",
+                      "--rounds", "4", "--output", str(output)]) != 0
+    assert "late runner failure" in capsys.readouterr().err
+    assert list(output.parent.iterdir()) == []
+
+
 class TestAbba(unittest.TestCase):
     def test_build_candidates_deduplicates_anchors(self) -> None:
         cands = build_candidates(["kova", "rust", "zig"], "v0.4.3", "v0.4.3", "HEAD")

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Dict, List, Optional, Sequence
 
@@ -249,19 +250,21 @@ def run_schedule(args: argparse.Namespace, candidates: Sequence[str]) -> None:
         )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as out:
-        for pair_idx, leg, target in schedule:
-            rec = run_isolated_target(
-                work_root=args.work_root,
-                shard=args.shard,
-                target=target,
-                track=args.track,
-                pair_index=pair_idx,
-                leg=leg,
-                loadgen_ip=args.loadgen_ip,
-            )
-            out.write(json.dumps(asdict(rec), sort_keys=True) + "\n")
-            out.flush()
+    with tempfile.TemporaryDirectory(prefix=".abba-", dir=args.output.parent) as temporary:
+        pending = Path(temporary) / args.output.name
+        with pending.open("w", encoding="utf-8") as out:
+            for pair_idx, leg, target in schedule:
+                rec = run_isolated_target(
+                    work_root=args.work_root,
+                    shard=args.shard,
+                    target=target,
+                    track=args.track,
+                    pair_index=pair_idx,
+                    leg=leg,
+                    loadgen_ip=args.loadgen_ip,
+                )
+                out.write(json.dumps(asdict(rec), sort_keys=True) + "\n")
+        pending.replace(args.output)
 
 
 if __name__ == "__main__":
