@@ -7,12 +7,12 @@ persistent editor/agent query paths used on a large workspace.
 
 ## Workload A · Self-hosted Stage-1 compile
 
-The driver counts non-blank, non-comment SLOC in every `stage1/**/*.keel`
+The driver counts non-blank, non-comment SLOC in every `compiler/**/*.kova`
 file. Full mode then compiles the complete self-hosted compiler entry,
-`stage1/keelc_s1.keel`, into a temporary directory for each measured round:
+`compiler/kova_s1.kova`, into a temporary directory for each measured round:
 
 ```sh
-keelc build stage1/keelc_s1.keel \
+keelc build compiler/kova_s1.kova \
   -o <tmp>/keelc-stage1 \
   --emit-kir=<tmp>/stage1.kir \
   --keep-obj=<tmp>/stage1.o \
@@ -24,7 +24,7 @@ throughput in source LOC/s, peak RSS, KIR/object/binary sizes and checksums,
 and the compiler's `load_lex_us`, `parse_collect_us`, `sema_emit_kir_us`,
 `llvm_lower_us`, `llvm_codegen_us`, and `lld_link_us` phases.
 
-`stage1_sloc` remains a complete inventory of every `stage1/**/*.keel` file.
+`stage1_sloc` remains a complete inventory of every `compiler/**/*.kova` file.
 `compiled_sloc` follows the transitive import closure from the measured entry,
 including bundled imports such as `std.collections`, and excludes standalone
 probe files that the full compiler never imports.
@@ -37,7 +37,7 @@ Runtime archive lookup follows the compiler's installed/adjacent order before
 checking the packaged `../lib` layout, and fails clearly when neither exists.
 
 `--smoke` compiles the small Stage-1 probe entry
-`stage1/tests/struct_handle_mutation.keel` instead of the full compiler. This
+`compiler/tests/struct_handle_mutation.kova` instead of the full compiler. This
 keeps smoke verification fast while exercising the same command, telemetry,
 object, KIR, self-link, and RSS paths. The report always includes the exact
 full `stage1_sloc`; throughput is computed against each entry's reachable
@@ -45,7 +45,7 @@ source closure so smoke numbers cannot be mistaken for full-compiler throughput.
 
 ## Workload B · 500-package workspace LSP and agent queries
 
-The driver generates a deterministic Keel workspace under a temporary
+The driver generates a deterministic Kova workspace under a temporary
 directory using the layered/diamond dependency graph from
 `scripts/bench_incremental_monorepo.py`. Full mode creates 500 packages;
 `--smoke` creates 30.
@@ -106,13 +106,13 @@ exact bytes of `results.json`, regenerates the full Markdown deterministically
 from the parsed JSON and byte digest, and compares the entire Markdown bytes.
 
 Set `KOVA_ROOT` (or `KEEL_ROOT`) to the core Kova checkout that owns
-`stage1/`, `std/`, and the runtime response file. The benchmark repository
+`compiler/`, `std/`, and the runtime response file. The benchmark repository
 itself does not vendor those sources. Provenance records the core repository
 SHA and the `kova-pl/benchmarks` repository SHA separately.
 
 ## Fairness and hygiene
 
-- The full compiler is compiled from the same checked-in `stage1/` tree in
+- The full compiler is compiled from the same checked-in `compiler/` tree in
   every measured round; no compiler rebuild is performed by the benchmark.
 - Frontend and backend caches are isolated per invocation under the temporary
   workspace so a prior round cannot be presented as fresh compile work.
@@ -138,10 +138,10 @@ SHA and the `kova-pl/benchmarks` repository SHA separately.
 - Upstream suite: `b13_compiler_lsp`; destination workload:
   `t0c-compiler-lsp`.
 - Source commit: `281da163028bd9f989a53b0c2fe876668db90821`.
-- The source `stage1/` tree, bundled `std/` imports, compiler hash, runtime
+- The source `compiler/` tree, bundled `std/` imports, compiler hash, runtime
   hash, node version, platform, and report contract are preserved. The source
   tests carried stale 36,097-line inventory and 35,947-line closure constants;
-  the actual `281da163` tree contains 116,835 SLOC across 241 `.keel` files.
+  the actual `281da163` tree contains 116,835 SLOC across 241 `.kova` files.
   The migrated tests assert the structural closure (entry, bundled std import,
   and excluded standalone probes) instead of the stale constants; the report
   always records the actual measured SLOC.

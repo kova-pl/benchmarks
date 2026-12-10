@@ -29,6 +29,15 @@
       "description": "Four deterministic CPU kernels: numeric matrix/FFT, pattern-defeating sort, SHA-256/BLAKE3 hashing, and bytecode VM"
     },
     {
+      "id": "t1b-dispatch-err",
+      "tier": "T1",
+      "phase": "t0-t2",
+      "estimated_seconds": 110,
+      "languages": ["kova", "rust", "go", "zig", "node"],
+      "corpora": [],
+      "description": "Direct call, monomorphized generic, open vs closed-world dyn Trait, generator, context, error path"
+    },
+    {
       "id": "t1c-json-text",
       "tier": "T1",
       "phase": "t0-t2",
@@ -45,6 +54,26 @@
       "languages": ["kova", "rust", "go", "node"],
       "corpora": [],
       "description": "Structured task fan-out, bounded channel pipeline, and contended message passing across Kova, Rust, Go, and Node.js"
+    },
+    {
+      "id": "t3-http-gateway",
+      "tier": "T3",
+      "phase": "t3-net",
+      "machine_profile": "net-compact",
+      "estimated_seconds": 240,
+      "languages": ["kova", "rust", "go", "zig", "node"],
+      "corpora": ["json-otlp-traces"],
+      "description": "Cross-VM open-loop HTTP/1.1 + HTTP/2 gateway over gVNIC with live observability tax toggle"
+    },
+    {
+      "id": "t3-c250k-fanout",
+      "tier": "T3",
+      "phase": "t3-net",
+      "machine_profile": "net-compact",
+      "estimated_seconds": 180,
+      "languages": ["kova", "rust", "go", "zig", "node"],
+      "corpora": [],
+      "description": "High-density idle + active pub/sub connection fan-out measuring bytes/conn and P99.9 delivery"
     }
   ]
 }

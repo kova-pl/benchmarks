@@ -1,52 +1,31 @@
-# T1-B dispatch and generator parity (B5 successor)
+# T1-B Dispatch, Generator, Context, and Value-Semantic Error Suite (`t1b-dispatch-err`)
 
-Source-only successor for the `t1b-dispatch-err` matrix shard, migrated
-byte-for-byte from the core Kova `benchmarks/cross_lang/b5_dispatch_gen/`
-shard at commit `281da163028bd9f989a53b0c2fe876668db90821`.
+Five-language (`kova`, `rust`, `go`, `zig`, `node`), dual-track (`idiomatic` and `safe-tuned`) runtime dispatch and value-semantic error benchmark suite, succeeding the legacy B5 dispatch/generator shard.
 
-The workload advances the same recurrence through 5,000,000 iterations in each
-phase and compares dynamic trait/interface dispatch, direct or monomorphized
-dispatch, generator-style traversal, and a plain loop. The Keel variant also
-measures a `Key[i64]` context lookup. An input byte selects the implementation:
+## Evaluated Phases
 
-| Input byte | Input | Checksum (all phases) |
-| --- | --- | ---: |
-| `0x30` | `"0"` | `2142414646` |
-| `0x31` | `"1"` | `882769167` |
+All five implementations execute identical deterministic phases configurable via `BENCH_T1B_ITERS` (default `2000000`) and verify exact 60-bit checksum parity against `oracle.py`:
 
-The checksum is the required cross-language result. Any phase mismatch must
-fail the run.
+1. **Direct Call**: Concrete static calls across four recurrence step functions.
+2. **Monomorphized Generic Call**: Compile-time specialized generic dispatch across four concrete step engines.
+3. **Open-World Polymorphic Dispatch (Predictable Table)**: Dynamic trait/interface vtable dispatch over a repeating 4-entry predictable receiver schedule (`pred[i & 4095] = i & 3`).
+4. **Open-World Polymorphic Dispatch (PRNG-Shuffled Table)**: Dynamic trait/interface vtable dispatch over a Fisher-Yates PRNG-shuffled 4,096-entry receiver table (`shuf[i & 4095]`), measuring indirect branch-misprediction sensitivity (`branch_mispredict_ratio = dyn_shuf_ns / dyn_pred_ns`).
+5. **Closed-World Tagged / Devirtualized Dispatch**: Tagged-union / enum dispatch over the identical PRNG-shuffled receiver sequence, verifying semantic equality (`closed == dyn_shuf`).
+6. **Synchronous Stateful Generator / Iterator**: Pull-based stateful iterator/generator yielding transformed elements across `BENCH_T1B_ITERS` steps.
+7. **Request Context Propagation**: Three-level call chain (`outer -> mid -> leaf`) propagating tenant salt and trace epoch via Kova `Key[i64]` / `with (...)` ambient context (and each language's idiomatic vs tuned context carrier).
+8. **Value-Semantic Error Branch Paths (1% and 50% Error Rates)**: Two-level `Result` / error-union return propagation at deterministic `1%` (`655 / 65536`) and `50%` (`32768 / 65536`) error rates with zero stack-unwinding exceptions.
 
-## Validation
+## Metrics Contract
 
-```sh
-clang -std=c17 -O2 -Wall -Wextra -Werror workloads/t1b-dispatch-err/main.c \
-  -o /tmp/t1b-dispatch-c
-go build -trimpath -o /tmp/t1b-dispatch-go workloads/t1b-dispatch-err/main.go
-rustc --edition=2024 -C opt-level=3 -C debug-assertions=no \
-  workloads/t1b-dispatch-err/main.rs -o /tmp/t1b-dispatch-rust
+Each `run_<lang>.sh` wrapper emits `METRICS {...}` on line 1 and the verified 60-bit decimal checksum on the final line, and populates `KOVA_BENCH_METRICS_JSON` via `workloads/_common/bench_lib.sh`:
 
-printf '\0' | /tmp/t1b-dispatch-c
-printf '\0' | /tmp/t1b-dispatch-go
-printf '\0' | /tmp/t1b-dispatch-rust
-```
+- `ns_per_op`
+- `branch_mispredict_ratio`
+- `err_1pct_ns_per_op`
+- `err_50pct_ns_per_op`
+- `alloc_count` and `alloc_bytes`
+- `text_bytes`, `bss_bytes`, and `max_rss_kib`
 
-The Kova source uses the v1.0-era `catch |error|` / `orelse` syntax from the
-source commit. Compile it with the compiler pinned to `281da163`:
+## Historical E01 Snapshot Preservation
 
-```sh
-KOVA_ROOT=/path/to/kova-core kova build main.kova -O3 -o /tmp/t1b-dispatch-kova
-```
-
-Current post-v1.0 compilers intentionally reject that retired syntax; this is
-an upstream language-evolution boundary, not a workload regression. There are
-no committed result artifacts for this shard.
-
-## Fair-benchmark charter
-
-- Keep the 5,000,000-iteration count and the same input byte across languages.
-- Compare only dispatch phases with equivalent semantics; Keel's additional
-  context phase is reported separately.
-- Verify every phase against the checksum table before accepting timings.
-- Treat results as host- and toolchain-specific and preserve compiler/runtime
-  hashes in provenance.
+The byte-for-byte E01 historical B5 files (`main.kova`, `main.rs`, `main.go`, `main.c`) remain at the root of this directory for manifest audit provenance (`workloads/e01-migration.json`), where input `"0"` produces checksum `2142414646` and input `"1"` produces checksum `882769167`. The migrated Kova 0.4.5 B5 seed-parity kernel (using `??` and `+` with zero `E0920` retired syntax) is also provided in `kova/b5_seed_parity.kova`, while the active 5-language matrix suite lives under `kova/`, `rust/`, `go/`, `zig/`, and `node/`.

@@ -14,3 +14,5 @@ build/
 *.jsonl
 .DS_Store
 .kova-cache/
+
+.bench-cache/

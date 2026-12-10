@@ -4,14 +4,14 @@ import std.mem.{ArenaMgr}
 import std.task.{TaskMgr}
 
 fn exchange(conn: HttpKeepAliveConn) -> bool {
-    let readable = conn.wait_readable() catch |_| { return false }
+    let readable = conn.wait_readable() catch { return false }
     if !readable { return false }
     let arena = ArenaMgr.create(65536)
     defer arena.destroy()
     with (mem: arena) {
-        let next = conn.next_request() catch |_| { return false }
-        let request = next orelse { return false }
-        conn.respond(response(request), true) catch |_| { return false }
+        let next = conn.next_request() catch { return false }
+        let request = next ?? { return false }
+        conn.respond(response(request), true) catch { return false }
     }
     return true
 }
@@ -22,14 +22,14 @@ fn serve(conn: HttpKeepAliveConn) -> void {
 }
 
 fn main() -> i64 {
-    let mut server = HttpServer.bind_loopback() catch |_| { return 1 }
+    let mut server = HttpServer.bind_loopback() catch { return 1 }
     defer server.close()
     let manager = TaskMgr.isolated(workers(), 0)
     defer manager.destroy()
     ready(server.port())
     while true {
-        let conn = server.accept_conn() catch |_| { return 1 }
-        manager.spawn(move || { serve(conn) }) catch |_| {
+        let conn = server.accept_conn() catch { return 1 }
+        manager.spawn(move || { serve(conn) }) catch {
             conn.close()
             return 1
         }

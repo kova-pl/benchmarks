@@ -80,7 +80,7 @@ class TestGenerator(unittest.TestCase):
             for count in self.bench.PACKAGE_TIERS:
                 with self.subTest(packages=count):
                     self.bench.generate_workspace(root / str(count), count)
-                    self.assertTrue((root / str(count) / "keel.mod").is_file())
+                    self.assertTrue((root / str(count) / "mod.kova").is_file())
                     for index in range(count):
                         self.assertTrue(self.bench.package_path(root / str(count), index).is_file())
                     baseline = {
@@ -238,6 +238,12 @@ class TestGenerator(unittest.TestCase):
             timings = bench.parse_timing_trace(trace)
             self.assertEqual(timings["project_resolve_us"], 1)
             self.assertEqual(timings["cgu_total"], 0)
+            chrome_trace = Path(directory) / "chrome_trace.json"
+            chrome_trace.write_text(
+                json.dumps({"traceEvents": [{"name": "kova build", "dur_us": 420}]}),
+                encoding="utf-8",
+            )
+            self.assertEqual(bench.parse_timing_trace(chrome_trace)["total_us"], 420)
 
 
 class TestLiveSmoke(unittest.TestCase):
@@ -246,6 +252,8 @@ class TestLiveSmoke(unittest.TestCase):
         cls.bench = load_bench()
         cls.kova = find_kova()
         if cls.kova is None:
+            if os.environ.get("KOVA_REQUIRE_BIN") == "1" or os.environ.get("GITHUB_ACTIONS") == "true":
+                raise AssertionError("Kova compiler is required when KOVA_REQUIRE_BIN=1 or GITHUB_ACTIONS=true")
             raise unittest.SkipTest("Kova compiler not found; set KOVA_BIN")
 
     def test_runner_smoke_and_profiler_accounting(self):

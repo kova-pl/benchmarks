@@ -4,7 +4,7 @@ This suite measures Kova's compiler cost on deterministic 20- and 50-package mon
 
 ## Workload
 
-Each generated workspace has one `main.keel` executable and N packages under `src/pkgNNN/pkgNNN.keel`. Packages form a private chain from `pkg000` to the leaf. The shared package `N/4` is imported by every fifth downstream package, so public edits reach several consumers while private leaf edits stay local.
+Each generated workspace has one `main.kova` executable and N packages under `src/pkgNNN/pkgNNN.kova` (with a root `mod.kova` manifest). Packages form a private chain from `pkg000` to the leaf. The shared package `N/4` is imported by every fifth downstream package, so public edits reach several consumers while private leaf edits stay local.
 
 The generator is deterministic and has no third-party dependencies. Package source is intentionally small and repetitive; the matrix measures compiler pipeline and cache behavior, not application compute.
 

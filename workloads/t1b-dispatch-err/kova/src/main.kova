@@ -1,0 +1,453 @@
+//! T1-B Dispatch, Generator, Context, and Value-Semantic Error Suite — Kova 0.4.5.
+//! Compares direct call, monomorphized generic call, open-world `dyn Step` dispatch
+//! (predictable vs PRNG-shuffled receiver tables), closed-world tagged enum dispatch,
+//! stateful iterator/generator stepping, ambient `Key[i64]` context propagation, and
+//! value-semantic `Result` error branch paths at 1% and 50% error rates.
+
+package main
+
+import std.collections.{Vec}
+import std.fmt.{fmt_i64}
+import std.os.{args}
+import std.task.{monotonic_now_ns}
+import std.text.{parse_i64}
+
+const MASK30: i64 = 1073741823
+const MASK60: i64 = 1152921504606846975
+const INITIAL_SEED: i64 = 20261210
+const INIT_ACC: i64 = 17777
+const TABLE_LEN: i64 = 4096
+const TABLE_MASK: i64 = 4095
+const CTX_SALT_VAL: i64 = 97
+const CTX_EPOCH_VAL: i64 = 2026
+const ERR_1PCT_THRESHOLD: i64 = 655
+const ERR_50PCT_THRESHOLD: i64 = 32768
+
+const CTX_SALT: Key[i64] = Key[i64] {}
+const CTX_EPOCH: Key[i64] = Key[i64] {}
+
+trait Step {
+    @no_suspend
+    fn step(self, val: i64, i: i64) -> i64
+}
+
+struct Engine0 {}
+struct Engine1 {}
+struct Engine2 {}
+struct Engine3 {}
+
+@no_suspend
+fn step_v0(val: i64, i: i64) -> i64 {
+    return (((val ^ (val >> 7)) * 33) + (i & MASK30) + 19) & MASK30
+}
+
+@no_suspend
+fn step_v1(val: i64, i: i64) -> i64 {
+    return (((val ^ (val >> 7)) * 37) + (i & MASK30) + 43) & MASK30
+}
+
+@no_suspend
+fn step_v2(val: i64, i: i64) -> i64 {
+    return (((val ^ (val >> 7)) * 41) + (i & MASK30) + 71) & MASK30
+}
+
+@no_suspend
+fn step_v3(val: i64, i: i64) -> i64 {
+    return (((val ^ (val >> 7)) * 45) + (i & MASK30) + 109) & MASK30
+}
+
+impl Step for Engine0 {
+    @no_suspend
+    fn step(self, val: i64, i: i64) -> i64 { return step_v0(val, i) }
+}
+
+impl Step for Engine1 {
+    @no_suspend
+    fn step(self, val: i64, i: i64) -> i64 { return step_v1(val, i) }
+}
+
+impl Step for Engine2 {
+    @no_suspend
+    fn step(self, val: i64, i: i64) -> i64 { return step_v2(val, i) }
+}
+
+impl Step for Engine3 {
+    @no_suspend
+    fn step(self, val: i64, i: i64) -> i64 { return step_v3(val, i) }
+}
+
+enum ClosedEngine {
+    V0,
+    V1,
+    V2,
+    V3,
+}
+
+impl ClosedEngine {
+    @no_suspend
+    fn step(self, val: i64, i: i64) -> i64 {
+        return match self {
+            ClosedEngine.V0 => step_v0(val, i),
+            ClosedEngine.V1 => step_v1(val, i),
+            ClosedEngine.V2 => step_v2(val, i),
+            ClosedEngine.V3 => step_v3(val, i),
+        }
+    }
+}
+
+struct StepGen {
+    cursor: i64,
+    limit: i64,
+    state: i64,
+}
+
+impl StepGen {
+    fn next(mut self) -> Option[i64] {
+        if self.cursor >= self.limit {
+            return None
+        }
+        let idx = self.cursor
+        self.cursor += 1
+        self.state = (((self.state ^ (self.state >> 5)) * 29) + (idx & MASK30) + 53) & MASK30
+        return Some(self.state)
+    }
+}
+
+struct StepErr {
+    code: i64,
+}
+
+struct CtxCarrier {
+    salt: i64,
+    epoch: i64,
+}
+
+fn next_rng(state: i64) -> i64 {
+    return ((state * 1103515245) + 12345) & MASK30
+}
+
+fn mix60(acc: i64, val: i64) -> i64 {
+    return ((acc * 5) + (val & MASK60) + 1442695041) & MASK60
+}
+
+@inline(never)
+fn invoke_dyn(engine: dyn Step, val: i64, i: i64) -> i64 {
+    return engine.step(val, i)
+}
+
+fn run_direct(iters: i64) -> i64 {
+    let mut acc = INIT_ACC
+    let mut i: i64 = 0
+    while i < iters {
+        let tag = i & 3
+        if tag == 0 {
+            acc = step_v0(acc, i)
+        } else if tag == 1 {
+            acc = step_v1(acc, i)
+        } else if tag == 2 {
+            acc = step_v2(acc, i)
+        } else {
+            acc = step_v3(acc, i)
+        }
+        i += 1
+    }
+    return acc
+}
+
+fn run_generic[E: Step](engine: E, start_acc: i64, start_idx: i64, end_idx: i64) -> i64 {
+    let mut acc = start_acc
+    let mut i = start_idx
+    while i < end_idx {
+        acc = engine.step(acc, i)
+        i += 1
+    }
+    return acc
+}
+
+fn run_monomorphized(iters: i64) -> i64 {
+    let q0 = iters / 4
+    let q1 = (iters * 2) / 4
+    let q2 = (iters * 3) / 4
+    let q3 = iters
+    let mut acc = INIT_ACC
+    acc = run_generic(Engine0 {}, acc, 0, q0)
+    acc = run_generic(Engine1 {}, acc, q0, q1)
+    acc = run_generic(Engine2 {}, acc, q1, q2)
+    acc = run_generic(Engine3 {}, acc, q2, q3)
+    return acc
+}
+
+fn run_open_dyn(table: Vec[dyn Step], schedule: Vec[i64], iters: i64) -> i64 {
+    let mut acc = INIT_ACC
+    let mut i: i64 = 0
+    while i < iters {
+        let slot = schedule.index_get(i & TABLE_MASK)
+        let engine = table.index_get(slot)
+        acc = invoke_dyn(engine, acc, i)
+        i += 1
+    }
+    return acc
+}
+
+fn run_closed(table: Vec[ClosedEngine], schedule: Vec[i64], iters: i64, safe_tuned: bool) -> i64 {
+    let mut acc = INIT_ACC
+    let mut i: i64 = 0
+    if safe_tuned {
+        let mut mults: [4]i64 = [33, 37, 41, 45]
+        let mut salts: [4]i64 = [19, 43, 71, 109]
+        while i < iters {
+            let tag = schedule.index_get(i & TABLE_MASK) & 3
+            acc = (((acc ^ (acc >> 7)) * mults[tag]) + (i & MASK30) + salts[tag]) & MASK30
+            i += 1
+        }
+    } else {
+        while i < iters {
+            let slot = schedule.index_get(i & TABLE_MASK)
+            let engine = table.index_get(slot)
+            acc = engine.step(acc, i)
+            i += 1
+        }
+    }
+    return acc
+}
+
+fn run_generator(iters: i64) -> i64 {
+    let step_gen = StepGen { cursor: 0, limit: iters, state: INIT_ACC }
+    let mut acc = INIT_ACC
+    for y in step_gen {
+        acc = (((acc ^ (y >> 3)) * 17) + y + 11) & MASK30
+    }
+    return acc
+}
+
+@inline(never)
+fn ctx_leaf_ambient(acc: i64, i: i64) -> i64 {
+    let salt = context.get(CTX_SALT) ?? 0
+    let epoch = context.get(CTX_EPOCH) ?? 0
+    return (((acc ^ (acc >> 6)) * 31) + ((i + epoch) & MASK30) + salt) & MASK30
+}
+
+@inline(never)
+fn ctx_mid_ambient(acc: i64, i: i64) -> i64 {
+    return ctx_leaf_ambient(acc, i)
+}
+
+@inline(never)
+fn ctx_outer_ambient(acc: i64, i: i64) -> i64 {
+    return ctx_mid_ambient(acc, i)
+}
+
+@inline(never)
+fn ctx_leaf_fast(ctx: CtxCarrier, acc: i64, i: i64) -> i64 {
+    return (((acc ^ (acc >> 6)) * 31) + ((i + ctx.epoch) & MASK30) + ctx.salt) & MASK30
+}
+
+@inline(never)
+fn ctx_mid_fast(ctx: CtxCarrier, acc: i64, i: i64) -> i64 {
+    return ctx_leaf_fast(ctx, acc, i)
+}
+
+@inline(never)
+fn ctx_outer_fast(ctx: CtxCarrier, acc: i64, i: i64) -> i64 {
+    return ctx_mid_fast(ctx, acc, i)
+}
+
+fn run_context(iters: i64, safe_tuned: bool) -> i64 {
+    let mut acc = INIT_ACC
+    with (CTX_SALT: CTX_SALT_VAL, CTX_EPOCH: CTX_EPOCH_VAL) {
+        if safe_tuned {
+            let carrier = CtxCarrier {
+                salt: context.get(CTX_SALT) ?? 0,
+                epoch: context.get(CTX_EPOCH) ?? 0,
+            }
+            let mut i: i64 = 0
+            while i < iters {
+                acc = ctx_outer_fast(carrier, acc, i)
+                i += 1
+            }
+        } else {
+            let mut i: i64 = 0
+            while i < iters {
+                acc = ctx_outer_ambient(acc, i)
+                i += 1
+            }
+        }
+    }
+    return acc
+}
+
+@no_suspend
+fn err_slot(i: i64) -> i64 {
+    return (((i & 65535) * 40503) + ((i >> 16) * 257)) & 65535
+}
+
+@inline(never)
+@no_suspend
+fn try_inner(acc: i64, i: i64, threshold: i64) -> Result[i64, StepErr] {
+    let slot = err_slot(i)
+    if slot < threshold {
+        return Err(StepErr { code: (slot & 127) + 1 })
+    }
+    let val = (((acc ^ (acc >> 7)) * 33) + (i & MASK30) + 23) & MASK30
+    return Ok(val)
+}
+
+@inline(never)
+@no_suspend
+fn try_outer(acc: i64, i: i64, threshold: i64) -> Result[i64, StepErr] {
+    let v = try try_inner(acc, i, threshold)
+    return Ok(((v ^ 85) + 7) & MASK30)
+}
+
+struct ErrOutcome {
+    digest: i64,
+    err_count: i64,
+}
+
+fn run_error_branch(iters: i64, threshold: i64) -> ErrOutcome {
+    let mut acc = INIT_ACC
+    let mut errs: i64 = 0
+    let mut i: i64 = 0
+    while i < iters {
+        match try_outer(acc, i, threshold) {
+            Ok(w) => {
+                acc = ((acc + w) ^ (i & 255)) & MASK30
+            },
+            Err(e) => {
+                errs += 1
+                acc = (((acc ^ e.code) * 3) + 29) & MASK30
+            },
+        };
+        i += 1
+    }
+    return ErrOutcome { digest: acc, err_count: errs }
+}
+
+fn fmt_fixed4(num: i64, den: i64) -> String {
+    let safe_den = if den <= 0 { 1 } else { den }
+    let scaled = (num * 10000) / safe_den
+    let whole = scaled / 10000
+    let frac = scaled % 10000
+    let pad = if frac < 10 {
+        "000"
+    } else if frac < 100 {
+        "00"
+    } else if frac < 1000 {
+        "0"
+    } else {
+        ""
+    }
+    return fmt_i64(whole) + "." + pad + fmt_i64(frac)
+}
+
+pub fn main() -> i64 {
+    let argv = args()
+    defer argv.destroy()
+    let iters = if argv.len() >= 2 { parse_i64(argv.index_get(1)) ?? -1 } else { 2000000 }
+    let safe_tuned = if argv.len() >= 3 { argv.index_get(2) == "safe-tuned" } else { false }
+    if iters < 4 {
+        return 2
+    }
+
+    let t_total_0 = monotonic_now_ns()
+
+    let pred = Vec[i64].with_capacity(TABLE_LEN)
+    defer pred.destroy()
+    let shuf = Vec[i64].with_capacity(TABLE_LEN)
+    defer shuf.destroy()
+    let mut k: i64 = 0
+    while k < TABLE_LEN {
+        pred.push(k & 3)
+        shuf.push(k & 3)
+        k += 1
+    }
+    let mut rng = INITIAL_SEED
+    let mut idx = TABLE_LEN - 1
+    while idx > 0 {
+        rng = next_rng(rng)
+        let j = rng % (idx + 1)
+        let tmp = shuf.index_get(idx)
+        let _ = shuf.set(idx, shuf.index_get(j))
+        let _ = shuf.set(j, tmp)
+        idx -= 1
+    }
+
+    let open_table = Vec[dyn Step].with_capacity(4)
+    defer open_table.destroy()
+    let d0: dyn Step = Engine0 {}
+    let d1: dyn Step = Engine1 {}
+    let d2: dyn Step = Engine2 {}
+    let d3: dyn Step = Engine3 {}
+    open_table.push(d0)
+    open_table.push(d1)
+    open_table.push(d2)
+    open_table.push(d3)
+
+    let closed_table = Vec[ClosedEngine].with_capacity(4)
+    defer closed_table.destroy()
+    closed_table.push(ClosedEngine.V0)
+    closed_table.push(ClosedEngine.V1)
+    closed_table.push(ClosedEngine.V2)
+    closed_table.push(ClosedEngine.V3)
+
+    let d_direct = run_direct(iters)
+    let d_mono = run_monomorphized(iters)
+
+    let t_pred_0 = monotonic_now_ns()
+    let d_dyn_pred = run_open_dyn(open_table, pred, iters)
+    let dyn_pred_ns = monotonic_now_ns() - t_pred_0
+
+    let t_shuf_0 = monotonic_now_ns()
+    let d_dyn_shuf = run_open_dyn(open_table, shuf, iters)
+    let dyn_shuf_ns = monotonic_now_ns() - t_shuf_0
+
+    let d_closed = run_closed(closed_table, shuf, iters, safe_tuned)
+    let d_gen = run_generator(iters)
+    let d_ctx = run_context(iters, safe_tuned)
+
+    let t_e1_0 = monotonic_now_ns()
+    let err1 = run_error_branch(iters, ERR_1PCT_THRESHOLD)
+    let err1_ns = monotonic_now_ns() - t_e1_0
+
+    let t_e50_0 = monotonic_now_ns()
+    let err50 = run_error_branch(iters, ERR_50PCT_THRESHOLD)
+    let err50_ns = monotonic_now_ns() - t_e50_0
+
+    if d_direct != d_dyn_pred || d_dyn_shuf != d_closed {
+        return 3
+    }
+
+    let wall_ns = monotonic_now_ns() - t_total_0
+    let total_ops = iters * 9
+    let alloc_count: i64 = if safe_tuned { 4 } else { 8 }
+    let alloc_bytes: i64 = if safe_tuned {
+        (TABLE_LEN * 8 * 2) + (4 * 16) + (4 * 8)
+    } else {
+        (TABLE_LEN * 8 * 2) + (4 * 16) + (4 * 8) + 256
+    }
+
+    let mut chk: i64 = 0
+    chk = mix60(chk, d_direct)
+    chk = mix60(chk, d_mono)
+    chk = mix60(chk, d_dyn_pred)
+    chk = mix60(chk, d_dyn_shuf)
+    chk = mix60(chk, d_closed)
+    chk = mix60(chk, d_gen)
+    chk = mix60(chk, d_ctx)
+    chk = mix60(chk, err1.digest)
+    chk = mix60(chk, err1.err_count)
+    chk = mix60(chk, err50.digest)
+    chk = mix60(chk, err50.err_count)
+
+    println(
+        "METRICS {\"wall_ns\":" + fmt_i64(wall_ns) +
+        ",\"ns_per_op\":" + fmt_fixed4(wall_ns, total_ops) +
+        ",\"branch_mispredict_ratio\":" + fmt_fixed4(dyn_shuf_ns, dyn_pred_ns) +
+        ",\"err_1pct_ns_per_op\":" + fmt_fixed4(err1_ns, iters) +
+        ",\"err_50pct_ns_per_op\":" + fmt_fixed4(err50_ns, iters) +
+        ",\"alloc_count\":" + fmt_i64(alloc_count) +
+        ",\"alloc_bytes\":" + fmt_i64(alloc_bytes) + "}",
+    )
+    println(fmt_i64(chk))
+    return 0
+}

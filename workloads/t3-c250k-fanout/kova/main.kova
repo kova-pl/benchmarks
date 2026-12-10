@@ -1,0 +1,181 @@
+//! T3 C250K High-Density Idle Connection & Topic Pub/Sub Fan-Out Server — Kova v0.4.5 (pure safe stdlib).
+
+package main
+
+import std.collections.{Vec}
+import std.fmt.{fmt_i64}
+import std.fs.{OsFs}
+import std.net.{TcpListener, TcpStream, tcp_connect_loopback, tcp_recv_line, tcp_send_line}
+import std.os.{args}
+import std.sync.{CoMutex}
+import std.sync.broadcast.{Broadcast}
+import std.task.{TaskMgr, TaskScope}
+import std.text.{byte_len, byte_slice, find_byte_offset, parse_i64, starts_with, trim_ascii}
+
+const MASK30: i64 = 1073741823
+
+fn pick_topic(
+    idx: i64,
+    t0: Broadcast[String],
+    t1: Broadcast[String],
+    t2: Broadcast[String],
+    t3: Broadcast[String],
+) -> Broadcast[String] {
+    if idx == 0 { return t0 }
+    if idx == 1 { return t1 }
+    if idx == 2 { return t2 }
+    return t3
+}
+
+fn handle_client(
+    mut stream: TcpStream,
+    bound_port: i64,
+    t0: Broadcast[String],
+    t1: Broadcast[String],
+    t2: Broadcast[String],
+    t3: Broadcast[String],
+    lock: CoMutex,
+    state: Vec[i64],
+) -> void {
+    defer stream.close()
+    while true {
+        let raw = tcp_recv_line(stream, 256) catch { return }
+        let line = trim_ascii(raw)
+        if byte_len(line) == 0 { continue }
+
+        if starts_with(line, "IDLE ") {
+            let cid = byte_slice(line, 5, byte_len(line))
+            lock.lock()
+            let _ = state.set(1, state[1] + 1)
+            lock.unlock()
+            tcp_send_line(stream, "OK IDLE " + cid, 256) catch { return }
+        } else if starts_with(line, "PING ") {
+            let s_str = byte_slice(line, 5, byte_len(line))
+            let seed = parse_i64(s_str) ?? 0
+            let dg = ((seed * 257) + 13) & MASK30
+            tcp_send_line(stream, "PONG " + fmt_i64(dg), 256) catch { return }
+        } else if starts_with(line, "SUB ") {
+            let t_str = byte_slice(line, 4, byte_len(line))
+            let tidx = (parse_i64(t_str) ?? 0) & 3
+            let bcast = pick_topic(tidx, t0, t1, t2, t3)
+            let rx = bcast.subscribe()
+            defer rx.destroy()
+            tcp_send_line(stream, "OK SUB " + fmt_i64(tidx), 256) catch { return }
+            while true {
+                let msg = rx.recv() catch { return }
+                tcp_send_line(stream, msg, 256) catch { return }
+            }
+            return
+        } else if starts_with(line, "PUB ") {
+            let rest1 = byte_slice(line, 4, byte_len(line))
+            let Some(sp1) = find_byte_offset(rest1, " ", 0) else { return }
+            let tidx = (parse_i64(byte_slice(rest1, 0, sp1)) ?? 0) & 3
+            let rest2 = byte_slice(rest1, sp1 + 1, byte_len(rest1))
+            let Some(sp2) = find_byte_offset(rest2, " ", 0) else { return }
+            let seq = parse_i64(byte_slice(rest2, 0, sp2)) ?? 0
+            let seed = parse_i64(byte_slice(rest2, sp2 + 1, byte_len(rest2))) ?? 0
+
+            let dg = ((tidx * 131071) + (seq * 40503) + ((seed * 6789) & MASK30) + 29) & MASK30
+            let frame = "MSG " + fmt_i64(tidx) + " " + fmt_i64(seq) + " " + fmt_i64(dg)
+            let bcast = pick_topic(tidx, t0, t1, t2, t3)
+            bcast.send(frame) catch {}
+            tcp_send_line(stream, "ACK " + fmt_i64(seq) + " " + fmt_i64(dg), 256) catch { return }
+        } else if line == "SHUTDOWN" {
+            lock.lock()
+            let _ = state.set(0, 1)
+            lock.unlock()
+            t0.close()
+            t1.close()
+            t2.close()
+            t3.close()
+            tcp_send_line(stream, "BYE", 64) catch {}
+            if let Ok(mut wake_conn) = tcp_connect_loopback(bound_port) {
+                wake_conn.close()
+            }
+            return
+        } else {
+            tcp_send_line(stream, "ERR", 64) catch { return }
+        }
+    }
+}
+
+pub fn main() -> i64 {
+    let mut host = "127.0.0.1"
+    let mut port: i64 = 0
+    let mut port_dir = ""
+
+    let argv = args()
+    let mut ai: i64 = 1
+    while ai < argv.len() {
+        if argv[ai] == "--host" && ai + 1 < argv.len() {
+            host = argv[ai + 1]
+            ai += 2
+        } else if argv[ai] == "--port" && ai + 1 < argv.len() {
+            port = parse_i64(argv[ai + 1]) ?? 0
+            ai += 2
+        } else if argv[ai] == "--port-dir" && ai + 1 < argv.len() {
+            port_dir = argv[ai + 1]
+            ai += 2
+        } else {
+            ai += 1
+        }
+    }
+
+    let mut listener = TcpListener.bind(host, port) catch { return 1 }
+    defer listener.close()
+    let bound_port = listener.port
+
+    let t0 = Broadcast[String].create(4096)
+    defer t0.destroy()
+    let t1 = Broadcast[String].create(4096)
+    defer t1.destroy()
+    let t2 = Broadcast[String].create(4096)
+    defer t2.destroy()
+    let t3 = Broadcast[String].create(4096)
+    defer t3.destroy()
+
+    let lock = CoMutex.create()
+    defer lock.destroy()
+    let state = Vec[i64].with_capacity(2)
+    state.push(0)
+    state.push(0)
+
+    if byte_len(port_dir) > 0 {
+        if let Ok(fs) = OsFs.open(port_dir) {
+            fs.write_atomic("ready.port", fmt_i64(bound_port) + "\n") catch {}
+            fs.destroy()
+        }
+    }
+    println("READY " + fmt_i64(bound_port))
+
+    let manager = TaskMgr.isolated(4, 0)
+    defer manager.destroy()
+    let wave = TaskScope.create(manager, 0)
+    defer wave.destroy()
+
+    while true {
+        lock.lock()
+        let stopping = state[0] != 0
+        lock.unlock()
+        if stopping { break }
+
+        let mut peer = listener.accept() catch { break }
+        lock.lock()
+        let stopping_after = state[0] != 0
+        lock.unlock()
+        if stopping_after {
+            peer.close()
+            break
+        }
+
+        wave.spawn(move || {
+            handle_client(peer, bound_port, t0, t1, t2, t3, lock, state)
+        }) catch {
+            peer.close()
+            break
+        }
+    }
+
+    let _ = wave.join()
+    return 0
+}

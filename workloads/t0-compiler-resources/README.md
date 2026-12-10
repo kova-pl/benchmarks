@@ -1,10 +1,10 @@
 # Compiler resources
 
-Compare Kova, Rust, Go, and Zig on the same 10-, 50-, or 200-package dependency graph. Each graph has an executable that exercises every package. A shared package feeds a tree of diamond dependencies, with at most eight dependency edges between the shared package and any downstream package. Rust uses workspace crates, Go uses internal packages, Zig uses source modules, and Kova uses `keel.mod` and `.keel` sources.
+Compare Kova, Rust, Go, and Zig on the same 10-, 50-, or 200-package dependency graph. Each graph has an executable that exercises every package. A shared package feeds a tree of diamond dependencies, with at most eight dependency edges between the shared package and any downstream package. Rust uses workspace crates, Go uses internal packages, Zig uses source modules, and Kova uses `mod.kova` and `.kova` sources.
 
 ## Run
 
-Use Python 3.10+ on macOS, Linux, or Windows, with the selected native toolchains installed. The runner uses the Python standard library. Use Kova v0.4.4, Rust with Cargo, Go 1.22 or newer, and Zig 0.16.0. Keep the paths to required native linkers and SDKs available to the toolchains.
+Use Python 3.10+ on macOS, Linux, or Windows, with the selected native toolchains installed. The runner uses the Python standard library. Use Kova v0.4.5+, Rust with Cargo, Go 1.22 or newer, and Zig 0.16.0. Keep the paths to required native linkers and SDKs available to the toolchains.
 
 ```sh
 python3 workloads/t0-compiler-resources/run_bench.py \

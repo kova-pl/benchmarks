@@ -1,68 +1,16 @@
-# T3 HTTP gateway (B3 successor)
+# T3 HTTP/1.1 + H2-Frame Gateway (`t3-http-gateway`)
 
-Source-only successor for the `t3-http-gateway` matrix shard, migrated
-byte-for-byte from the core Kova `benchmarks/cross_lang/b3_http_api/` shard at
-commit `281da163028bd9f989a53b0c2fe876668db90821`.
+Five-language (`kova`, `rust`, `go`, `zig`, `node`) production gateway workload measuring HTTP/1.1 keep-alive + RFC 9113 H2-frame routing, Bearer HMAC token authentication, OTLP JSON trace payload transformation, and **I-2 Production Observability Tax** under open-loop constant-rate pacing.
 
-The shard drives 10,000 `POST /orders` requests over 32 and 64 concurrent
-HTTP/1.1 connections. It rejects a malformed order during preflight, verifies
-HTTP version, status, content type, and exact response body, and requires zero
-errors and zero new measured connections.
+## Architecture & Fairness Contracts
 
-| File | Role |
-| --- | --- |
-| `main.go` | Go `net/http` server |
-| `main.rs` | Rust std-only threaded TCP server |
-| `main.c` | C pthread/POSIX socket server |
-| `native.kova` | Kova native HTTP framing adapter |
-| `legacy.kova` | Kova compatibility adapter for pre-hardening runtimes |
-| `api.kova` | Shared Kova request validation and response formatting |
-| `loadgen.go` | Shared dependency-free loopback load generator |
-
-## Shared order codec
-
-The Go, C, Rust, and Kova variants use the shared order codec archived at
-`workloads/_archive/core-cross-lang/order/`. A B3 runner must stage the shard
-and codec as sibling directories, matching the original core layout:
-
-```text
-sources/
-  t3_http_gateway/
-    main.c
-    main.rs
-    ...
-  order/
-    order.go
-    order.h
-    order.rs
-    order.keel
-```
-
-The Go build compiles `main.go` together with `order.go`; `main.c` includes
-`../order/order.h`; `main.rs` imports `../order/order.rs`; and `api.kova`
-imports the `order` package. The source files intentionally remain
-byte-identical to the core commit; staging is the runner's job.
-
-## Validation
-
-Go, C, and Rust can be compiled directly from this directory after staging the
-order codec. Kova compilation also needs the matching core `std/` checkout:
-
-```sh
-KOVA_ROOT=/path/to/kova-core \
-  kova build native.kova -O3 -o /tmp/t3-http-gateway
-```
-
-`native.kova` requires a runtime that exports the HTTP keep-alive framing ABI;
-use `legacy.kova` for older runtimes. There are no committed result artifacts
-for this shard. Smoke or loaded reports must stay outside the worktree.
-
-## Fair-benchmark charter
-
-- Use the same order fixtures, warmup count, request count, and connection
-  widths for every language.
-- Keep the load generator on the same host and otherwise idle.
-- A measured row must report zero errors and zero new connections for
-  keep-alive mode.
-- Treat results as host- and toolchain-specific; compare only runs with
-  matching compiler/runtime hashes and provenance.
+1. **Open-Loop Coordinated-Omission-Free Load Generation (`open_loop_loadgen.py` + `oha 1.5.0`)**:
+   - Requests are scheduled at deterministic arrival timestamps $t_{\text{sched}}(i) = t_0 + i \cdot \Delta t$.
+   - End-to-end request latency is anchored to $t_{\text{done}}(i) - t_{\text{sched}}(i)$ (and drives `oha --latency-correction` when `oha` or `BENCH_LOADGEN_IP` cross-VM `COLLOCATED` gVNIC topology is active), preventing stall-induced Coordinated Omission.
+2. **Gateway Middleware & Routes**:
+   - Keyed two-pass HMAC-FNV32 Bearer authentication (`401 Unauthorized` on bad/missing token).
+   - `POST /v1/otlp/traces`: parses OTLP span JSON (`trace_id`, `span_id`, `service`, `duration_us`, `attrs`) and computes deterministic shard + 30-bit transform digest.
+   - `POST /v1/h2-frame`: decodes 9-byte RFC 9113 HTTP/2 frame header (`length24`, `type`, `flags`, 31-bit odd client `stream_id`) + payload and rejects malformed/even-stream frames with `400 Bad Request`.
+3. **I-2 Observability Tax A/B Comparison**:
+   - Executes back-to-back `obs=off` vs `obs=prod-standard` (structured span timing + 1024-slot ring buffer diagnostics) and evaluates `obs_tax_rps_delta_pct` and `obs_tax_p99_us_delta` against I-2 thresholds, reporting `P50 / P99 / P99.9` open-loop latencies.
+   - Preserves E01 baseline sources (`api.kova`, `legacy.kova`, `native.kova`, `main.c`, `main.go`, `main.rs`, `loadgen.go`) alongside v0.4.5-native `kova/e01_native_v045.kova` and `kova/main.kova`.
