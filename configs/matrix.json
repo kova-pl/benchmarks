@@ -43,9 +43,9 @@
       "phase": "t3-net",
       "machine_profile": "net-compact",
       "estimated_seconds": 240,
-      "languages": ["kova", "rust", "go", "zig", "node"],
+      "languages": ["kova", "rust", "go"],
       "corpora": ["json-otlp-traces"],
-      "description": "Cross-VM open-loop HTTP/1.1 + HTTP/2 gateway over gVNIC with live observability tax toggle"
+      "description": "Verified HTTP/1.1 order processing over 32 and 64 persistent loopback connections"
     },
     {
       "id": "t3-c250k-fanout",

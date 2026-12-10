@@ -239,19 +239,19 @@
     },
     {
       "source": "benchmarks/cross_lang/b3_http_api/api.keel",
-      "destination": "workloads/t3-http-gateway/api.keel",
+      "destination": "workloads/t3-http-gateway/api.kova",
       "source_bytes": 959,
       "source_sha256": "ab97438ff8f6263737e1c599d74645afcf3a0cfc3be78cd4c4b306e58bd8736d",
-      "destination_sha256": "ab97438ff8f6263737e1c599d74645afcf3a0cfc3be78cd4c4b306e58bd8736d",
-      "adapted": false
+      "destination_sha256": "b78544970790f5fb90a0fa9c95e86d8d809a2cdc8d5afaef05a914fdb9a87379",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b3_http_api/legacy.keel",
-      "destination": "workloads/t3-http-gateway/legacy.keel",
+      "destination": "workloads/t3-http-gateway/legacy.kova",
       "source_bytes": 3398,
       "source_sha256": "2da2ab858f85de519750683df842929f001d31aef6cdff5acff8117d236b07b5",
-      "destination_sha256": "2da2ab858f85de519750683df842929f001d31aef6cdff5acff8117d236b07b5",
-      "adapted": false
+      "destination_sha256": "892d0f79ce4482c4fcaeb84e9b1d94a3f18659a7c040314ad216a33b082eb7cc",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b3_http_api/main.c",
@@ -279,11 +279,11 @@
     },
     {
       "source": "benchmarks/cross_lang/b3_http_api/native.keel",
-      "destination": "workloads/t3-http-gateway/native.keel",
+      "destination": "workloads/t3-http-gateway/native.kova",
       "source_bytes": 1122,
       "source_sha256": "ffd12b010889734a5b6eaf629b5f8c06c8f85a30a8c67430eb2a9fdcd3164ce2",
-      "destination_sha256": "ffd12b010889734a5b6eaf629b5f8c06c8f85a30a8c67430eb2a9fdcd3164ce2",
-      "adapted": false
+      "destination_sha256": "50c2375eac894a2ad6cdfbdd87d0fc918fdb5b2d9b97810286b471475185f92b",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b5_dispatch_gen/main.c",

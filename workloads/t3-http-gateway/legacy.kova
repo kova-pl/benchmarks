@@ -1,0 +1,62 @@
+import api.{response, workers, ready}
+import std.http.types.{HttpErr}
+import std.http.parse.{parse_http_request, format_http_response_with_connection}
+import std.mem.{ArenaMgr}
+import std.net.{TcpStream, TcpListener}
+import std.task.{TaskMgr}
+import std.text.{byte_len, byte_slice, contains}
+
+// Clients send one request at a time. The adapter parses and formats each
+// message itself using the standard library's TCP and HTTP functions.
+fn exchange(stream: TcpStream) -> bool {
+    let arena = ArenaMgr.create(65536)
+    defer arena.destroy()
+    with (mem: arena) {
+        let capacity = 4096
+        let mut raw = ""
+        while byte_len(raw) < capacity {
+            let chunk = stream.recv_bounded(capacity - byte_len(raw))
+            if chunk == "" { return false }
+            raw = raw + chunk
+            match parse_http_request(raw) {
+                Ok(req) => {
+                    let keep = !contains(req.headers, "\r\nConnection: close")
+                    let wire = format_http_response_with_connection(response(req), keep) catch { return false }
+                    let size = byte_len(wire)
+                    let mut sent = 0
+                    while sent < size {
+                        let count = stream.send(byte_slice(wire, sent, size)) catch { return false }
+                        if count <= 0 { return false }
+                        sent += count
+                    }
+                    return keep
+                },
+                Err(HttpErr.Incomplete) => {},
+                Err(_) => { return false },
+            }
+        }
+    }
+    return false
+}
+
+fn serve(stream: TcpStream) -> void {
+    let mut stream = stream
+    defer stream.close()
+    while exchange(stream) {}
+}
+
+fn main() -> i64 {
+    let mut listener = TcpListener.bind("127.0.0.1", 0) catch { return 1 }
+    defer listener.close()
+    let manager = TaskMgr.isolated(workers(), 0)
+    defer manager.destroy()
+    ready(listener.port)
+    while true {
+        let mut stream = listener.accept() catch { return 1 }
+        manager.spawn(move || { serve(stream) }) catch {
+            stream.close()
+            return 1
+        }
+    }
+    return 0
+}

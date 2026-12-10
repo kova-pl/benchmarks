@@ -5,8 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+
+import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -14,17 +17,33 @@ SUITE = REPO_ROOT / "workloads" / "t3-http-gateway"
 ORDER = REPO_ROOT / "workloads" / "_archive" / "core-cross-lang" / "order"
 
 
+@pytest.mark.parametrize("entry", ["native", "legacy"])
+def test_kova_gateway_build_and_request_parity(build_kova, tmp_path, entry):
+    binary = build_kova(SUITE / f"{entry}.kova")
+    go = shutil.which("go")
+    if not go:
+        pytest.fail("Go is required to verify the Kova gateway with the shared load generator")
+    loadgen = tmp_path / "loadgen"
+    subprocess.run([go, "build", "-trimpath", "-o", loadgen, SUITE / "loadgen.go"],
+                   check=True, capture_output=True, text=True)
+    result = subprocess.run([sys.executable, SUITE / "measure_gateway.py", binary, loadgen],
+                            capture_output=True, text=True, timeout=150)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "orders:10000:10000"
+
+
 class TestT3HttpGateway(unittest.TestCase):
     def test_source_layout_is_complete(self) -> None:
         for name in (
             "README.md",
-            "api.keel",
-            "legacy.keel",
+            "api.kova",
+            "legacy.kova",
             "loadgen.go",
             "main.c",
             "main.go",
             "main.rs",
-            "native.keel",
+            "native.kova",
+            "order.kova",
         ):
             self.assertTrue((SUITE / name).is_file(), msg=name)
         for name in ("order.go", "order.h", "order.keel", "order.rs"):
