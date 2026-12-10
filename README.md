@@ -12,8 +12,9 @@ Install pytest and run `python3 -m pytest -q` with a current Kova compiler on
 `PATH` or selected by `KOVA_BIN`. Use `KOVA_ROOT` to include tests that inspect
 the core compiler source checkout.
 
-The manual Spot workflow checks real builds with the cached head compiler
-before provisioning benchmark VMs. Its comparison defaults are `v0.4.6`
+The manual Spot workflow builds and verifies the scheduled Kova workloads
+with every scheduled compiler tag on each requested architecture before
+provisioning benchmark VMs. Its comparison defaults are `v0.4.6`
 and `HEAD`. Both execution and analysis use the same explicit run ID.
 Each run stores `manifest.json` beside its GCS `shards/` directory. Resuming
 requires the original configuration and suite, and analysis requires every

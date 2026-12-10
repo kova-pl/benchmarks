@@ -64,3 +64,32 @@ def test_kova_cache_integrity_checked_before_unpacking(tmp_path, corrupt):
     else:
         assert proc.returncode == 0, proc.stderr
         assert (target / entry.name).read_bytes() == contents
+
+
+@pytest.mark.parametrize("missing", ["receipt", "archive", None])
+def test_kova_preflight_requires_receipt_and_its_archive(tmp_path, missing):
+    if missing != "receipt":
+        (tmp_path / "prev.json").write_text(json.dumps({
+            "tag": "prev", "arch": "aarch64", "ext": ".tar.gz", "sha256": "0" * 64,
+        }), encoding="utf-8")
+    if missing != "archive":
+        (tmp_path / "prev.tar.gz").touch()
+    mock = tmp_path / "gcloud"
+    mock.write_text(
+        '#!/bin/bash\n'
+        'case "$2" in\n'
+        '  cat) cat "$MOCK_CACHE/${3##*/}" ;;\n'
+        '  ls) test -f "$MOCK_CACHE/${3##*/}" ;;\n'
+        '  *) exit 2 ;;\n'
+        'esac\n',
+        encoding="utf-8",
+    )
+    mock.chmod(0o755)
+    proc = subprocess.run(
+        ["bash", "-euc", 'source "$1"; check_kova_anchor bucket aarch64 prev',
+         "bash", ROOT / "scripts/cache_integrity.sh"],
+        env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+             "MOCK_CACHE": str(tmp_path)},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert (proc.returncode == 0) == (missing is None), proc.stderr

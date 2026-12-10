@@ -21,9 +21,7 @@ ROLE="$(meta_attr bench_role sut)"
 ARCH="$(uname -m)"
 LANGS_CSV="$(meta_attr bench_langs kova)"
 CORPORA_CSV="$(meta_attr bench_corpora "")"
-ANCHOR_BASE="$(meta_attr bench_anchor_base v0.4.6)"
-ANCHOR_PREV="$(meta_attr bench_anchor_prev "")"
-HEAD_TAG="$(meta_attr bench_head_tag HEAD)"
+KOVA_TAGS_CSV="$(meta_attr bench_kova_tags "")"
 
 # Enable multi-process sliced downloads for high-throughput GCS -> GCE pulls.
 export CLOUDSDK_STORAGE_PROCESS_COUNT=8
@@ -102,10 +100,11 @@ else
   IFS=',' read -r -a req_langs <<< "${LANGS_CSV}"
   for lang in "${req_langs[@]}"; do
     if [[ "${lang}" == "kova" ]]; then
-      tags=("${ANCHOR_BASE}" "${HEAD_TAG}")
-      if [[ -n "${ANCHOR_PREV}" && "${ANCHOR_PREV}" != "${ANCHOR_BASE}" && "${ANCHOR_PREV}" != "${HEAD_TAG}" ]]; then
-        tags+=("${ANCHOR_PREV}")
+      if [[ -z "${KOVA_TAGS_CSV}" ]]; then
+        echo "Missing scheduled Kova tags for ${ARCH}" >&2
+        exit 1
       fi
+      IFS=',' read -r -a tags <<< "${KOVA_TAGS_CSV}"
       for tag in "${tags[@]}"; do
         fetch_kova_anchor "${BUCKET}" "${ARCH}" "${tag}" "${WORK_ROOT}/kova/${tag}" &
         pids+=("$!")

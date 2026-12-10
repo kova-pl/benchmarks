@@ -129,6 +129,7 @@ def run_isolated_target(
     pair_index: int,
     leg: str,
     loadgen_ip: str = "",
+    require_staged_kova: bool = False,
 ) -> SampleRecord:
     """Invoke a single target in a fresh child process and collect timing + RSS."""
     lang, _, tag = target.partition(":")
@@ -149,7 +150,7 @@ def run_isolated_target(
             "KOVA_BENCH_METRICS_JSON": str(metrics_file),
         }
     )
-    if lang == "kova" and env.get("BENCH_REQUIRE_STAGED_KOVA") == "1":
+    if lang == "kova" and (require_staged_kova or env.get("BENCH_REQUIRE_STAGED_KOVA") == "1"):
         install = work_root / "kova" / tag
         candidates = [install / prefix / name for prefix in ("bin", "")
                       for name in ("kova", "keelc")]

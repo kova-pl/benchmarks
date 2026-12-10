@@ -19,14 +19,15 @@ fetch_verified_archive() (
   esac
 )
 
-fetch_kova_anchor() {
-  local bucket="$1" arch="$2" tag="$3" target="$4"
+kova_archive_spec() {
+  local bucket="$1" arch="$2" tag="$3"
   local stem receipt ext sha
   if [[ ! "$tag" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
     echo "Invalid Kova archive tag $tag" >&2
     return 1
   fi
-  stem="gs://${bucket#gs://}/cache/kova/$arch/$tag"
+  bucket="${bucket#gs://}"
+  stem="gs://${bucket%/}/cache/kova/$arch/$tag"
   if ! receipt="$(gcloud storage cat "$stem.json")" ||
      ! ext="$(jq -er --arg arch "$arch" --arg tag "$tag" '
        select(.tag == $tag and .arch == $arch)
@@ -35,7 +36,20 @@ fetch_kova_anchor() {
     echo "Missing or invalid Kova archive integrity metadata at $stem.json" >&2
     return 1
   fi
-  fetch_verified_archive "$stem$ext" "$target" "$sha"
+  printf '%s %s\n' "$stem$ext" "$sha"
+}
+
+check_kova_anchor() {
+  local uri sha
+  read -r uri sha < <(kova_archive_spec "$@") || return 1
+  gcloud storage ls "$uri" >/dev/null
+}
+
+fetch_kova_anchor() {
+  local bucket="$1" arch="$2" tag="$3" target="$4"
+  local uri sha
+  read -r uri sha < <(kova_archive_spec "$bucket" "$arch" "$tag") || return 1
+  fetch_verified_archive "$uri" "$target" "$sha"
 }
 
 fetch_locked_toolchain() {

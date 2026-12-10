@@ -120,7 +120,8 @@ class GCloudRunner:
         boot_disk_gib: int = 30,
     ) -> None:
         image_family = "ubuntu-2404-lts-arm64" if arch == "aarch64" else "ubuntu-2404-lts-amd64"
-        meta_pairs = ",".join(f"{k}={v}" for k, v in sorted(metadata.items()) if v != "")
+        # Metadata values can contain comma-separated tags, languages and corpora.
+        meta_pairs = "~".join(f"{k}={v}" for k, v in sorted(metadata.items()) if v != "")
 
         cmd = [
             "gcloud",
@@ -144,7 +145,7 @@ class GCloudRunner:
             f"--metadata-from-file=startup-script={startup_script}",
         ]
         if meta_pairs:
-            cmd.append(f"--metadata={meta_pairs}")
+            cmd.append(f"--metadata=^~^{meta_pairs}")
         if min_cpu_platform:
             cmd.append(f"--min-cpu-platform={min_cpu_platform}")
         if placement_policy:

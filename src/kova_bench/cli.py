@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import platform
 import re
 import shlex
 import subprocess
@@ -14,7 +15,14 @@ import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Set
 
-from .abba import DEFAULT_ANCHOR, DEFAULT_HEAD, comparison_candidates, resolve_runner
+from .abba import (
+    DEFAULT_ANCHOR,
+    DEFAULT_HEAD,
+    build_candidates,
+    comparison_candidates,
+    resolve_runner,
+    run_isolated_target,
+)
 from .gcloud import GCloudRunner
 from .gcs_cache import (
     build_deterministic_bundle,
@@ -124,6 +132,8 @@ def _execute_stage_group(
     if any(s["id"] in {"t3-http-gateway", "t3-c250k-fanout"} for s in pending):
         all_langs = sorted({*all_langs, "go"})
     all_corpora = sorted({c for s in pending for c in s.get("corpora", [])})
+    kova_tags = [target.partition(":")[2] for target in
+                 build_candidates(["kova"], anchor_base, anchor_prev, head_tag)] if "kova" in all_langs else []
 
     attempt = 0
     while pending and attempt < max_attempts:
@@ -146,9 +156,7 @@ def _execute_stage_group(
                 "bench_suite_ext": suite_ext,
                 "bench_langs": ",".join(all_langs),
                 "bench_corpora": ",".join(all_corpora),
-                "bench_anchor_base": anchor_base,
-                "bench_anchor_prev": anchor_prev,
-                "bench_head_tag": head_tag,
+                "bench_kova_tags": ",".join(kova_tags),
             }
 
             if loadgen_name:
@@ -220,9 +228,8 @@ def _execute_stage_group(
     return est_cost
 
 
-def cmd_run(args: argparse.Namespace) -> int:
+def _plan_run(args: argparse.Namespace) -> tuple[dict, dict]:
     root = repo_root()
-    run_id = validate_run_id(args.run_id or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S"))
     langs = list(dict.fromkeys(x.strip() for x in args.langs.split(",") if x.strip()))
     archs = ["x86_64", "aarch64"] if args.arch == "both" else [args.arch]
     for tag in (args.anchor_base, args.anchor_prev, args.head):
@@ -255,7 +262,76 @@ def cmd_run(args: argparse.Namespace) -> int:
                 groups[arch, stage].append(shard)
     if not expected:
         raise ValueError("No workload entries match the selected architectures")
+    config = {
+        "phase": args.phase, "track": args.track, "languages": langs, "architectures": archs,
+        "rounds": args.rounds, "anchor_base": args.anchor_base, "anchor_prev": args.anchor_prev,
+        "head": args.head, "shards": expected,
+    }
+    _comparison_pair(config)
+    return config, groups
+
+
+def _kova_targets_by_arch(config: dict) -> dict[str, list[str]]:
+    return {
+        arch: list(dict.fromkeys(
+            target for shard in config["shards"].values() if shard["id"].endswith(f"-{arch}")
+            for target in shard["targets"] if target.startswith("kova:")
+        ))
+        for arch in config["architectures"]
+    }
+
+
+def _check_kova_archives(runner: GCloudRunner, config: dict) -> None:
+    helper = str(repo_root() / "scripts" / "cache_integrity.sh")
+    for arch, targets in _kova_targets_by_arch(config).items():
+        for target in targets:
+            tag = target.partition(":")[2]
+            res = runner.exec(
+                ["env", f"CLOUDSDK_CORE_PROJECT={runner.project}", "bash", "-euc",
+                 'source "$1"; check_kova_anchor "$2" "$3" "$4"', "bash",
+                 helper, runner.clean_bucket, arch, tag],
+                check=False,
+            )
+            if res.returncode:
+                raise ValueError(f"Kova archive preflight failed for {arch}/{tag}: {res.stderr.strip()}")
+
+
+def cmd_verify_builds(args: argparse.Namespace) -> int:
+    config, _ = _plan_run(args)
+    if args.arch == "both" or platform.system() != "Linux" or platform.machine() != args.arch:
+        raise ValueError("verify-builds requires a native Linux runner for the requested architecture")
+    targets = _kova_targets_by_arch(config)[args.arch]
+    root = repo_root()
+    with tempfile.TemporaryDirectory(prefix="kova-bench-build-") as tmp:
+        work = Path(tmp)
+        (work / "suite").mkdir()
+        (work / "suite" / "workloads").symlink_to(root / "workloads", target_is_directory=True)
+        for target in targets:
+            tag = target.partition(":")[2]
+            print(f"[build gate] fetching {args.arch}/{tag}", flush=True)
+            subprocess.run(
+                ["bash", "-euc", 'source "$1"; fetch_kova_anchor "$2" "$3" "$4" "$5"', "bash",
+                 str(root / "scripts" / "cache_integrity.sh"), args.bucket, args.arch, tag,
+                 str(work / "kova" / tag)],
+                check=True,
+            )
+        for shard in config["shards"].values():
+            for target in shard["targets"]:
+                if target in targets:
+                    print(f"[build gate] verifying {shard['id']} with {target}", flush=True)
+                    run_isolated_target(
+                        work_root=work, shard=shard["id"], target=target, track=args.track,
+                        pair_index=-1, leg="preflight", require_staged_kova=True,
+                    )
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    root = repo_root()
+    run_id = validate_run_id(args.run_id or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S"))
+    config, groups = _plan_run(args)
     runner = GCloudRunner(project=args.project, bucket=args.bucket, dry_run=args.dry_run)
+    _check_kova_archives(runner, config)
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -265,12 +341,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             work,
         )
         manifest = {
+            **config,
             "schema_version": MANIFEST_VERSION, "run_id": run_id,
-            "phase": args.phase, "track": args.track, "languages": langs, "architectures": archs,
-            "rounds": args.rounds, "anchor_base": args.anchor_base, "anchor_prev": args.anchor_prev,
-            "head": args.head, "suite_sha256": digest, "shards": expected,
+            "suite_sha256": digest,
         }
-        _comparison_pair(manifest)
         completed = _prepare_checkpoints(runner, run_id, manifest, work)
         cache_uri, run_uri = gcs_suite_cache_uris(args.bucket, run_id, digest, suite_ext)
         runner.stage_suite_bundle(bundle_path, cache_uri, run_uri)
@@ -464,6 +538,18 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 1 if any(r.status == "regression" for r in results) else 0
 
 
+def _add_schedule_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--bucket", required=True)
+    parser.add_argument("--phase", choices=["t0-t2", "t3", "all"], default="t0-t2")
+    parser.add_argument("--arch", choices=["x86_64", "aarch64", "both"], default="x86_64")
+    parser.add_argument("--langs", default="kova")
+    parser.add_argument("--anchor-base", default=DEFAULT_ANCHOR)
+    parser.add_argument("--anchor-prev", default="")
+    parser.add_argument("--head", default=DEFAULT_HEAD)
+    parser.add_argument("--rounds", type=int, default=10)
+    parser.add_argument("--track", choices=["idiomatic", "safe-tuned"], default="idiomatic")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="benchctl", description="Kova GCP Spot benchmark controller.")
     sub = p.add_subparsers(dest="subcommand", required=True)
@@ -476,20 +562,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_zone.set_defaults(func=cmd_zone_select)
 
     p_run = sub.add_parser("run", help="Stage suite to GCS and execute right-sized Spot shards.")
+    _add_schedule_arguments(p_run)
     p_run.add_argument("--project", required=True)
-    p_run.add_argument("--bucket", required=True)
-    p_run.add_argument("--phase", choices=["t0-t2", "t3", "all"], default="t0-t2")
-    p_run.add_argument("--arch", choices=["x86_64", "aarch64", "both"], default="x86_64")
-    p_run.add_argument("--langs", default="kova")
-    p_run.add_argument("--anchor-base", default=DEFAULT_ANCHOR)
-    p_run.add_argument("--anchor-prev", default="")
-    p_run.add_argument("--head", default=DEFAULT_HEAD)
-    p_run.add_argument("--rounds", type=int, default=10)
-    p_run.add_argument("--track", choices=["idiomatic", "safe-tuned"], default="idiomatic")
     p_run.add_argument("--regions", default="")
     p_run.add_argument("--run-id", "--resume-run", default="")
     p_run.add_argument("--dry-run", action="store_true")
     p_run.set_defaults(func=cmd_run)
+
+    p_verify = sub.add_parser("verify-builds", help="Build and verify scheduled Kova workloads on a native runner.")
+    _add_schedule_arguments(p_verify)
+    p_verify.set_defaults(func=cmd_verify_builds)
 
     p_an = sub.add_parser("analyze", help="Run Welch + Holm-Bonferroni analysis on shard JSONL files.")
     source = p_an.add_mutually_exclusive_group(required=True)

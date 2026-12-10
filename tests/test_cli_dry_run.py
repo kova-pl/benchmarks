@@ -33,6 +33,8 @@ def run_storage(monkeypatch):
         return 0
 
     def gcloud(runner, args, check=True):
+        if args[0] == "env":
+            return subprocess.CompletedProcess(args, 0)
         assert args[:2] == ["gcloud", "storage"]
         if args[2] == "ls":
             assert args[3] == f"{RUN_PREFIX}/**"
@@ -213,3 +215,76 @@ def test_unsupported_peer_only_phase_fails_before_provisioning(monkeypatch, caps
     monkeypatch.setattr(cli, "GCloudRunner", unexpected_cloud_access)
     assert cli.main([*RUN_ARGS, "--phase", "t3", "--langs", "rust,go"]) != 0
     assert "Shard t3-c250k-fanout-x86_64: Missing comparison pair" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("missing_archive", [None, ("aarch64", "previous")])
+def test_run_preflights_all_architectures_and_tags_before_provisioning(monkeypatch, capsys, missing_archive):
+    commands = []
+    original_exec = cli.GCloudRunner.exec
+
+    def gcloud(runner, args, check=True):
+        commands.append(args)
+        if args[0] == "env" and tuple(args[-2:]) == missing_archive:
+            return subprocess.CompletedProcess(args, 1, stderr="archive missing")
+        return original_exec(runner, args, check=check)
+
+    monkeypatch.setattr(cli.GCloudRunner, "exec", gcloud)
+    status = cli.main([*RUN_ARGS, "--anchor-base", "baseline", "--anchor-prev", "previous",
+                       "--head", "head", "--langs", "kova,rust,go", "--dry-run"])
+    expected = [(arch, tag) for arch in ("x86_64", "aarch64") for tag in ("baseline", "previous", "head")]
+    checks = [tuple(cmd[-2:]) for cmd in commands if cmd[0] == "env"]
+    creates = [cmd for cmd in commands if cmd[:4] == ["gcloud", "compute", "instances", "create"]]
+    if missing_archive:
+        assert status == 1
+        assert "Kova archive preflight failed for aarch64/previous" in capsys.readouterr().err
+        assert checks == expected[:expected.index(missing_archive) + 1]
+        assert not creates
+    else:
+        assert status == 0
+        assert checks == expected
+        assert commands[:len(checks)] == [cmd for cmd in commands if cmd[0] == "env"]
+        assert len(creates) == 2
+        for cmd in creates:
+            metadata = next(part for part in cmd if part.startswith("--metadata=^~^"))
+            assert "bench_kova_tags=baseline,previous,head" in metadata.split("~")
+            assert "bench_langs=go,kova,rust" in metadata.split("~")
+
+
+@pytest.mark.parametrize("arch", ["x86_64", "aarch64"])
+@pytest.mark.parametrize("languages", ["kova", "rust,go"])
+def test_build_gate_uses_native_arch_and_every_scheduled_tag(monkeypatch, arch, languages):
+    downloads = []
+    builds = []
+    monkeypatch.setattr(cli.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(cli.platform, "machine", lambda: arch)
+
+    def fetch(command, *, check):
+        assert check and "fetch_kova_anchor" in command[2]
+        bucket, fetched_arch, tag, install = command[-4:]
+        assert bucket == "bucket"
+        Path(install).mkdir(parents=True)
+        downloads.append((fetched_arch, tag))
+
+    def build(**kwargs):
+        assert kwargs["require_staged_kova"]
+        assert kwargs["track"] == "safe-tuned"
+        target = kwargs["target"]
+        assert (kwargs["work_root"] / "kova" / target.partition(":")[2]).is_dir()
+        builds.append((kwargs["shard"], target))
+
+    monkeypatch.setattr(cli.subprocess, "run", fetch)
+    monkeypatch.setattr(cli, "run_isolated_target", build)
+    assert cli.main(["verify-builds", "--bucket", "bucket", "--arch", arch, "--langs", languages,
+                     "--anchor-base", "base", "--anchor-prev", "prev", "--head", "head",
+                     "--track", "safe-tuned"]) == 0
+    tags = ["base", "prev", "head"] if languages == "kova" else []
+    assert downloads == [(arch, tag) for tag in tags]
+    assert builds == [(f"{shard['id']}-{arch}", f"kova:{tag}") for shard in cli.load_matrix()
+                      if shard["phase"] == "t0-t2" for tag in tags]
+
+
+def test_build_gate_refuses_another_architecture(monkeypatch, capsys):
+    monkeypatch.setattr(cli.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(cli.platform, "machine", lambda: "x86_64")
+    assert cli.main(["verify-builds", "--bucket", "bucket", "--arch", "aarch64"]) == 1
+    assert "requires a native Linux runner" in capsys.readouterr().err
