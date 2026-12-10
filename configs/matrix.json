@@ -53,9 +53,9 @@
       "phase": "t3-net",
       "machine_profile": "net-compact",
       "estimated_seconds": 180,
-      "languages": ["kova", "rust", "go", "zig", "node"],
+      "languages": ["kova", "go"],
       "corpora": [],
-      "description": "High-density idle + active pub/sub connection fan-out measuring bytes/conn and P99.9 delivery"
+      "description": "Verified idle and active keep-alive connections up to C10K plus task spawn and teardown"
     }
   ]
 }

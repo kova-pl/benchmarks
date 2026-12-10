@@ -118,6 +118,8 @@ def _execute_stage_group(
 
     startup_script = repo_root() / "scripts" / "vm_bootstrap.sh"
     all_langs = sorted({lang for s in pending for lang in s["active_languages"]})
+    if any(s["id"] in {"t3-http-gateway", "t3-c250k-fanout"} for s in pending):
+        all_langs = sorted({*all_langs, "go"})
     all_corpora = sorted({c for s in pending for c in s.get("corpora", [])})
 
     attempt = 0

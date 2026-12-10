@@ -1,6 +1,7 @@
 import contextlib
 from copy import deepcopy
 import hashlib
+import importlib.util
 import io
 import json
 from pathlib import Path
@@ -11,10 +12,9 @@ import unittest
 from unittest.mock import patch
 
 SUITE = Path(__file__).resolve().parent
-if str(SUITE) not in sys.path:
-    sys.path.insert(0, str(SUITE))
-
-import run
+spec = importlib.util.spec_from_file_location("fanout_run", SUITE / "run.py")
+run = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(run)
 
 
 class CliTest(unittest.TestCase):

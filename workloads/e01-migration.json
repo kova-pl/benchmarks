@@ -138,7 +138,7 @@
       "destination": "workloads/t3-c250k-fanout/README.md",
       "source_bytes": 5343,
       "source_sha256": "f5b687526d328a428c755fce4c10d7460fe95cb1a87087a04beed69e56150821",
-      "destination_sha256": "763b645985fd38c6f66e92b2b595892fc14d37f1a378af156c910c27c1b3c7b4",
+      "destination_sha256": "004d10db4aad05e8775419fcda7466277e97e10e18c7e80cbee5d1ec71eb79ba",
       "adapted": true
     },
     {
@@ -175,19 +175,19 @@
     },
     {
       "source": "benchmarks/b8_c10k_io/keel/server.keel",
-      "destination": "workloads/t3-c250k-fanout/keel/server.keel",
+      "destination": "workloads/t3-c250k-fanout/kova/server.kova",
       "source_bytes": 2273,
       "source_sha256": "ed71570e8872ad2eababd37c41e7fc53010dae11c9d222a9637be9c99f1c096b",
-      "destination_sha256": "ed71570e8872ad2eababd37c41e7fc53010dae11c9d222a9637be9c99f1c096b",
-      "adapted": false
+      "destination_sha256": "4782b5a4206cdfa3578ab315bfaa1501dd05ffbd80b29a62af5948b9d9212810",
+      "adapted": true
     },
     {
       "source": "benchmarks/b8_c10k_io/keel/spawn.keel",
-      "destination": "workloads/t3-c250k-fanout/keel/spawn.keel",
+      "destination": "workloads/t3-c250k-fanout/kova/spawn.kova",
       "source_bytes": 2059,
       "source_sha256": "657b520b17f7f37d1127ed854f0f259746c7985715f6e62066d1148dda84547e",
-      "destination_sha256": "657b520b17f7f37d1127ed854f0f259746c7985715f6e62066d1148dda84547e",
-      "adapted": false
+      "destination_sha256": "c189544dd2341894bd4c2c917c138997a3ce67dac0de71d714fc86b61d517f00",
+      "adapted": true
     },
     {
       "source": "benchmarks/b8_c10k_io/loadgen.go",
@@ -202,7 +202,7 @@
       "destination": "workloads/t3-c250k-fanout/run.py",
       "source_bytes": 26690,
       "source_sha256": "df94474941c3ecf3665e82d4329bdca957c7223a0e358195f1a9e6dab840838e",
-      "destination_sha256": "ea6a0bdc8484285b66fc40ab79547fe5ab5f1bcad6b94c3fa47b3dc5e3b2e61a",
+      "destination_sha256": "62591370ef387ce37559c95bc6a0baef623b820778cfd947f12b2eaf39f0ea33",
       "adapted": true
     },
     {
@@ -226,7 +226,7 @@
       "destination": "workloads/t3-c250k-fanout/test_run.py",
       "source_bytes": 10403,
       "source_sha256": "ef105f8b4510ad144671451015fc4dcc4c0220e7eb4e08006e90af3a25d9ee61",
-      "destination_sha256": "d997e5a1fccafd60add822042d21a60b8f8a474d684be4581f34dc6115f78766",
+      "destination_sha256": "aa5d6089c4433ab31d85578665ef55e57ba0c4d99dda46466293259506b0b807",
       "adapted": true
     },
     {

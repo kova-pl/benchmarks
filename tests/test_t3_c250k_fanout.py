@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -23,6 +24,13 @@ def load_runner():
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def test_kova_fanout_builds_and_spawn_checksum(build_kova, tmp_path):
+    build_kova(SUITE / "kova/server.kova")
+    spawn = build_kova(SUITE / "kova/spawn.kova")
+    row = load_runner().measure_spawn(spawn, 1000, tmp_path, dict(os.environ, LC_ALL="C"))
+    assert row["checksum"] == 454_645_343
 
 
 class TestT3C250kFanout(unittest.TestCase):

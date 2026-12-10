@@ -1,6 +1,6 @@
 # T3-C250K fanout (B8 C10K successor)
 
-Migrated byte-for-byte from `benchmarks/b8_c10k_io/` at core commit
+Migrated from `benchmarks/b8_c10k_io/` at core commit
 `281da163028bd9f989a53b0c2fe876668db90821`. The suite measures Keel `-O3`,
 Go, Rust release, and Apple Clang `-O3` on native macOS arm64. It uses the
 prebuilt Keel compiler and runtime with the committed Keel standard library at
@@ -63,10 +63,10 @@ worktree during development.
 - Upstream suite: `b8_c10k_io`; destination workload:
   `t3-c250k-fanout`.
 - Source commit: `281da163028bd9f989a53b0c2fe876668db90821`.
-- The Keel sources use the v1.0-era `catch |error|`, `orelse`, and `++`
-  syntax from the source commit. They require the compiler pinned to that
-  commit; post-v1.0 compilers reject the retired syntax. C, Go, and Rust
-  sources build with the current pinned toolchains.
+- The Kova server and spawn sources build with the current Kova compiler.
+  The Spot matrix uses Kova and Go, and reports total measured request time
+  and peak server RSS across the C10K run. The macOS report also includes the
+  platform-specific C and Rust targets.
 - No result artifacts were tracked in the source suite. Smoke or loaded
   reports must not be committed.
 - Fairness rules are unchanged: one verified warmup per profile and width,

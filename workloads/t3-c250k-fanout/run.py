@@ -29,7 +29,7 @@ SUITE_NAME = DESTINATION_WORKLOAD
 CORE_ROOT = Path(
     os.environ.get("KOVA_ROOT") or os.environ.get("KEEL_ROOT") or REPO_ROOT
 ).expanduser().resolve()
-PROFILES = {"keel-o3": "keel", "go": "go", "rust-release": "rs", "clang-o3": "c"}
+PROFILES = {"keel-o3": "kova", "go": "go", "rust-release": "rs", "clang-o3": "c"}
 WIDTHS = (1000, 5000, 10000)
 SMOKE_WIDTHS = (128, 512)
 REQUESTS_PER_ACTIVE = 48
@@ -37,7 +37,6 @@ WARMUP = 1
 FD_TARGET = 32768
 FD_RESERVE = 64
 SPAWN_WORKERS = 4
-DARWIN_TIME = "/usr/bin/time"
 HTTP_MEASURES = (
     "server_peak_rss_bytes", "rss_kib_per_connection", "qps", "active_qps",
     "p50_us", "p99_us", "p999_us", "max_us", "heartbeats", "missed_heartbeat_ticks",
@@ -353,8 +352,8 @@ def build(work, env, compiler):
             if profile == "keel-o3":
                 stage = work / workload
                 stage.mkdir()
-                source = stage / f"{workload}.keel"
-                shutil.copyfile(SUITE / "keel" / source.name, source)
+                source = stage / f"{workload}.kova"
+                shutil.copyfile(SUITE / "kova" / source.name, source)
                 args = [compiler, "build", source, "-O3", "-o", output]
             elif profile == "go":
                 args = ["go", "build", "-trimpath", "-o", output, SUITE / f"go/{workload}.{extension}"]
@@ -373,10 +372,16 @@ def build(work, env, compiler):
     return binaries, loadgen
 
 
+def time_command():
+    if sys.platform == "darwin":
+        return ["/usr/bin/time", "-l"]
+    return ["/usr/bin/time", "-f", "%M maximum resident set size KiB"]
+
+
 def rss_bytes(stderr):
-    match = re.search(r"^\s*(\d+)\s+maximum resident set size$", stderr, re.MULTILINE)
-    require(match and int(match[1]) > 0, f"missing Darwin time(1) peak RSS\n{stderr[-4000:]}")
-    return int(match[1])
+    match = re.search(r"^\s*(\d+)\s+maximum resident set size( KiB)?$", stderr, re.MULTILINE)
+    require(match and int(match[1]) > 0, f"missing time(1) peak RSS\n{stderr[-4000:]}")
+    return int(match[1]) * (1024 if match[2] else 1)
 
 
 def stop_server(timer, pidfile):
@@ -405,7 +410,7 @@ def measure_connections(binary, loadgen, width, work, env):
     # The shell writes its PID then execs the server. time(1) only accounts
     # for that child. The client runs in a separate process group.
     cmd = [
-        DARWIN_TIME, "-l", "/bin/sh", "-c",
+        *time_command(), "/bin/sh", "-c",
         'printf "%s\\n" "$$" > "$1"; shift; exec "$@"', "b8-server", pidfile, binary,
     ]
     with trace.open("w", encoding="utf-8") as stderr:
@@ -433,7 +438,8 @@ def measure_connections(binary, loadgen, width, work, env):
         finally:
             timer.stdout.close()
             unregister_process(timer)
-    require(timer.returncode == -signal.SIGTERM, f"unexpected server exit {timer.returncode}")
+    require(timer.returncode in (-signal.SIGTERM, 128 + signal.SIGTERM),
+            f"unexpected server exit {timer.returncode}")
 
     active = (width + 4) // 5
     idle = width - active
@@ -454,7 +460,7 @@ def measure_connections(binary, loadgen, width, work, env):
 
 def measure_spawn(binary, tasks, work, env):
     stdout, stderr = command(
-        [DARWIN_TIME, "-l", binary], cwd=work, env={
+        [*time_command(), binary], cwd=work, env={
             **env, "B8_TASKS": str(tasks), "GOMAXPROCS": str(SPAWN_WORKERS),
         }, timeout=45,
     )
