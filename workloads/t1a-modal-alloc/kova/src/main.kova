@@ -1,12 +1,13 @@
-//! T1-A Modal Memory & Allocator Benchmark — Kova v0.4.2 implementation.
+//! T1-A Modal Memory & Allocator Benchmark — Kova implementation.
 //! Exercises `ArenaIsland` -> O(1) `FrozenIsland` promotion (zero GC scan over 16 MiB live catalog),
-//! ABA-safe generational `SlotMap[SessionTag, SessionEntry]` reuse, and per-request bump scratch reset.
+//! ABA-safe generational `TaggedSlotMap[SessionTag, SessionEntry]` reuse, and per-request bump scratch reset.
 
 package main
 
-import std.collections.{Handle, SlotMap, Vec}
+import std.collections.{Handle, TaggedSlotMap, Vec}
 import std.fmt.{fmt_i64}
-import std.mem.{ArenaIsland, FrozenIsland}
+import std.mem.{ArenaMgr, MutIsland}
+import bench_cfg.{CFG_NODES, CFG_SLOTS, CFG_REQUESTS, CFG_SAFE_TUNED}
 
 const MASK30: i64 = 1073741823
 const MASK60: i64 = 1152921504606846975
@@ -74,215 +75,162 @@ fn validate_frame(declared_items: i64, actual_tags_len: i64) -> bool {
     return declared_items > 0 && declared_items <= ITEMS_PER_REQ && declared_items == actual_tags_len
 }
 
-fn build_frozen_catalog(nodes: i64, rng_out: ref mut i64) -> FrozenIsland[CatalogRoot] {
-    using let mut builder = ArenaIsland[CatalogRoot].create(
-        budget: 32.mb,
-        root: CatalogRoot {
-            nodes: Vec[CatalogNode].with_capacity(usize.from(nodes)),
-        },
-    )
+struct CatalogBuild {
+    root: CatalogRoot,
+    rng: i64,
+}
 
-    let mut local_rng = *rng_out
-    builder.with_mut(|root: ref mut CatalogRoot| -> void {
-        let mut i: i64 = 0
-        while i < nodes {
-            local_rng = next_rng(local_rng)
-            let base_price = (local_rng & 65535) + 100
-            let category = (local_rng >> 16) & 63
-            let weight = ((local_rng >> 22) & 255) + 1
-            let mut lanes: [28]i64 = [0; 28]
-            let mut k: i64 = 0
-            while k < LANES {
-                lanes[usize.from(k)] = ((base_price * (k + 3)) + (i * 7) + (category * 13)) & MASK30
-                k += 1
-            }
-            root.nodes.push(CatalogNode {
-                node_id: i,
-                category: category,
-                base_price: base_price,
-                weight: weight,
-                lanes: lanes,
-            })
-            i += 1
+fn build_catalog(nodes: i64) -> CatalogBuild {
+    let catalog = Vec[CatalogNode].with_capacity(nodes)
+    let mut rng = INITIAL_SEED
+    for i in 0..nodes {
+        rng = next_rng(rng)
+        let base_price = (rng & 65535) + 100
+        let category = (rng >> 16) & 63
+        let weight = ((rng >> 22) & 255) + 1
+        let mut lanes: [28]i64 = [0; 28]
+        for k in 0..LANES {
+            lanes[k] = ((base_price * (k + 3)) + (i * 7) + (category * 13)) & MASK30
         }
-    })
-    *rng_out = local_rng
-    return freeze(move builder)
+        catalog.push(CatalogNode {
+            node_id: i,
+            category: category,
+            base_price: base_price,
+            weight: weight,
+            lanes: lanes,
+        })
+    }
+    return CatalogBuild { root: CatalogRoot { nodes: catalog }, rng: rng }
+}
+
+struct RequestDigest {
+    digest: i64,
+    rng: i64,
+}
+
+fn scratch_buffers() -> OrderScratch {
+    return OrderScratch {
+        lines: Vec[OrderLine].with_capacity(ITEMS_PER_REQ),
+        tags: Vec[i64].with_capacity(ITEMS_PER_REQ),
+    }
+}
+
+fn process_request(catalog: ref CatalogRoot, session: SessionEntry, nodes: i64,
+                   seed: i64, scratch: OrderScratch) -> Result[RequestDigest, i64] {
+    let mut rng = seed
+    for k in 0..ITEMS_PER_REQ {
+        rng = next_rng(rng)
+        let node_idx = rng % nodes
+        let qty = ((rng >> 10) & 15) + 1
+        let lane_idx = (rng >> 14) % LANES
+        let node = catalog.nodes.get(node_idx) ?? { return Err(3) }
+        let tag = (node.lanes[lane_idx] + session.tenant_id + (k * 19)) & MASK30
+        let subtotal = ((node.base_price * qty) + (node.weight * (lane_idx + 1)) + (tag & 4095)) & MASK30
+        scratch.tags.push(tag)
+        scratch.lines.push(OrderLine { node_idx: node_idx, qty: qty, lane_idx: lane_idx, subtotal: subtotal })
+    }
+    if !validate_frame(ITEMS_PER_REQ, scratch.tags.len()) { return Err(2) }
+
+    let mut digest = 0
+    for m in 0..ITEMS_PER_REQ {
+        let mirror_idx = (ITEMS_PER_REQ - 1) - m
+        let line = scratch.lines.get(m) ?? { return Err(3) }
+        let mirror = scratch.lines.get(mirror_idx) ?? { return Err(3) }
+        let tag = scratch.tags.get(mirror_idx) ?? { return Err(3) }
+        let comb = (line.subtotal + (mirror.qty * 97) + (tag & 8191)) & MASK30
+        digest = (digest + comb) & MASK30
+    }
+    return Ok(RequestDigest { digest: digest, rng: rng })
+}
+
+fn process_with_arena(catalog: ref CatalogRoot, session: SessionEntry, nodes: i64,
+                      seed: i64) -> Result[RequestDigest, i64] {
+    let arena = ArenaMgr.create(4096)
+    defer arena.destroy()
+    with (mem: arena) {
+        return process_request(catalog, session, nodes, seed, scratch_buffers())
+    }
 }
 
 fn execute_workload(nodes: i64, slots: i64, requests: i64, safe_tuned: bool) -> Result[RunSummary, i64] {
-    let mut rng = INITIAL_SEED
-    let frozen_catalog = build_frozen_catalog(nodes, &mut rng)
+    let catalog_arena = ArenaMgr.create(32 * 1024 * 1024)
+    defer catalog_arena.destroy()
+    let built = with (mem: catalog_arena) { build_catalog(nodes) }
+    let builder = MutIsland[CatalogRoot, ArenaMgr].create(catalog_arena, built.root)
+    let frozen = builder.freeze()
+    defer frozen.destroy()
+    let seed = built.rng
+    return frozen.with_ref(|catalog: ref CatalogRoot| -> Result[RunSummary, i64] {
+        return execute_requests(catalog, nodes, slots, requests, safe_tuned, seed)
+    })
+}
 
+fn execute_requests(catalog: ref CatalogRoot, nodes: i64, slots: i64, requests: i64,
+                    safe_tuned: bool, seed: i64) -> Result[RunSummary, i64] {
+    let mut rng = seed
     let half = slots / 2
-    let mut sessions = SlotMap[SessionTag, SessionEntry].with_capacity(usize.from(slots))
-    let mut active = Vec[Handle[SessionTag]].with_capacity(usize.from(half))
-
-    let mut s: i64 = 0
-    while s < half {
-        let h = sessions.insert(SessionEntry {
+    let sessions = TaggedSlotMap[SessionTag, SessionEntry].with_capacity(slots)
+    defer sessions.destroy()
+    let active = Vec[Handle[SessionTag]].with_capacity(half)
+    defer active.destroy()
+    for s in 0..half {
+        active.push(sessions.insert(SessionEntry {
             tenant_id: (s * 17) + 1,
             credit_limit: 500000 + ((s & 1023) * 250),
             rolling_hash: s + 1,
-        })
-        active.push(h)
-        s += 1
+        }))
     }
 
-    let mut shared_lines = Vec[OrderLine].with_capacity(usize.from(ITEMS_PER_REQ))
-    let mut shared_tags = Vec[i64].with_capacity(usize.from(ITEMS_PER_REQ))
-
-    // 1 FrozenIsland chunk + 1 SlotMap backing + 1 active handle Vec + scratch slab(s).
-    let mut alloc_count: i64 = if safe_tuned { 5 } else { 3 + requests }
-    let mut alloc_bytes: i64 = (nodes * 256) + (slots * 40) + (half * 8)
-    if safe_tuned {
-        alloc_bytes += ITEMS_PER_REQ * 40
-    } else {
-        alloc_bytes += requests * 4096
-    }
-
-    let mut checksum: i64 = 0
-    let mut aba_rejects: i64 = 0
-
-    let final_err = frozen_catalog.with_ref(|catalog: ref frozen CatalogRoot| -> i64 {
-        let mut r: i64 = 0
-        while r < requests {
-            let c = usize.from(r % half)
-            let old_h = active[c]
-            let Some(evicted) = sessions.remove(old_h) else {
-                return 3
-            }
-            if sessions.get(old_h).is_none() {
-                aba_rejects += 1
-            } else {
-                return 3
-            }
-
-            let init_hash = ((evicted.rolling_hash * 3) + r + 1) & MASK30
-            let new_h = sessions.insert(SessionEntry {
-                tenant_id: (r * 31) + 7,
-                credit_limit: 400000 + (((r * 13) & 4095) * 100),
-                rolling_hash: init_hash,
-            })
-            active[c] = new_h
-
-            if sessions.get(old_h).is_none() {
-                aba_rejects += 1
-            } else {
-                return 3
-            }
-
-            let Some(sess) = sessions.get(new_h) else {
-                return 3
-            }
-
-            let mut req_digest: i64 = 0
-            if safe_tuned {
-                shared_lines.clear()
-                shared_tags.clear()
-                let mut k: i64 = 0
-                while k < ITEMS_PER_REQ {
-                    rng = next_rng(rng)
-                    let node_idx = rng % nodes
-                    let qty = ((rng >> 10) & 15) + 1
-                    let lane_idx = (rng >> 14) % LANES
-                    let node: ref frozen CatalogNode = &catalog.nodes[usize.from(node_idx)]
-                    let tag = (node.lanes[usize.from(lane_idx)] + sess.tenant_id + (k * 19)) & MASK30
-                    let subtotal = ((node.base_price * qty) + (node.weight * (lane_idx + 1)) + (tag & 4095)) & MASK30
-                    shared_tags.push(tag)
-                    shared_lines.push(OrderLine {
-                        node_idx: node_idx,
-                        qty: qty,
-                        lane_idx: lane_idx,
-                        subtotal: subtotal,
-                    })
-                    k += 1
-                }
-                if !validate_frame(ITEMS_PER_REQ, i64.from(shared_tags.len())) {
-                    return 2
-                }
-                let mut m: i64 = 0
-                while m < ITEMS_PER_REQ {
-                    let mirror_idx = usize.from((ITEMS_PER_REQ - 1) - m)
-                    let mirror = shared_lines[mirror_idx]
-                    let comb = (shared_lines[usize.from(m)].subtotal + (mirror.qty * 97) + (shared_tags[mirror_idx] & 8191)) & MASK30
-                    req_digest = (req_digest + comb) & MASK30
-                    m += 1
-                }
-            } else {
-                using let mut req_island = ArenaIsland[OrderScratch].create(
-                    budget: 4.kb,
-                    root: OrderScratch {
-                        lines: Vec[OrderLine].with_capacity(usize.from(ITEMS_PER_REQ)),
-                        tags: Vec[i64].with_capacity(usize.from(ITEMS_PER_REQ)),
-                    },
-                )
-                let frame_err = req_island.with_mut(|scratch: ref mut OrderScratch| -> i64 {
-                    let mut k: i64 = 0
-                    while k < ITEMS_PER_REQ {
-                        rng = next_rng(rng)
-                        let node_idx = rng % nodes
-                        let qty = ((rng >> 10) & 15) + 1
-                        let lane_idx = (rng >> 14) % LANES
-                        let node: ref frozen CatalogNode = &catalog.nodes[usize.from(node_idx)]
-                        let tag = (node.lanes[usize.from(lane_idx)] + sess.tenant_id + (k * 19)) & MASK30
-                        let subtotal = ((node.base_price * qty) + (node.weight * (lane_idx + 1)) + (tag & 4095)) & MASK30
-                        scratch.tags.push(tag)
-                        scratch.lines.push(OrderLine {
-                            node_idx: node_idx,
-                            qty: qty,
-                            lane_idx: lane_idx,
-                            subtotal: subtotal,
-                        })
-                        k += 1
-                    }
-                    if !validate_frame(ITEMS_PER_REQ, i64.from(scratch.tags.len())) {
-                        return 2
-                    }
-                    let mut m: i64 = 0
-                    while m < ITEMS_PER_REQ {
-                        let mirror_idx = usize.from((ITEMS_PER_REQ - 1) - m)
-                        let mirror = scratch.lines[mirror_idx]
-                        let comb = (scratch.lines[usize.from(m)].subtotal + (mirror.qty * 97) + (scratch.tags[mirror_idx] & 8191)) & MASK30
-                        req_digest = (req_digest + comb) & MASK30
-                        m += 1
-                    }
-                    return 0
-                })
-                if frame_err != 0 {
-                    return frame_err
-                }
-            }
-
-            let approved: i64 = if req_digest <= sess.credit_limit { 1 } else { 0 }
-            let new_rolling = ((sess.rolling_hash * 7) + req_digest + approved) & MASK30
-            let updated = sessions.update(new_h, |mut entry| -> SessionEntry {
-                entry.rolling_hash = new_rolling
-                return entry
-            })
-            if !updated {
-                return 3
-            }
-            checksum = mix60(checksum, new_rolling)
-            r += 1
+    let shared: Option[OrderScratch] = if safe_tuned { Some(scratch_buffers()) } else { None }
+    defer {
+        if let Some(OrderScratch { lines: lines, tags: tags }) = shared {
+            lines.destroy()
+            tags.destroy()
         }
-        return 0
-    })
+    }
+    let alloc_count = if safe_tuned { 5 } else { 3 + requests }
+    let base_bytes = (nodes * 256) + (slots * 40) + (half * 8)
+    let alloc_bytes = base_bytes + (if safe_tuned { ITEMS_PER_REQ * 40 } else { requests * 4096 })
 
-    if final_err != 0 {
-        return Err(final_err)
+    let mut checksum = 0
+    let mut aba_rejects = 0
+    for r in 0..requests {
+        let index = r % half
+        let old = active.get(index) ?? { return Err(3) }
+        let evicted = sessions.remove(old) ?? { return Err(3) }
+        if sessions.contains(old) { return Err(3) }
+        aba_rejects += 1
+
+        let mut session = SessionEntry {
+            tenant_id: (r * 31) + 7,
+            credit_limit: 400000 + (((r * 13) & 4095) * 100),
+            rolling_hash: ((evicted.rolling_hash * 3) + r + 1) & MASK30,
+        }
+        let current = sessions.insert(session)
+        if !active.set(index, current) || sessions.contains(old) { return Err(3) }
+        aba_rejects += 1
+
+        let result = if let Some(buffers) = shared {
+            buffers.lines.clear()
+            buffers.tags.clear()
+            process_request(catalog, session, nodes, rng, buffers)
+        } else {
+            process_with_arena(catalog, session, nodes, rng)
+        }
+        let request = try result
+        rng = request.rng
+        let approved = if request.digest <= session.credit_limit { 1 } else { 0 }
+        session.rolling_hash = ((session.rolling_hash * 7) + request.digest + approved) & MASK30
+        if !sessions.set(current, session) { return Err(3) }
+        checksum = mix60(checksum, session.rolling_hash)
     }
 
     checksum = mix60(checksum, aba_rejects)
-    let mut idx: i64 = 0
-    while idx < half {
-        let Some(sess) = sessions.get(active[usize.from(idx)]) else {
-            return Err(3)
-        }
-        checksum = mix60(checksum, sess.rolling_hash)
-        idx += 1
+    for index in 0..half {
+        let handle = active.get(index) ?? { return Err(3) }
+        let session = sessions.get(handle) ?? { return Err(3) }
+        checksum = mix60(checksum, session.rolling_hash)
     }
-
     return Ok(RunSummary {
         checksum: checksum,
         aba_rejects: aba_rejects,
@@ -291,6 +239,7 @@ fn execute_workload(nodes: i64, slots: i64, requests: i64, safe_tuned: bool) -> 
     })
 }
 
+@io
 pub fn main() -> i64 {
     if CFG_NODES < 1 || CFG_SLOTS < 2 || CFG_REQUESTS < 1 {
         return 2

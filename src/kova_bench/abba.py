@@ -78,6 +78,18 @@ def build_candidates(
     return seen
 
 
+def comparison_candidates(langs: Sequence[str], anchor_base: str, anchor_prev: str,
+                          head_tag: str, rounds: int) -> List[str]:
+    candidates = build_candidates(langs, anchor_base, anchor_prev, head_tag)
+    if len(candidates) < 2 or (
+        "kova" in langs and (not anchor_base or not head_tag or head_tag == anchor_base)
+    ):
+        raise ValueError("Missing comparison pair: provide distinct baseline and experiment targets")
+    if rounds < 2:
+        raise ValueError("A comparison pair requires at least two measured rounds")
+    return candidates
+
+
 def generate_abba_schedule(candidates: Sequence[str], rounds: int) -> List[tuple[int, str, str]]:
     """Generate mirror-symmetric ABBA execution tuples (pair_index, leg, target)."""
     if not candidates:
@@ -202,15 +214,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     langs = [x.strip() for x in args.langs.split(",") if x.strip()]
-    candidates = build_candidates(langs, args.anchor_base, args.anchor_prev, args.head)
-
     try:
-        if len(candidates) < 2 or (
-            "kova" in langs and (not args.anchor_base or not args.head or args.head == args.anchor_base)
-        ):
-            raise ValueError("Missing comparison pair: provide distinct baseline and experiment targets")
-        if args.rounds < 2:
-            raise ValueError("A comparison pair requires at least two measured rounds")
+        candidates = comparison_candidates(langs, args.anchor_base, args.anchor_prev,
+                                          args.head, args.rounds)
         for target in candidates:
             resolve_runner(args.work_root / "suite" / "workloads", args.shard, target)
         run_schedule(args, candidates)

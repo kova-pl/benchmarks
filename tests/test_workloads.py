@@ -5,8 +5,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-import textwrap
 import unittest
+
+import pytest
 
 from kova_bench.abba import main as abba_main, resolve_workload_dir
 
@@ -45,6 +46,33 @@ def load_module(path: Path, name: str):
     spec.loader.exec_module(mod)
     return mod
 
+
+@pytest.mark.parametrize(
+    ("workload", "settings", "args", "checksum"),
+    [
+        ("t0-compiler-build", {"BENCH_T0_PACKAGES": "10"}, [], None),
+        ("t1a-modal-alloc", {"BENCH_T1A_NODES": "1024", "BENCH_T1A_SLOTS": "128",
+                             "BENCH_T1A_REQUESTS": "200"}, [], "278771029777462924"),
+        ("t1a-modal-alloc", {"BENCH_T1A_NODES": "1024", "BENCH_T1A_SLOTS": "128",
+                             "BENCH_T1A_REQUESTS": "200", "BENCH_TRACK": "safe-tuned"},
+         [], "278771029777462924"),
+        ("t1c-json-text", {}, ["--records", "100", "--rounds", "1"], None),
+    ],
+)
+def test_matrix_kova_wrappers_build_and_verify(kova_bin, tmp_path, workload, settings, args, checksum):
+    metrics = tmp_path / "metrics.json"
+    env = {**os.environ, **settings, "KOVA_BIN": str(kova_bin),
+           "BENCH_WORK_ROOT": str(tmp_path), "KOVA_BENCH_METRICS_JSON": str(metrics)}
+    result = subprocess.run(["bash", WORKLOADS_DIR / workload / "run_kova.sh", *args],
+                            env=env, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines()[-1].isdigit()
+    if checksum:
+        assert result.stdout.splitlines()[-1] == checksum
+    payload = json.loads(metrics.read_text(encoding="utf-8"))
+    assert payload["wall_ns"] > 0
+    if workload == "t1a-modal-alloc":
+        assert payload["aba_rejects"] == 400
 
 class TestWorkloads(unittest.TestCase):
     def test_all_shell_scripts_have_valid_bash_syntax(self) -> None:
@@ -134,125 +162,6 @@ class TestWorkloads(unittest.TestCase):
             self.assertGreater(metrics["incr_leaf_ns"], 0)
             self.assertGreater(metrics["text_bytes"], 0)
 
-    def test_t0_and_t1a_kova_runners_with_mock_compiler(self) -> None:
-        cc = shutil.which("gcc") or shutil.which("clang")
-        if not cc:
-            self.skipTest("No C compiler installed for mock kova codegen")
-
-        with tempfile.TemporaryDirectory(dir=find_exec_temp_parent()) as tmp:
-            troot = Path(tmp)
-            mock_kova = troot / "kova"
-            mock_src = textwrap.dedent(
-                """\
-                #!/usr/bin/env python3
-                import json
-                import pathlib
-                import re
-                import subprocess
-                import sys
-
-                ws = pathlib.Path(sys.argv[2])
-                out_bin = pathlib.Path(sys.argv[sys.argv.index("-o") + 1])
-                assert (ws / "mod.kova").is_file()
-                c_src = out_bin.parent / (out_bin.name + ".c")
-
-                if (ws / "src" / "bench_cfg.kova").is_file():
-                    cfg = (ws / "src" / "bench_cfg.kova").read_text(encoding="utf-8")
-                    n = int(re.search(r"CFG_NODES: i64 = (\\d+)", cfg).group(1))
-                    s = int(re.search(r"CFG_SLOTS: i64 = (\\d+)", cfg).group(1))
-                    r = int(re.search(r"CFG_REQUESTS: i64 = (\\d+)", cfg).group(1))
-                    chk = subprocess.check_output(
-                        ["python3", ORACLE_PY, "--nodes", str(n), "--slots", str(s), "--requests", str(r)],
-                        text=True,
-                    ).strip()
-                    hdr = json.dumps({"alloc_count": 5, "alloc_bytes": 65536, "aba_rejects": 2 * r})
-                    lines = [
-                        "#include <stdio.h>",
-                        "static char arena_bss[4096];",
-                        "int main(void) {",
-                        "    arena_bss[0] = 1;",
-                        f'    puts("METRICS " {json.dumps(hdr)});',
-                        f'    puts("{chk}");',
-                        "    return arena_bss[0] - 1;",
-                        "}",
-                    ]
-                    c_src.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
-                else:
-                    pkgs = sorted((ws / "src").glob("pkg*/*.kova"))
-                    edited = any("return 11" in p.read_text(encoding="utf-8") for p in pkgs)
-                    cmd = ["python3", GEN_PY, "--mode", "checksum", "--packages", str(len(pkgs))]
-                    if edited:
-                        cmd.append("--edited")
-                    chk = subprocess.check_output(cmd, text=True).strip()
-                    lines = [
-                        "#include <stdio.h>",
-                        "static char bss[2048];",
-                        "int main(void) {",
-                        "    bss[0] = 1;",
-                        f'    puts("{chk}");',
-                        "    return bss[0] - 1;",
-                        "}",
-                    ]
-                    c_src.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
-
-                subprocess.run([CC_BIN, "-O2", str(c_src), "-o", str(out_bin)], check=True)
-                """
-            )
-            mock_src = (
-                mock_src.replace("ORACLE_PY", repr(str(WORKLOADS_DIR / "t1a-modal-alloc" / "oracle.py")))
-                .replace("GEN_PY", repr(str(WORKLOADS_DIR / "t0-compiler-build" / "gen_workspace.py")))
-                .replace("CC_BIN", repr(cc))
-            )
-            mock_kova.write_text(mock_src, encoding="utf-8")
-            mock_kova.chmod(0o755)
-
-            m_t0 = troot / "m_t0.json"
-            env_t0 = os.environ.copy()
-            env_t0.update(
-                {
-                    "KOVA_BIN": str(mock_kova),
-                    "BENCH_WORK_ROOT": str(troot / "wroot"),
-                    "BENCH_T0_PACKAGES": "10",
-                    "KOVA_BENCH_METRICS_JSON": str(m_t0),
-                }
-            )
-            res_t0 = subprocess.run(
-                ["/bin/bash", str(WORKLOADS_DIR / "t0-compiler-build" / "run_kova.sh")],
-                env=env_t0,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res_t0.returncode, 0, msg=res_t0.stderr)
-            t0_data = json.loads(m_t0.read_text(encoding="utf-8"))
-            self.assertGreater(t0_data["text_bytes"], 0)
-            self.assertGreaterEqual(t0_data["bss_bytes"], 2048)
-
-            m_t1a = troot / "m_t1a.json"
-            env_t1a = os.environ.copy()
-            env_t1a.update(
-                {
-                    "KOVA_BIN": str(mock_kova),
-                    "BENCH_WORK_ROOT": str(troot / "wroot"),
-                    "BENCH_T1A_NODES": "512",
-                    "BENCH_T1A_SLOTS": "64",
-                    "BENCH_T1A_REQUESTS": "100",
-                    "BENCH_TRACK": "safe-tuned",
-                    "KOVA_BENCH_METRICS_JSON": str(m_t1a),
-                }
-            )
-            res_t1a = subprocess.run(
-                ["/bin/bash", str(WORKLOADS_DIR / "t1a-modal-alloc" / "run_kova.sh")],
-                env=env_t1a,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res_t1a.returncode, 0, msg=res_t1a.stderr)
-            t1a_data = json.loads(m_t1a.read_text(encoding="utf-8"))
-            self.assertEqual(t1a_data["aba_rejects"], 200)
-            self.assertEqual(t1a_data["alloc_count"], 5)
-            self.assertGreater(t1a_data["max_rss_kib"], 0)
-            self.assertTrue(res_t1a.stdout.strip().isdigit())
-
     def test_t1a_oracle_and_node_dual_track_via_abba(self) -> None:
         oracle = load_module(WORKLOADS_DIR / "t1a-modal-alloc" / "oracle.py", "t1a_oracle_test")
         small_chk = str(oracle.compute_checksum(1024, 128, 200))
@@ -268,8 +177,8 @@ class TestWorkloads(unittest.TestCase):
         self.assertNotEqual(h1.generation, h2.generation)
         self.assertIsNone(tbl.get(h1))
 
-        if not shutil.which("node"):
-            self.skipTest("node not installed")
+        if not shutil.which("node") or not shutil.which("go"):
+            self.skipTest("Node and Go are required for the ABBA pair")
 
         with tempfile.TemporaryDirectory(dir=find_exec_temp_parent()) as tmp:
             wroot = Path(tmp)
@@ -293,7 +202,7 @@ class TestWorkloads(unittest.TestCase):
                             "--rounds",
                             "2",
                             "--langs",
-                            "node",
+                            "node,go",
                             "--track",
                             "idiomatic",
                             "--output",
@@ -312,7 +221,7 @@ class TestWorkloads(unittest.TestCase):
                             "--rounds",
                             "2",
                             "--langs",
-                            "node",
+                            "node,go",
                             "--track",
                             "safe-tuned",
                             "--output",
@@ -330,11 +239,13 @@ class TestWorkloads(unittest.TestCase):
 
             rows_idiom = [json.loads(x) for x in out_idiom.read_text(encoding="utf-8").splitlines()]
             rows_tuned = [json.loads(x) for x in out_tuned.read_text(encoding="utf-8").splitlines()]
-            self.assertEqual(len(rows_idiom), 2)
-            self.assertEqual(len(rows_tuned), 2)
+            self.assertEqual(len(rows_idiom), 4)
+            self.assertEqual(len(rows_tuned), 4)
             self.assertTrue(all(r["checksum"] == small_chk for r in rows_idiom + rows_tuned))
-            self.assertLess(rows_tuned[0]["alloc_count"], rows_idiom[0]["alloc_count"])
-            self.assertLess(rows_tuned[0]["alloc_bytes"], rows_idiom[0]["alloc_bytes"])
+            node_idiom = next(row for row in rows_idiom if row["target"] == "node")
+            node_tuned = next(row for row in rows_tuned if row["target"] == "node")
+            self.assertLess(node_tuned["alloc_count"], node_idiom["alloc_count"])
+            self.assertLess(node_tuned["alloc_bytes"], node_idiom["alloc_bytes"])
 
 
 if __name__ == "__main__":

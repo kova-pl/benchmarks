@@ -13,7 +13,7 @@ import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Set
 
-from .abba import DEFAULT_ANCHOR, DEFAULT_HEAD
+from .abba import DEFAULT_ANCHOR, DEFAULT_HEAD, comparison_candidates, resolve_runner
 from .gcloud import GCloudRunner
 from .gcs_cache import (
     build_deterministic_bundle,
@@ -224,6 +224,14 @@ def cmd_run(args: argparse.Namespace) -> int:
     all_shards = filter_shards(load_matrix(), args.phase, langs)
     if not all_shards:
         raise ValueError("No workload entries match the selected phase and languages")
+    for shard in all_shards:
+        try:
+            candidates = comparison_candidates(shard["active_languages"], args.anchor_base,
+                                              args.anchor_prev, args.head, args.rounds)
+            for target in candidates:
+                resolve_runner(root / "workloads", shard["id"], target)
+        except ValueError as exc:
+            raise ValueError(f"Shard {shard['id']}: {exc}") from exc
     runner = GCloudRunner(project=args.project, bucket=args.bucket, dry_run=args.dry_run)
 
     with tempfile.TemporaryDirectory() as tmp:

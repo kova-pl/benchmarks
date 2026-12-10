@@ -65,9 +65,9 @@ def write_kova_workspace(root: Path, count: int, legacy_keel: bool = False) -> N
         (root / "mod.kova").write_text(
             'pub const mod_info = Mod {\n'
             '    name: "t0_workspace",\n'
-            '    fingerprint: 0x70c0_4210_99ab_0001,\n'
+            '    fingerprint: 0x70c0_4210_2031_81c3,\n'
             '    version: "0.1.0",\n'
-            '    kova: "0.4.2",\n'
+            '    kova: "0.4.6",\n'
             '    capabilities: [],\n'
             '    deps: .{},\n'
             '}\n',
@@ -112,7 +112,10 @@ def write_kova_workspace(root: Path, count: int, legacy_keel: bool = False) -> N
     for idx in range(count):
         p = pkg_name(idx)
         main_lines.append(f"import {p}.{{compute_{p}}}")
-    main_lines += ["", "pub fn main() -> i64 {", "    let mut total: i64 = 0"]
+    main_lines += [""]
+    if not legacy_keel:
+        main_lines.append("@io")
+    main_lines += ["pub fn main() -> i64 {", "    let mut total: i64 = 0"]
     for idx in range(count):
         p = pkg_name(idx)
         main_lines.append(f"    total = total + compute_{p}({idx + 1})")
