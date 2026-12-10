@@ -72,10 +72,10 @@ pub fn format_order(o: Order) -> String {
         keel_buf_push_str(buffer, "\",\"total\":")
         keel_buf_push_i64(buffer, o.qty * o.unit)
         keel_buf_push_byte(buffer, 125)
-        keel_buf_as_str(buffer) ++ ""
+        keel_buf_as_str(buffer) + ""
     }
 }
 
 pub fn order_fixture(id: i64, sku: String, qty: i64, unit: i64) -> String {
-    return "{\"id\":" ++ fmt_i64(id) ++ ",\"sku\":\"" ++ sku ++ "\",\"qty\":" ++ fmt_i64(qty) ++ ",\"unit\":" ++ fmt_i64(unit) ++ "}"
+    return "{\"id\":" + fmt_i64(id) + ",\"sku\":\"" + sku + "\",\"qty\":" + fmt_i64(qty) + ",\"unit\":" + fmt_i64(unit) + "}"
 }

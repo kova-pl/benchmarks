@@ -82,9 +82,30 @@ def build_dag(count: int) -> tuple[tuple[int, ...], ...]:
     return tuple(dag)
 
 
+def fnv1a_32(name: str) -> int:
+    h = 2166136261
+    for byte in name.encode("utf-8"):
+        h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def kova_mod_manifest(name: str) -> str:
+    fp = (0x70C04210 << 32) | fnv1a_32(name)
+    return (
+        "pub const mod_info = Mod {\n"
+        f'    name: "{name}",\n'
+        f"    fingerprint: 0x{fp:016x},\n"
+        '    version: "0.1.0",\n'
+        '    kova: "0.4.5",\n'
+        "    capabilities: [],\n"
+        "    deps: .{},\n"
+        "}\n"
+    )
+
+
 def package_path(root: Path, index: int) -> Path:
     name = package_name(index)
-    return root / "src" / name / f"{name}.keel"
+    return root / "src" / name / f"{name}.kova"
 
 
 def write_source(path: Path, source: str) -> None:
@@ -175,16 +196,7 @@ def generate_workspace(root: Path, count: int) -> None:
     if count not in PACKAGE_TIERS:
         raise ValueError(f"expected a package tier from {PACKAGE_TIERS}, got {count}")
     root.mkdir(parents=True, exist_ok=True)
-    write_source(
-        root / "keel.mod",
-        '{\n'
-        '  name: "t0b_incremental_matrix",\n'
-        '  version: "0.1.0",\n'
-        '  keel: "0.2.0",\n'
-        '  paths: ["src"],\n'
-        '  capabilities: [],\n'
-        '}\n',
-    )
+    write_source(root / "mod.kova", kova_mod_manifest("t0b_incremental_matrix"))
     dag = build_dag(count)
     for index, deps in enumerate(dag):
         write_source(package_path(root, index), _package_source(index, deps, count))
@@ -200,7 +212,7 @@ def generate_workspace(root: Path, count: int) -> None:
         for index in range(count)
     )
     lines.extend(["    println(fmt_i64(total))", "    return 0", "}", ""])
-    write_source(root / "src" / "main.keel", "\n".join(lines))
+    write_source(root / "src" / "main.kova", "\n".join(lines))
 
 
 def apply_edit(root: Path, count: int, scenario: str) -> None:
@@ -408,7 +420,7 @@ def parse_timing_trace(path: Path) -> dict[str, int]:
                 timings[key] += int(event.get("dur_us", 0))
         timings["total_us"] = int(
             next((span.get("dur_us", 0) for span in events
-                  if isinstance(span, dict) and span.get("name") == "keelc build"), 0)
+                  if isinstance(span, dict) and span.get("name") in {"kova build", "keelc build"}), 0)
         )
         return timings
     timings.update({

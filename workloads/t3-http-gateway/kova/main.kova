@@ -1,0 +1,338 @@
+//! T3 HTTP/1.1 + H2-Frame Gateway with Bearer HMAC Auth, OTLP JSON Transform, and I-2 Observability Toggle — Kova v0.4.5.
+
+package main
+
+import std.collections.{Vec}
+import std.fmt.{fmt_i64}
+import std.fs.{OsFs}
+import std.http.{
+    HttpKeepAliveConn, HttpRequest, HttpResponse, HttpServer, ServerShutdown, header_value,
+}
+import std.mem.{ArenaMgr}
+import std.obs.{LogFields, LogLevel, Logger, Span}
+import std.os.{args, env_get}
+import std.sync.{CoMutex}
+import std.task.{TaskMgr, TaskScope, monotonic_now_ns}
+import std.text.{
+    byte_at, byte_len, byte_slice, find_byte_offset, parse_i64, starts_with, trim_ascii,
+}
+
+const MASK30: i64 = 1073741823
+const HMAC_SECRET: String = "kova-gw-hmac-key-2026"
+const VALID_TOKEN: String = "kova-gw-v1-prod-token-9f8e7d6c"
+
+fn keyed_hmac_fnv32(secret: String, message: String) -> i64 {
+    let mut key_blk: [64]i64 = [0; 64]
+    let slen = byte_len(secret)
+    let cap = if slen < 64 { slen } else { 64 }
+    let mut i: i64 = 0
+    while i < cap {
+        key_blk[i] = byte_at(secret, i) & 255
+        i += 1
+    }
+
+    let mut ih: u64 = 0x811c9dc5
+    let mut k: i64 = 0
+    while k < 64 {
+        let b = ((key_blk[k] ^ 0x36) & 255) as u64
+        ih = ((ih ^ b).wrapping_mul(0x01000193)) & 0xffffffff
+        k += 1
+    }
+    let mlen = byte_len(message)
+    let mut m: i64 = 0
+    while m < mlen {
+        let b = (byte_at(message, m) & 255) as u64
+        ih = ((ih ^ b).wrapping_mul(0x01000193)) & 0xffffffff
+        m += 1
+    }
+
+    let mut oh: u64 = 0x811c9dc5
+    let mut j: i64 = 0
+    while j < 64 {
+        let b = ((key_blk[j] ^ 0x5c) & 255) as u64
+        oh = ((oh ^ b).wrapping_mul(0x01000193)) & 0xffffffff
+        j += 1
+    }
+    let mut p: i64 = 0
+    while p < 4 {
+        let ib = (ih >> ((8 * p) as u64)) & 255
+        oh = ((oh ^ ib).wrapping_mul(0x01000193)) & 0xffffffff
+        p += 1
+    }
+    return oh as i64
+}
+
+fn verify_bearer_auth(headers: String, expected_mac: i64) -> bool {
+    let Some(raw) = header_value(headers, "authorization") else { return false }
+    let val = trim_ascii(raw)
+    if !starts_with(val, "Bearer ") { return false }
+    let tok = byte_slice(val, 7, byte_len(val))
+    return keyed_hmac_fnv32(HMAC_SECRET, tok) == expected_mac
+}
+
+fn extract_json_str(body: String, key: String) -> Option[String] {
+    let pat = "\"" + key + "\":\""
+    let Some(idx) = find_byte_offset(body, pat, 0) else { return None }
+    let start = idx + byte_len(pat)
+    let Some(end) = find_byte_offset(body, "\"", start) else { return None }
+    return Some(byte_slice(body, start, end))
+}
+
+fn extract_json_int(body: String, key: String) -> Option[i64] {
+    let pat = "\"" + key + "\":"
+    let Some(idx) = find_byte_offset(body, pat, 0) else { return None }
+    let start = idx + byte_len(pat)
+    let n = byte_len(body)
+    let mut end = start
+    while end < n {
+        let ch = byte_at(body, end)
+        if ch < 48 || ch > 57 { break }
+        end += 1
+    }
+    if end == start { return None }
+    return parse_i64(byte_slice(body, start, end))
+}
+
+fn hex_val(ch: i64) -> i64 {
+    if ch >= 48 && ch <= 57 { return ch - 48 }
+    if ch >= 97 && ch <= 102 { return ch - 97 + 10 }
+    if ch >= 65 && ch <= 70 { return ch - 65 + 10 }
+    return -1
+}
+
+fn decode_hex_byte(s: String, byte_idx: i64) -> i64 {
+    let hi = hex_val(byte_at(s, byte_idx * 2))
+    let lo = hex_val(byte_at(s, byte_idx * 2 + 1))
+    if hi < 0 || lo < 0 { return -1 }
+    return (hi << 4) | lo
+}
+
+fn handle_otlp(body: String) -> HttpResponse {
+    let Some(svc) = extract_json_str(body, "service") else {
+        return HttpResponse.bad_request("{\"error\":\"missing service\"}")
+    }
+    let Some(dur) = extract_json_int(body, "duration_us") else {
+        return HttpResponse.bad_request("{\"error\":\"missing duration_us\"}")
+    }
+    let Some(attrs) = extract_json_int(body, "attrs") else {
+        return HttpResponse.bad_request("{\"error\":\"missing attrs\"}")
+    }
+    if dur < 0 || attrs < 0 {
+        return HttpResponse.bad_request("{\"error\":\"negative metric\"}")
+    }
+    let digest = ((dur * 40503) + (attrs * 97) + (byte_len(svc) * 31) + 19) & MASK30
+    let shard = digest & 15
+    let out = "{\"accepted\":true,\"route\":\"otlp\",\"shard\":" + fmt_i64(shard) + ",\"digest\":" + fmt_i64(digest) + "}"
+    return HttpResponse.ok_json(out)
+}
+
+fn handle_h2_frame(body_raw: String) -> HttpResponse {
+    let body = trim_ascii(body_raw)
+    let hlen = byte_len(body)
+    if hlen < 18 || (hlen & 1) != 0 {
+        return HttpResponse.bad_request("{\"error\":\"short h2 frame\"}")
+    }
+    let total_bytes = hlen / 2
+    let b0 = decode_hex_byte(body, 0)
+    let b1 = decode_hex_byte(body, 1)
+    let b2 = decode_hex_byte(body, 2)
+    let ftype = decode_hex_byte(body, 3)
+    let _flags = decode_hex_byte(body, 4)
+    let s0 = decode_hex_byte(body, 5)
+    let s1 = decode_hex_byte(body, 6)
+    let s2 = decode_hex_byte(body, 7)
+    let s3 = decode_hex_byte(body, 8)
+    if b0 < 0 || b1 < 0 || b2 < 0 || ftype < 0 || s0 < 0 || s1 < 0 || s2 < 0 || s3 < 0 {
+        return HttpResponse.bad_request("{\"error\":\"invalid hex\"}")
+    }
+    let len24 = (b0 << 16) | (b1 << 8) | b2
+    let stream_id = ((s0 & 0x7f) << 24) | (s1 << 16) | (s2 << 8) | s3
+    if (ftype != 0 && ftype != 1) || stream_id <= 0 || (stream_id & 1) == 0 || (9 + len24) != total_bytes {
+        return HttpResponse.bad_request("{\"error\":\"invalid h2 envelope\"}")
+    }
+    let mut pxor: i64 = 0
+    let mut k: i64 = 0
+    while k < len24 {
+        let pb = decode_hex_byte(body, 9 + k)
+        if pb < 0 {
+            return HttpResponse.bad_request("{\"error\":\"invalid payload hex\"}")
+        }
+        pxor = ((pxor * 3) ^ pb) & 0xffff
+        k += 1
+    }
+    let digest = ((stream_id * 6789) + (len24 * 257) + (ftype * 53) + (pxor * 17)) & MASK30
+    let out = "{\"accepted\":true,\"route\":\"h2\",\"stream\":" + fmt_i64(stream_id) + ",\"digest\":" + fmt_i64(digest) + "}"
+    return HttpResponse.ok_json(out)
+}
+
+fn record_obs_span(
+    logger: Logger,
+    route: String,
+    status: i64,
+    elapsed_ns: i64,
+    obs_lock: CoMutex,
+    obs_ring: Vec[String],
+    obs_counters: Vec[i64],
+) -> void {
+    obs_lock.lock()
+    defer obs_lock.unlock()
+    let seq = obs_counters[0] + 1
+    let _ = obs_counters.set(0, seq)
+    let _ = obs_counters.set(1, obs_counters[1] + elapsed_ns)
+    let fields = LogFields.empty()
+        .str("route", route)
+        .int("status", status)
+        .int("latency_ns", elapsed_ns)
+        .int("seq", seq)
+    let line = logger.info_line("gw_request", fields)
+    let _ = obs_ring.set(seq & 1023, line)
+}
+
+fn serve_connection(
+    conn: HttpKeepAliveConn,
+    shutdown: ServerShutdown,
+    obs_enabled: bool,
+    obs_mode: String,
+    expected_mac: i64,
+    obs_lock: CoMutex,
+    obs_ring: Vec[String],
+    obs_counters: Vec[i64],
+) -> void {
+    defer conn.close()
+    let logger = Logger.create(LogLevel.Info)
+    while true {
+        let readable = conn.wait_readable() catch { return }
+        if !readable { return }
+        let arena = ArenaMgr.create(131072)
+        defer arena.destroy()
+        let mut keep = true
+        with (mem: arena) {
+            let next = conn.next_request() catch {
+                keep = false
+                None
+            }
+            let Some(req) = next else {
+                keep = false
+                return
+            }
+
+            let mut do_shutdown = false
+            let mut resp = HttpResponse.not_found("{\"error\":\"not found\"}")
+
+            if req.method == "GET" && req.path == "/healthz" {
+                resp = HttpResponse.ok_json("{\"ok\":true,\"obs\":\"" + obs_mode + "\"}")
+            } else if req.method == "GET" && req.path == "/obs/stats" {
+                obs_lock.lock()
+                let sp = obs_counters[0]
+                obs_lock.unlock()
+                resp = HttpResponse.ok_json("{\"obs\":\"" + obs_mode + "\",\"spans\":" + fmt_i64(sp) + "}")
+            } else if req.method == "POST" && req.path == "/admin/shutdown" {
+                resp = HttpResponse.ok_json("{\"shutdown\":true}")
+                do_shutdown = true
+                keep = false
+            } else {
+                let mut span_opt: Option[Span] = None
+                if obs_enabled {
+                    span_opt = Some(Span.start(req.path, "4bf92f3577b34da6", "00f067aa0ba902b7"))
+                }
+
+                if !verify_bearer_auth(req.headers, expected_mac) {
+                    resp = HttpResponse.unauthorized("{\"error\":\"unauthorized\"}")
+                } else if req.method == "POST" && req.path == "/v1/otlp/traces" {
+                    resp = handle_otlp(req.body)
+                } else if req.method == "POST" && req.path == "/v1/h2-frame" {
+                    resp = handle_h2_frame(req.body)
+                }
+
+                if let Some(sp) = span_opt {
+                    let elapsed = sp.finish()
+                    record_obs_span(logger, req.path, resp.status, elapsed, obs_lock, obs_ring, obs_counters)
+                }
+            }
+
+            conn.respond(resp, keep) catch { keep = false }
+            if do_shutdown {
+                shutdown.signal(monotonic_now_ns() + 100000000)
+            }
+        }
+        if !keep { return }
+    }
+}
+
+pub fn main() -> i64 {
+    let mut host = "127.0.0.1"
+    let mut port: i64 = 0
+    let mut obs_mode = "off"
+    let mut port_dir = ""
+
+    if let Some(v) = env_get("BENCH_T3_OBS_MODE") { obs_mode = v }
+    let argv = args()
+    let mut ai: i64 = 1
+    while ai < argv.len() {
+        if argv[ai] == "--host" && ai + 1 < argv.len() {
+            host = argv[ai + 1]
+            ai += 2
+        } else if argv[ai] == "--port" && ai + 1 < argv.len() {
+            port = parse_i64(argv[ai + 1]) ?? 0
+            ai += 2
+        } else if argv[ai] == "--obs" && ai + 1 < argv.len() {
+            obs_mode = argv[ai + 1]
+            ai += 2
+        } else if argv[ai] == "--port-dir" && ai + 1 < argv.len() {
+            port_dir = argv[ai + 1]
+            ai += 2
+        } else {
+            ai += 1
+        }
+    }
+
+    let obs_enabled = obs_mode == "prod-standard"
+    let expected_mac = keyed_hmac_fnv32(HMAC_SECRET, VALID_TOKEN)
+
+    let mut server = HttpServer.bind(host, port) catch { return 1 }
+    defer server.close()
+    let shutdown = ServerShutdown.create() catch { return 1 }
+    defer shutdown.close()
+
+    let obs_lock = CoMutex.create()
+    defer obs_lock.destroy()
+    let obs_ring = Vec[String].with_capacity(1024)
+    let mut ri: i64 = 0
+    while ri < 1024 {
+        obs_ring.push("")
+        ri += 1
+    }
+    let obs_counters = Vec[i64].with_capacity(2)
+    obs_counters.push(0)
+    obs_counters.push(0)
+
+    let bound_port = server.port()
+    if byte_len(port_dir) > 0 {
+        if let Ok(fs) = OsFs.open(port_dir) {
+            fs.write_atomic("ready.port", fmt_i64(bound_port) + "\n") catch {}
+            fs.destroy()
+        }
+    }
+    println("READY " + fmt_i64(bound_port))
+
+    let manager = TaskMgr.isolated(4, 0)
+    defer manager.destroy()
+    let wave = TaskScope.create(manager, 0)
+    defer wave.destroy()
+
+    while true {
+        let next_peer = server.accept_until(shutdown) catch { break }
+        let Some(conn) = next_peer else { break }
+        let mode_copy = obs_mode
+        wave.spawn(move || {
+            serve_connection(conn, shutdown, obs_enabled, mode_copy, expected_mac, obs_lock, obs_ring, obs_counters)
+        }) catch {
+            conn.close()
+            break
+        }
+    }
+
+    shutdown.wait_drained() catch {}
+    let _ = wave.join()
+    return 0
+}

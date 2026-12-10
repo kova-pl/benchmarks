@@ -1,0 +1,114 @@
+//! E01 B3 HTTP Order API migrated cleanly to Kova v0.4.5 syntax (`??`, `catch`, `+`, zero E0920).
+
+package main
+
+import std.fmt.{fmt_i64}
+import std.http.{HttpKeepAliveConn, HttpRequest, HttpResponse, HttpServer}
+import std.mem.{ArenaMgr}
+import std.os.{env_get}
+import std.task.{TaskMgr, TaskScope}
+import std.text.{byte_at, byte_len, byte_slice, parse_i64, starts_with}
+
+pub struct Order {
+    pub id: i64,
+    pub qty: i64,
+    pub unit: i64,
+    pub sku: String,
+}
+
+fn decimal_fixed(s: String, offset: i64, count: i64) -> i64 {
+    if offset + count > byte_len(s) { return -1 }
+    if byte_at(s, offset) == 48 { return -1 }
+    let mut n: i64 = 0
+    let mut i = offset
+    while i < offset + count {
+        let digit = byte_at(s, i) - 48
+        if digit < 0 || digit > 9 { return -1 }
+        n = n * 10 + digit
+        i += 1
+    }
+    return n
+}
+
+pub fn parse_order(s: String) -> Option[Order] {
+    let n = byte_len(s)
+    if n < 49 || n > 300 { return None }
+    if !starts_with(s, "{\"id\":") { return None }
+    if byte_slice(s, 12, 20) != ",\"sku\":\"" { return None }
+    if byte_slice(s, 20, 24) != "sku-" { return None }
+    if byte_slice(s, n - 24, n - 16) != "\",\"qty\":" { return None }
+    if byte_slice(s, n - 14, n - 6) != ",\"unit\":" { return None }
+    if byte_at(s, n - 1) != 125 { return None }
+
+    let id = decimal_fixed(s, 6, 6)
+    let qty = decimal_fixed(s, n - 16, 2)
+    let unit = decimal_fixed(s, n - 6, 5)
+    if id < 0 || qty < 0 || unit < 0 { return None }
+
+    let mut i: i64 = 24
+    while i < n - 24 {
+        let ch = byte_at(s, i)
+        if !((ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57) || ch == 45) {
+            return None
+        }
+        i += 1
+    }
+    let sku = byte_slice(s, 20, n - 24)
+    return Some(Order { id: id, qty: qty, unit: unit, sku: sku })
+}
+
+pub fn format_order(o: Order) -> String {
+    return "{\"id\":" + fmt_i64(o.id) + ",\"sku\":\"" + o.sku + "\",\"total\":" + fmt_i64(o.qty * o.unit) + "}"
+}
+
+pub fn response(req: HttpRequest) -> HttpResponse {
+    if req.method != "POST" || req.path != "/orders" || req.query != "" {
+        return HttpResponse.not_found("not found")
+    }
+    let order = parse_order(req.body) ?? {
+        return HttpResponse.bad_request("invalid order")
+    }
+    return HttpResponse { status: 201, content_type: "application/json", body: format_order(order) }
+}
+
+pub fn workers() -> i64 {
+    let Some(value) = env_get("BENCH_HTTP_WORKERS") else { return 64 }
+    let count = parse_i64(value) ?? 64
+    return if count > 0 { count } else { 64 }
+}
+
+fn exchange(conn: HttpKeepAliveConn) -> bool {
+    let readable = conn.wait_readable() catch { return false }
+    if !readable { return false }
+    let arena = ArenaMgr.create(65536)
+    defer arena.destroy()
+    with (mem: arena) {
+        let next = conn.next_request() catch { return false }
+        let request = next ?? { return false }
+        conn.respond(response(request), true) catch { return false }
+    }
+    return true
+}
+
+fn serve(conn: HttpKeepAliveConn) -> void {
+    defer conn.close()
+    while exchange(conn) {}
+}
+
+pub fn main() -> i64 {
+    let mut server = HttpServer.bind_loopback() catch { return 1 }
+    defer server.close()
+    let manager = TaskMgr.isolated(workers(), 0)
+    defer manager.destroy()
+    let wave = TaskScope.create(manager, 0)
+    defer wave.destroy()
+    println("ready " + fmt_i64(server.port()))
+    while true {
+        let conn = server.accept_conn() catch { return 1 }
+        wave.spawn(move || { serve(conn) }) catch {
+            conn.close()
+            return 1
+        }
+    }
+    return 0
+}

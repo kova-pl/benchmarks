@@ -82,7 +82,7 @@ const STRATEGY: Key[i64] = Key[i64] {}
 fn contextual(seed: i64, limit: i64) -> i64 {
     let mut acc = seed
     for i in 0..limit {
-        let salt = context.get(STRATEGY) orelse { return -1 }
+        let salt = context.get(STRATEGY) ?? { return -1 }
         acc = advance(acc, i, salt)
     }
     return acc
@@ -90,7 +90,7 @@ fn contextual(seed: i64, limit: i64) -> i64 {
 
 fn emit(name: String, start: i64, checksum: i64) -> void {
     let elapsed = monotonic_now_ns() - start
-    println(name ++ " " ++ fmt_i64(elapsed) ++ " " ++ fmt_i64(checksum))
+    println(name + " " + fmt_i64(elapsed) + " " + fmt_i64(checksum))
 }
 
 fn main() -> i64 {

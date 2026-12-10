@@ -40,7 +40,7 @@ class TestWorkspace(unittest.TestCase):
                 self.assertTrue(all(0 < value < 2**63 for value in actual))
 
     def test_generation_and_single_file_edits(self):
-        markers = {"kova": "keel.mod", "rust": "Cargo.toml", "go": "go.mod", "zig": "build.zig"}
+        markers = {"kova": "mod.kova", "rust": "Cargo.toml", "go": "go.mod", "zig": "build.zig"}
 
         def snapshot(root):
             return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -113,6 +113,12 @@ class TestLiveBenchmark(unittest.TestCase):
                     raise
             else:
                 languages.append(lang)
+        require_kova = (
+            os.environ.get("KOVA_REQUIRE_BIN") == "1"
+            or os.environ.get("GITHUB_ACTIONS") == "true"
+        )
+        if require_kova and "kova" not in languages:
+            self.fail("Kova compiler is required when KOVA_REQUIRE_BIN=1 or GITHUB_ACTIONS=true")
         if not languages:
             self.skipTest("no compiler toolchains available")
 

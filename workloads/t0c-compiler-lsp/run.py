@@ -41,8 +41,8 @@ SMOKE_PACKAGES = 30
 FULL_LSP_ITERATIONS = 50
 SMOKE_LSP_ITERATIONS = 10
 SECRET_BIAS_SYMBOLS_PER_PACKAGE = 10
-FULL_STAGE1_ENTRY = CORE_ROOT / "stage1" / "keelc_s1.keel"
-SMOKE_STAGE1_ENTRY = CORE_ROOT / "stage1" / "tests" / "struct_handle_mutation.keel"
+FULL_STAGE1_ENTRY = CORE_ROOT / "compiler" / "kova_s1.kova"
+SMOKE_STAGE1_ENTRY = CORE_ROOT / "compiler" / "tests" / "struct_handle_mutation.kova"
 
 PHASES = (
     "project_resolve_us",
@@ -65,14 +65,27 @@ REPORTED_PHASES = (
     "lld_link_us",
 )
 
-MANIFEST = """{
-    name: "bench_monorepo",
-    version: "0.1.0",
-    keel: "0.2.0",
-    paths: ["src", "keel.mod"],
-    capabilities: [],
-}
-"""
+def _fnv1a_32(name: str) -> int:
+    h = 2166136261
+    for byte in name.encode("utf-8"):
+        h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def _kova_mod_fingerprint(name: str) -> int:
+    return (0x70C04210 << 32) | _fnv1a_32(name)
+
+
+MANIFEST = (
+    "pub const mod_info = Mod {\n"
+    '    name: "bench_monorepo",\n'
+    f'    fingerprint: 0x{_kova_mod_fingerprint("bench_monorepo"):016x},\n'
+    '    version: "0.1.0",\n'
+    '    kova: "0.4.5",\n'
+    "    capabilities: [],\n"
+    "    deps: .{},\n"
+    "}\n"
+)
 
 PROVENANCE_TRAILER = (
     r"^## Provenance\n\n```json\n(.*?)\n```\n\n"
@@ -472,12 +485,12 @@ def generate_main(package_count: int) -> str:
 def write_workspace(root: Path, package_count: int) -> tuple[list[Path], Path]:
     source = root / "src"
     source.mkdir(parents=True, exist_ok=True)
-    (root / "keel.mod").write_text(MANIFEST, encoding="utf-8")
-    main = source / "main.keel"
+    (root / "mod.kova").write_text(MANIFEST, encoding="utf-8")
+    main = source / "main.kova"
     main.write_text(generate_main(package_count), encoding="utf-8")
     files: list[Path] = []
     for index in range(package_count):
-        target = source / f"{package_name(index)}.keel"
+        target = source / f"{package_name(index)}.kova"
         target.write_text(generate_package(index, dependencies(index)), encoding="utf-8")
         files.append(target)
     return files, main
@@ -510,17 +523,17 @@ def resolve_source_import(
     parts = module.split(".")
     leaf = parts[-1]
     relative = Path(*parts)
-    nested = relative / f"{leaf}.keel"
+    nested = relative / f"{leaf}.kova"
     if parts[0] in {"std", "x"}:
         candidates = (
             bundled_root / nested,
-            bundled_root / f"{relative}.keel",
+            bundled_root / f"{relative}.kova",
         )
     else:
         candidates = (
-            importer.parent / f"{relative}.keel",
-            project_root / f"{relative}.keel",
-            project_root / f"{leaf}.keel",
+            importer.parent / f"{relative}.kova",
+            project_root / f"{relative}.kova",
+            project_root / f"{leaf}.kova",
             importer.parent / nested,
             project_root / nested,
         )
@@ -679,7 +692,7 @@ def measure_stage1(
     warmup: int,
     backend_rsp: Path,
 ) -> tuple[dict, dict]:
-    all_stage1 = sorted((CORE_ROOT / "stage1").rglob("*.keel"))
+    all_stage1 = sorted((CORE_ROOT / "compiler").rglob("*.kova"))
     stage1_sloc = source_sloc(all_stage1)
     require(stage1_sloc > 0, "stage1 contains no SLOC")
     source = SMOKE_STAGE1_ENTRY if smoke else FULL_STAGE1_ENTRY
@@ -930,7 +943,7 @@ def measure_workspace_queries(
     target = main
     definition_target = files[-1]
     prefix = symbol_prefix(packages - 1)
-    require(definition_target.name == f"{package_name(packages - 1)}.keel",
+    require(definition_target.name == f"{package_name(packages - 1)}.kova",
             "LSP definition package mismatch")
     require("lsp_state.total" in target.read_text(encoding="utf-8"), "LSP completion marker missing")
     require(f"{prefix}_value" in target.read_text(encoding="utf-8"), "LSP definition marker missing")
@@ -1115,7 +1128,7 @@ def render_markdown(report: dict, json_sha256: str) -> str:
         "## Workload A · Self-hosted Stage-1 compile",
         "",
         f"`stage1_sloc` is the exact non-blank, non-comment inventory of all "
-        f"`stage1/**/*.keel` files: **{stage1['stage1_sloc']:,}** across "
+        f"`compiler/**/*.kova` files: **{stage1['stage1_sloc']:,}** across "
         f"{stage1['stage1_file_count']} files. Measured entry "
         f"`{stage1['source']}` compiles a **{stage1['compiled_sloc']:,}** SLOC "
         "source closure, including reachable bundled imports.",

@@ -72,6 +72,27 @@ def expected_checksum(count: int, scenario: str) -> int:
     return sum(compute(i, i + 1) * (1_000_000_007 + 2 * i) for i in range(count))
 
 
+def fnv1a_32(name: str) -> int:
+    h = 2166136261
+    for byte in name.encode("utf-8"):
+        h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def kova_mod_manifest(name: str) -> str:
+    fp = (0x70C04210 << 32) | fnv1a_32(name)
+    return (
+        "pub const mod_info = Mod {\n"
+        f'    name: "{name}",\n'
+        f"    fingerprint: 0x{fp:016x},\n"
+        '    version: "0.1.0",\n'
+        '    kova: "0.4.5",\n'
+        "    capabilities: [],\n"
+        "    deps: .{},\n"
+        "}\n"
+    )
+
+
 def package_name(i: int) -> str:
     return f"pkg{i:03d}"
 
@@ -79,7 +100,7 @@ def package_name(i: int) -> str:
 def package_path(root: Path, lang: str, i: int) -> Path:
     name = package_name(i)
     return {
-        "kova": root / "src" / name / f"{name}.keel",
+        "kova": root / "src" / name / f"{name}.kova",
         "rust": root / "crates" / name / "src" / "lib.rs",
         "go": root / "internal" / name / f"{name}.go",
         "zig": root / "src" / f"{name}.zig",
@@ -189,12 +210,8 @@ def generate_workspace(root: Path, lang: str, count: int) -> None:
         write_package(root, lang, i, deps, shared_package(count))
 
     if lang == "kova":
-        write_source(
-            root / "keel.mod",
-            '{\n  name: "compiler_resources",\n  version: "0.1.0",\n  keel: "0.2.0",\n'
-            '  paths: ["src"],\n  capabilities: [],\n}\n',
-        )
-        path = root / "src" / "main.keel"
+        write_source(root / "mod.kova", kova_mod_manifest("compiler_resources"))
+        path = root / "src" / "main.kova"
         lines = ["package main", "", "import std.fmt.{fmt_i64}"]
         lines.extend(f"import {name}.{{compute_{name}}}" for name in names)
         lines.extend(["", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])

@@ -34,8 +34,8 @@
       "destination": "workloads/t1d-err-obs-overhead/err_path/main.kova",
       "source_bytes": 2398,
       "source_sha256": "26c6bcc1ff12b7aa382390c4109e7c0206d07e0a76c0495f33bbcbcb2b2f54a0",
-      "destination_sha256": "26c6bcc1ff12b7aa382390c4109e7c0206d07e0a76c0495f33bbcbcb2b2f54a0",
-      "adapted": false
+      "destination_sha256": "739129df9f4b6e51e7d165827f9f9fc5a56da84b8d7ff2a7d747efcf4e2734d8",
+      "adapted": true
     },
     {
       "source": "benchmarks/b12_err_obs_overhead/err_path/main.rs",
@@ -82,8 +82,8 @@
       "destination": "workloads/t1d-err-obs-overhead/obs_overhead/server.kova",
       "source_bytes": 5509,
       "source_sha256": "e90e7c5d231ebd0d1463ee511a157441841074fc963882d84585fd70e2f51f9e",
-      "destination_sha256": "e90e7c5d231ebd0d1463ee511a157441841074fc963882d84585fd70e2f51f9e",
-      "adapted": false
+      "destination_sha256": "144756724a4b5542f028f845d44fb3b14d61d77eb36502fcaf479f5fc71963e7",
+      "adapted": true
     },
     {
       "source": "benchmarks/b12_err_obs_overhead/run.py",
@@ -106,7 +106,7 @@
       "destination": "workloads/t0c-compiler-lsp/README.md",
       "source_bytes": 5920,
       "source_sha256": "624c16e8a9d524a3a2857b4cf81956d4aced69f15dc18129f5a7323859e349b1",
-      "destination_sha256": "93530b452a5c4c5ed1321c0469dba78a58c1d5dfd8691ccc31d477b9e938f04f",
+      "destination_sha256": "56aaf97c118e7d8c356368bf793f5d71938a5a0da362d6ed687c3830890aee60",
       "adapted": true
     },
     {
@@ -114,15 +114,15 @@
       "destination": "workloads/t0c-compiler-lsp/lsp_bench.mjs",
       "source_bytes": 19862,
       "source_sha256": "670e9432a002f5ce6c3102c264c8ba344d07518717335babf7811191fb8700f8",
-      "destination_sha256": "670e9432a002f5ce6c3102c264c8ba344d07518717335babf7811191fb8700f8",
-      "adapted": false
+      "destination_sha256": "fa74a8bb94a6526585f7b490d971afd36d4f3da06dff2b15590ee1726b2ec5d7",
+      "adapted": true
     },
     {
       "source": "benchmarks/b13_compiler_lsp/run.py",
       "destination": "workloads/t0c-compiler-lsp/run.py",
       "source_bytes": 45269,
       "source_sha256": "b6f8179ebe1b8dde683a3c39c0bbfab0ea090f2287b2dbcdb7ef12d5c797c8d5",
-      "destination_sha256": "984b766b667e7fbc46cc6fec5a33c7dbacdb9ad78ccde9b3fa38103a5122aa6d",
+      "destination_sha256": "253b806b69d5c4c22c9382dffd9fdb1ae8629142bb2fc9637c3e056ebba52b45",
       "adapted": true
     },
     {
@@ -130,7 +130,7 @@
       "destination": "workloads/t0c-compiler-lsp/test_run.py",
       "source_bytes": 21867,
       "source_sha256": "3a8523d2921b5b0936fac4f5a702cd7407bbb1d7374325a9ef043143d1f5c9c4",
-      "destination_sha256": "3141d060e45a2d5c3134d84c0e9db25075051119aebc07335b868477b64c15d0",
+      "destination_sha256": "91a249b74ee30ec01b7e28167195e2e5e266ef482dd87ddb822d8496c558b55f",
       "adapted": true
     },
     {
@@ -178,16 +178,16 @@
       "destination": "workloads/t3-c250k-fanout/kova/server.kova",
       "source_bytes": 2273,
       "source_sha256": "ed71570e8872ad2eababd37c41e7fc53010dae11c9d222a9637be9c99f1c096b",
-      "destination_sha256": "ed71570e8872ad2eababd37c41e7fc53010dae11c9d222a9637be9c99f1c096b",
-      "adapted": false
+      "destination_sha256": "79d63be41da493ddb423aab96093148826c617bd7aac79a2b3844f69b42a4a70",
+      "adapted": true
     },
     {
       "source": "benchmarks/b8_c10k_io/keel/spawn.keel",
       "destination": "workloads/t3-c250k-fanout/kova/spawn.kova",
       "source_bytes": 2059,
       "source_sha256": "657b520b17f7f37d1127ed854f0f259746c7985715f6e62066d1148dda84547e",
-      "destination_sha256": "657b520b17f7f37d1127ed854f0f259746c7985715f6e62066d1148dda84547e",
-      "adapted": false
+      "destination_sha256": "c189544dd2341894bd4c2c917c138997a3ce67dac0de71d714fc86b61d517f00",
+      "adapted": true
     },
     {
       "source": "benchmarks/b8_c10k_io/loadgen.go",
@@ -242,16 +242,16 @@
       "destination": "workloads/t3-http-gateway/api.kova",
       "source_bytes": 959,
       "source_sha256": "ab97438ff8f6263737e1c599d74645afcf3a0cfc3be78cd4c4b306e58bd8736d",
-      "destination_sha256": "ab97438ff8f6263737e1c599d74645afcf3a0cfc3be78cd4c4b306e58bd8736d",
-      "adapted": false
+      "destination_sha256": "b9387f4e26567998367f38504cf13fad2d4f365469808e9ef57e317b776cfc65",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b3_http_api/legacy.keel",
       "destination": "workloads/t3-http-gateway/legacy.kova",
       "source_bytes": 3398,
       "source_sha256": "2da2ab858f85de519750683df842929f001d31aef6cdff5acff8117d236b07b5",
-      "destination_sha256": "2da2ab858f85de519750683df842929f001d31aef6cdff5acff8117d236b07b5",
-      "adapted": false
+      "destination_sha256": "574128bbb8b069274cc1b110e979c04a11b6ccb0806d0b02181a18daf77f7367",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b3_http_api/main.c",
@@ -282,8 +282,8 @@
       "destination": "workloads/t3-http-gateway/native.kova",
       "source_bytes": 1122,
       "source_sha256": "ffd12b010889734a5b6eaf629b5f8c06c8f85a30a8c67430eb2a9fdcd3164ce2",
-      "destination_sha256": "ffd12b010889734a5b6eaf629b5f8c06c8f85a30a8c67430eb2a9fdcd3164ce2",
-      "adapted": false
+      "destination_sha256": "9a33aaff50cf888fa5204f7364221da482532da01d49022eef9593107348ca0b",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b5_dispatch_gen/main.c",
@@ -306,8 +306,8 @@
       "destination": "workloads/t1b-dispatch-err/main.kova",
       "source_bytes": 3366,
       "source_sha256": "cd49ca8d0540ae7345fed38b8c9a2e0ab3837dfb2e2ea744dccd0544cd9232a5",
-      "destination_sha256": "cd49ca8d0540ae7345fed38b8c9a2e0ab3837dfb2e2ea744dccd0544cd9232a5",
-      "adapted": false
+      "destination_sha256": "5530d265a7c0eac66d316183d04285c1708b06ad8d61c1f612ffdecc62884e97",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/b5_dispatch_gen/main.rs",
@@ -346,8 +346,8 @@
       "destination": "workloads/_archive/core-cross-lang/order/order.kova",
       "source_bytes": 2786,
       "source_sha256": "eb3c589d527db9d76ccc24afbe0647d57dac1df6ecb3b0abd4493f081edc244f",
-      "destination_sha256": "eb3c589d527db9d76ccc24afbe0647d57dac1df6ecb3b0abd4493f081edc244f",
-      "adapted": false
+      "destination_sha256": "aeacb8e5743658ec45b2671ac1f501ca691734c6105391b0c1ffb58be3205365",
+      "adapted": true
     },
     {
       "source": "benchmarks/cross_lang/order/order.rs",

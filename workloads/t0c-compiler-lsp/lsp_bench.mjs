@@ -335,11 +335,27 @@ async function runSession({keelc, workspace, filePath, definitionFile, prefix, i
             workspaceFolders: [{name: path.basename(workspace), uri: rootUri}],
         });
         const initializeMs = performance.now() - started;
-        assert.equal(initialized.serverInfo?.name, 'keelc');
+        assert.ok(['kova', 'keelc'].includes(initialized.serverInfo?.name), `unexpected LSP serverInfo.name: ${initialized.serverInfo?.name}`);
         assert.equal(initialized.capabilities?.positionEncoding, 'utf-16');
         assert.equal(initialized.capabilities?.completionProvider?.resolveProvider, false);
         assert.equal(initialized.capabilities?.definitionProvider, true);
         assert.equal(initialized.capabilities?.hoverProvider, true);
+
+        const defPublished = diagnosticsFor(client, definitionUri, 1, timeoutMs);
+        client.notify('textDocument/didOpen', {
+            textDocument: {uri: definitionUri, languageId: 'kova', version: 1, text: definitionText},
+        });
+        const defOpened = await defPublished;
+        assert.deepEqual(defOpened, [], `clean definition package produced diagnostics: ${JSON.stringify(defOpened)}`);
+
+        const openStarted = performance.now();
+        const published = diagnosticsFor(client, fileUri, 1, timeoutMs);
+        client.notify('textDocument/didOpen', {
+            textDocument: {uri: fileUri, languageId: 'kova', version: 1, text},
+        });
+        const opened = await published;
+        const didOpenMs = performance.now() - openStarted;
+        assert.deepEqual(opened, [], `clean benchmark package produced diagnostics: ${JSON.stringify(opened)}`);
 
         const workspaceStarted = performance.now();
         const symbols = await client.request('workspace/symbol', {query: 'secret_bias'}, timeoutMs);
@@ -349,16 +365,7 @@ async function runSession({keelc, workspace, filePath, definitionFile, prefix, i
             symbols.every((symbol) => typeof symbol.name === 'string' && symbol.name.includes('secret_bias')),
             `workspace/symbol returned symbols that do not match the query: ${JSON.stringify(symbols.map((symbol) => symbol.name))}`,
         );
-        const startupMs = performance.now() - started;
-
-        const openStarted = performance.now();
-        const published = diagnosticsFor(client, fileUri, 1, timeoutMs);
-        client.notify('textDocument/didOpen', {
-            textDocument: {uri: fileUri, languageId: 'keel', version: 1, text},
-        });
-        const opened = await published;
-        const didOpenMs = performance.now() - openStarted;
-        assert.deepEqual(opened, [], `clean benchmark package produced diagnostics: ${JSON.stringify(opened)}`);
+        const startupMs = initializeMs + workspaceSymbolMs;
 
         const memberAccess = locate(text, 'lsp_state.total', {offset: 'lsp_state.'.length});
         const call = locate(text, `let doubled = ${prefix}_value(total)`, {

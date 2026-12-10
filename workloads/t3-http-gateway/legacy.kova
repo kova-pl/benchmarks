@@ -27,16 +27,16 @@ fn exchange(stream: TcpStream) -> bool {
             match parse_http_request(raw) {
                 Ok(req) => {
                     let keep = !contains(req.headers, "\r\nConnection: close")
-                    let formatted = format_http_response(response(req)) catch |_| { return false }
+                    let formatted = format_http_response(response(req)) catch { return false }
                     let size = byte_len(formatted)
                     let mut wire = formatted
                     if keep {
                         // The v0.1 baseline formatter hardcodes close. Change that
                         // framed header only; the body and length stay untouched.
-                        let start = find_byte_offset(formatted, "\r\nConnection: close\r\n\r\n", 0) orelse {
+                        let start = find_byte_offset(formatted, "\r\nConnection: close\r\n\r\n", 0) ?? {
                             return false
                         }
-                        wire = byte_slice(formatted, 0, start) ++ "\r\nConnection: keep-alive\r\n\r\n" ++
+                        wire = byte_slice(formatted, 0, start) + "\r\nConnection: keep-alive\r\n\r\n" +
                             byte_slice(formatted, start + 23, size)
                     }
                     let size = byte_len(wire)
@@ -60,21 +60,21 @@ fn exchange(stream: TcpStream) -> bool {
 fn keel_vthread_entry(_entry: i64, fd: i64) -> void {
     let listener = TcpListener { fd: fd, port: 0 }
     while true {
-        let mut stream = listener.accept() catch |_| { return }
+        let mut stream = listener.accept() catch { return }
         while exchange(stream) {}
         stream.close()
     }
 }
 
 fn main() -> i64 {
-    let mut listener = tcp_listen_loopback() catch |_| { return 1 }
+    let mut listener = tcp_listen_loopback() catch { return 1 }
     defer listener.close()
     if unsafe { listen(listener.fd as i32, 128) } != 0 { return 1 }
     let count = workers()
     let manager = TaskMgr.isolated(count, count)
     defer manager.destroy()
     for _worker in 0..count {
-        manager.spawn(1, listener.fd) catch |_| { return 1 }
+        manager.spawn(1, listener.fd) catch { return 1 }
     }
     ready(listener.port)
     return if manager.join(0) { 0 } else { 1 }

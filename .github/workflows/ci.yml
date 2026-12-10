@@ -35,10 +35,15 @@ jobs:
           channel: nightly
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run benchmark harness and workload unit tests
+      - name: Run benchmark harness and live Kova compilation tests
         env:
           KOVA_BIN: ${{ steps.setup-kova.outputs.kova-path }}
+          KOVA_REQUIRE_BIN: "1"
           PYTHONPATH: src
         run: |
+          test -x "${KOVA_BIN}"
           "${KOVA_BIN}" --version
           python3 -m unittest discover -s tests -v
+          python3 -m unittest discover -s workloads/t0c-compiler-lsp -p 'test_run.py' -v
+          python3 -m unittest discover -s workloads/t1d-err-obs-overhead -p 'test_run.py' -v
+          python3 -m unittest discover -s workloads/t3-c250k-fanout -p 'test_run.py' -v
