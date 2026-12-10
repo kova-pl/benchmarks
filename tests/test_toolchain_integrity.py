@@ -93,3 +93,57 @@ def test_kova_preflight_requires_receipt_and_its_archive(tmp_path, missing):
         capture_output=True, text=True, timeout=30,
     )
     assert (proc.returncode == 0) == (missing is None), proc.stderr
+
+
+@pytest.mark.parametrize("mode", ["complete", "timeout", "dry-run"])
+def test_remote_cache_seed_requires_done_marker_after_vm_cleanup(tmp_path, mode):
+    mock = tmp_path / "gcloud"
+    mock.write_text(
+        '#!/bin/bash\n'
+        'printf "%s\n" "$*" >> "$MOCK_CALLS"\n'
+        'case "$1 $2 $3" in\n'
+        '  "compute instances create"|"compute instances delete") exit 0 ;;\n'
+        'esac\n'
+        'case "$1 $2" in\n'
+        '  "storage ls") [[ "$MOCK_MODE" == complete && "$3" == *.done ]] ;;\n'
+        '  "storage rm") [[ "$3" == *.done ]] ;;\n'
+        '  *) exit 2 ;;\n'
+        'esac\n',
+        encoding="utf-8",
+    )
+    mock.chmod(0o755)
+    sleep = tmp_path / "sleep"
+    sleep.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    sleep.chmod(0o755)
+    calls = tmp_path / "calls"
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    args = ["bash", ROOT / "scripts/gcs_seed_cache.sh", "--project", "project",
+            "--bucket", "bucket", "--remote-seed"]
+    if mode == "dry-run":
+        args.append("--dry-run")
+    proc = subprocess.run(
+        args,
+        env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+             "TMPDIR": str(scratch), "MOCK_CALLS": str(calls), "MOCK_MODE": mode},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert list(scratch.iterdir()) == []
+    if mode == "dry-run":
+        assert not calls.exists()
+        assert proc.returncode == 0, proc.stderr
+        return
+
+    commands = calls.read_text(encoding="utf-8").splitlines()
+    assert commands[0].startswith("compute instances create ")
+    vm_name = commands[0].split()[3]
+    assert commands[-1].startswith(f"compute instances delete {vm_name} ")
+    assert f"storage ls gs://bucket/tmp/{vm_name}.done --project=project" in commands
+    if mode == "complete":
+        assert f"storage rm gs://bucket/tmp/{vm_name}.done --project=project" in commands
+        assert proc.returncode == 0, proc.stderr
+        assert "GCS cache sync complete" in proc.stdout
+    else:
+        assert proc.returncode != 0
+        assert "never published its DONE marker" in proc.stderr
+        assert "GCS cache sync complete" not in proc.stdout

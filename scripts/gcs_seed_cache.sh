@@ -197,7 +197,7 @@ seed_toolchains_remotely() {
     image_family="ubuntu-2404-lts-arm64"
   fi
 
-  local seed_script
+  local seed_script seeded=0
   seed_script="$(mktemp)"
   cat > "${seed_script}" <<EOF
 #!/usr/bin/env bash
@@ -272,7 +272,6 @@ EOF
 
   if [[ "${DRY_RUN}" -eq 0 ]]; then
     echo "Waiting for remote Spot seeder ${vm_name} to populate gs://${BUCKET}/cache/ ..."
-    local seeded=0
     for _ in $(seq 1 90); do
       if gcloud storage ls "gs://${BUCKET}/tmp/${vm_name}.done" --project="${PROJECT}" >/dev/null 2>&1; then
         gcloud storage rm "gs://${BUCKET}/tmp/${vm_name}.done" --project="${PROJECT}" >/dev/null 2>&1 || true
@@ -284,6 +283,10 @@ EOF
     gcloud compute instances delete "${vm_name}" --project="${PROJECT}" --zone="${ZONE}" --quiet >/dev/null 2>&1 || true
   fi
   rm -f "${seed_script}"
+  if [[ "${DRY_RUN}" -eq 0 && "${seeded}" -eq 0 ]]; then
+    echo "Error: remote Spot seeder ${vm_name} never published its DONE marker." >&2
+    return 1
+  fi
 }
 
 upload_kova_anchor
