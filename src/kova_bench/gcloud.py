@@ -41,12 +41,17 @@ class GCloudRunner:
             self.exec(["gcloud", "storage", "cp", str(local_zst), cache_uri, f"--project={self.project}"])
         self.exec(["gcloud", "storage", "cp", cache_uri, run_uri, f"--project={self.project}"])
 
-    def list_completed_shards(self, run_id: str) -> str:
-        prefix = f"gs://{self.clean_bucket}/runs/{run_id}/shards/*.jsonl"
-        if self.dry_run:
-            return ""
-        res = self.exec(["gcloud", "storage", "ls", prefix, f"--project={self.project}"], check=False)
-        return res.stdout if res.returncode == 0 else ""
+    def run_prefix(self, run_id: str) -> str:
+        return f"gs://{self.clean_bucket}/runs/{run_id}"
+
+    def list_run_objects(self, run_id: str) -> set[str]:
+        cmd = ["gcloud", "storage", "ls", f"{self.run_prefix(run_id)}/**", f"--project={self.project}"]
+        res = self.exec(cmd, check=False)
+        if res.returncode:
+            if res.stderr.strip() == "ERROR: (gcloud.storage.ls) One or more URLs matched no objects.":
+                return set()
+            raise subprocess.CalledProcessError(res.returncode, cmd, res.stdout, res.stderr)
+        return set(res.stdout.splitlines())
 
     def check_zone_supports_machines(self, zone: str, machine_types: Sequence[str]) -> bool:
         if self.dry_run:

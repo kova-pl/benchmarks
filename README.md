@@ -15,6 +15,10 @@ the core compiler source checkout.
 The manual Spot workflow checks real builds with the cached head compiler
 before provisioning benchmark VMs. Its comparison defaults are `v0.4.6`
 and `HEAD`. Both execution and analysis use the same explicit run ID.
+Each run stores `manifest.json` beside its GCS `shards/` directory. Resuming
+requires the original configuration and suite, and analysis requires every
+scheduled shard. For local analysis, place the manifest and shard JSONL files
+in the same input directory.
 
 The Spot bootstrap reads the toolchain lock from the run's suite bundle.
 Seed the content-addressed toolchain archives with

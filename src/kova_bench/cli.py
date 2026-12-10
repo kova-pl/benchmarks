@@ -19,8 +19,8 @@ from .gcloud import GCloudRunner
 from .gcs_cache import (
     build_deterministic_bundle,
     gcs_suite_cache_uris,
-    parse_completed_shards,
 )
+from .run_manifest import MANIFEST_NAME, MANIFEST_VERSION, load_run_manifest, validate_shard_files
 from .stats import WelchComparison, apply_holm_bonferroni_gate, welch_compare_samples
 from .zones import (
     MACHINE_CATALOG,
@@ -28,6 +28,8 @@ from .zones import (
     required_machines_for_stage,
     select_cheapest_zone,
 )
+
+STAGES = ("t0-t2", "t3-net", "t3-bigmem")
 
 
 def repo_root() -> Path:
@@ -221,66 +223,115 @@ def _execute_stage_group(
 def cmd_run(args: argparse.Namespace) -> int:
     root = repo_root()
     run_id = validate_run_id(args.run_id or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S"))
-    langs = [x.strip() for x in args.langs.split(",") if x.strip()]
+    langs = list(dict.fromkeys(x.strip() for x in args.langs.split(",") if x.strip()))
+    archs = ["x86_64", "aarch64"] if args.arch == "both" else [args.arch]
     for tag in (args.anchor_base, args.anchor_prev, args.head):
         if tag and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", tag):
             raise ValueError(f"Invalid Kova version tag {tag!r}")
     all_shards = filter_shards(load_matrix(), args.phase, langs)
     if not all_shards:
         raise ValueError("No workload entries match the selected phase and languages")
-    for shard in all_shards:
-        try:
-            candidates = comparison_candidates(shard["active_languages"], args.anchor_base,
-                                              args.anchor_prev, args.head, args.rounds)
-            for target in candidates:
-                resolve_runner(root / "workloads", shard["id"], target)
-        except ValueError as exc:
-            raise ValueError(f"Shard {shard['id']}: {exc}") from exc
+    groups = defaultdict(list)
+    expected = {}
+    for arch in archs:
+        for stage in STAGES:
+            if stage == "t3-bigmem" and arch != "x86_64":
+                continue
+            for shard in (s for s in all_shards if s["phase"] == stage):
+                shard_id = f"{shard['id']}-{arch}"
+                active_languages = shard["active_languages"]
+                try:
+                    candidates = comparison_candidates(active_languages, args.anchor_base,
+                                                      args.anchor_prev, args.head, args.rounds)
+                    for target in candidates:
+                        resolve_runner(root / "workloads", shard_id, target)
+                except ValueError as exc:
+                    raise ValueError(f"Shard {shard_id}: {exc}") from exc
+                if f"{shard_id}.jsonl" in expected:
+                    raise ValueError(f"Duplicate scheduled shard {shard_id}")
+                expected[f"{shard_id}.jsonl"] = {
+                    "id": shard_id, "languages": active_languages, "targets": candidates,
+                }
+                groups[arch, stage].append(shard)
+    if not expected:
+        raise ValueError("No workload entries match the selected architectures")
     runner = GCloudRunner(project=args.project, bucket=args.bucket, dry_run=args.dry_run)
 
     with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
         digest, bundle_path, suite_ext = build_deterministic_bundle(
             root,
             ["configs", "scripts", "src", "workloads"],
-            Path(tmp),
+            work,
         )
+        manifest = {
+            "schema_version": MANIFEST_VERSION, "run_id": run_id,
+            "phase": args.phase, "track": args.track, "languages": langs, "architectures": archs,
+            "rounds": args.rounds, "anchor_base": args.anchor_base, "anchor_prev": args.anchor_prev,
+            "head": args.head, "suite_sha256": digest, "shards": expected,
+        }
+        completed = _prepare_checkpoints(runner, run_id, manifest, work)
         cache_uri, run_uri = gcs_suite_cache_uris(args.bucket, run_id, digest, suite_ext)
         runner.stage_suite_bundle(bundle_path, cache_uri, run_uri)
 
-    completed = parse_completed_shards(runner.list_completed_shards(run_id))
-    archs = ["x86_64", "aarch64"] if args.arch == "both" else [args.arch]
     allowed_regions = {r.strip() for r in args.regions.split(",") if r.strip()} if args.regions else None
 
-    by_stage: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    for shard in all_shards:
-        by_stage[shard["phase"]].append(shard)
-
     total_est_usd = 0.0
-    for arch in archs:
-        for stage in ("t0-t2", "t3-net", "t3-bigmem"):
-            stage_shards = by_stage.get(stage, [])
-            if not stage_shards:
-                continue
-            if stage == "t3-bigmem" and arch != "x86_64":
-                continue
-            total_est_usd += _execute_stage_group(
-                runner=runner,
-                run_id=run_id,
-                suite_ext=suite_ext,
-                stage=stage,
-                arch=arch,
-                shards=stage_shards,
-                completed_shards=completed,
-                rounds=args.rounds,
-                anchor_base=args.anchor_base,
-                anchor_prev=args.anchor_prev,
-                head_tag=args.head,
-                track=args.track,
-                allowed_regions=allowed_regions,
-            )
+    for (arch, stage), stage_shards in groups.items():
+        total_est_usd += _execute_stage_group(
+            runner=runner,
+            run_id=run_id,
+            suite_ext=suite_ext,
+            stage=stage,
+            arch=arch,
+            shards=stage_shards,
+            completed_shards=completed,
+            rounds=args.rounds,
+            anchor_base=args.anchor_base,
+            anchor_prev=args.anchor_prev,
+            head_tag=args.head,
+            track=args.track,
+            allowed_regions=allowed_regions,
+        )
 
     print(f"[complete] run_id={run_id} total_estimated_spot_usd=${total_est_usd:.4f}")
     return 0
+
+
+def _prepare_checkpoints(runner: GCloudRunner, run_id: str, manifest: dict, work: Path) -> Set[str]:
+    prefix = runner.run_prefix(run_id)
+    manifest_uri = f"{prefix}/{MANIFEST_NAME}"
+    project = f"--project={runner.project}"
+    objects = runner.list_run_objects(run_id)
+    shard_prefix = f"{prefix}/shards/"
+    shards = {uri for uri in objects if uri.startswith(shard_prefix) and uri.endswith(".jsonl")}
+    manifest_path = work / MANIFEST_NAME
+
+    if manifest_uri not in objects:
+        if shards:
+            raise ValueError(f"Run {run_id} has checkpoints without a run manifest")
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        upload = runner.exec(["gcloud", "storage", "cp", str(manifest_path), manifest_uri,
+                              "--if-generation-match=0", project], check=False)
+        if upload.returncode == 0:
+            return set()
+        # Another controller may have created the manifest since the listing.
+        objects = runner.list_run_objects(run_id)
+        shards = {uri for uri in objects if uri.startswith(shard_prefix) and uri.endswith(".jsonl")}
+
+    runner.exec(["gcloud", "storage", "cp", manifest_uri, str(manifest_path), project])
+    if load_run_manifest(manifest_path, run_id) != manifest:
+        raise ValueError(f"Run configuration mismatch for {run_id}")
+    unexpected = shards - {f"{shard_prefix}{name}" for name in manifest["shards"]}
+    if unexpected:
+        raise ValueError(f"Unexpected checkpoint objects for {run_id}: {', '.join(sorted(unexpected))}")
+    paths = []
+    for uri in sorted(shards):
+        path = work / uri.rsplit("/", 1)[-1]
+        runner.exec(["gcloud", "storage", "cp", uri, str(path), project])
+        paths.append(path)
+    validate_shard_files(paths, manifest, complete=False)
+    return {path.stem for path in paths}
 
 
 def analyze_jsonl_files(
@@ -363,15 +414,25 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     if args.bucket:
         clean = args.bucket.removeprefix("gs://").strip("/")
         with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / MANIFEST_NAME
+            subprocess.run(
+                ["gcloud", "storage", "cp", f"gs://{clean}/runs/{run_id}/{MANIFEST_NAME}", str(manifest_path)],
+                check=True,
+            )
+            manifest = load_run_manifest(manifest_path, run_id)
             subprocess.run(
                 ["gcloud", "storage", "cp", f"gs://{clean}/runs/{run_id}/shards/*.jsonl", tmp],
                 check=True,
             )
-            results = analyze_jsonl_files(list(Path(tmp).glob("*.jsonl")),
-                                          args.baseline_target, args.experiment_target)
+            paths = list(Path(tmp).glob("*.jsonl"))
+            validate_shard_files(paths, manifest, complete=True)
+            results = analyze_jsonl_files(paths, args.baseline_target, args.experiment_target)
     else:
-        results = analyze_jsonl_files(list(Path(args.input_dir).glob("*.jsonl")),
-                                      args.baseline_target, args.experiment_target)
+        work = Path(args.input_dir)
+        manifest = load_run_manifest(work / MANIFEST_NAME, run_id)
+        paths = list(work.glob("*.jsonl"))
+        validate_shard_files(paths, manifest, complete=True)
+        results = analyze_jsonl_files(paths, args.baseline_target, args.experiment_target)
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     md = render_markdown_report(run_id, results)
