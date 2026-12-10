@@ -79,7 +79,7 @@ def package_name(i: int) -> str:
 def package_path(root: Path, lang: str, i: int) -> Path:
     name = package_name(i)
     return {
-        "kova": root / "src" / name / f"{name}.keel",
+        "kova": root / "src" / name / f"{name}.kova",
         "rust": root / "crates" / name / "src" / "lib.rs",
         "go": root / "internal" / name / f"{name}.go",
         "zig": root / "src" / f"{name}.zig",
@@ -190,14 +190,20 @@ def generate_workspace(root: Path, lang: str, count: int) -> None:
 
     if lang == "kova":
         write_source(
-            root / "keel.mod",
-            '{\n  name: "compiler_resources",\n  version: "0.1.0",\n  keel: "0.2.0",\n'
-            '  paths: ["src"],\n  capabilities: [],\n}\n',
+            root / "mod.kova",
+            'pub const mod_info = Mod {\n'
+            '    name: "compiler_resources",\n'
+            '    fingerprint: 0x3c5e_ada5_a216_f0f6,\n'
+            '    version: "0.1.0",\n'
+            '    kova: "0.4.6",\n'
+            '    capabilities: [],\n'
+            '    deps: .{},\n'
+            '}\n',
         )
-        path = root / "src" / "main.keel"
+        path = root / "src" / "main.kova"
         lines = ["package main", "", "import std.fmt.{fmt_i64}"]
         lines.extend(f"import {name}.{{compute_{name}}}" for name in names)
-        lines.extend(["", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
+        lines.extend(["", "@io", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
         combine = "    total = total + compute_{name}({seed}) * {weight}"
         end = ["    println(fmt_i64(total))", "    return 0"]
     elif lang == "rust":
