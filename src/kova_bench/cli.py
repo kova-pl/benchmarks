@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -183,19 +184,19 @@ def _execute_stage_group(
             for shard in pending:
                 shard_key = f"{shard['id']}-{arch}"
                 langs_csv = ",".join(shard["active_languages"])
-                remote_cmd = (
-                    f"/mnt/bench/suite/scripts/vm_worker_shard.sh "
-                    f"--bucket {runner.clean_bucket} "
-                    f"--run-id {run_id} "
-                    f"--shard {shard_key} "
-                    f"--rounds {rounds} "
-                    f"--langs {langs_csv} "
-                    f"--anchor-base {anchor_base} "
-                    f"--anchor-prev '{anchor_prev}' "
-                    f"--head {head_tag} "
-                    f"--track {track} "
-                    f"--loadgen-ip '{loadgen_ip}'"
-                )
+                remote_cmd = shlex.join([
+                    "/mnt/bench/suite/scripts/vm_worker_shard.sh",
+                    "--bucket", runner.clean_bucket,
+                    "--run-id", run_id,
+                    "--shard", shard_key,
+                    "--rounds", str(rounds),
+                    "--langs", langs_csv,
+                    "--anchor-base", anchor_base,
+                    "--anchor-prev", anchor_prev,
+                    "--head", head_tag,
+                    "--track", track,
+                    "--loadgen-ip", loadgen_ip,
+                ])
                 rc = runner.run_ssh_shard(sut_name, quote.zone, remote_cmd)
                 if rc == 0:
                     completed_shards.add(shard_key)
@@ -221,6 +222,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     root = repo_root()
     run_id = validate_run_id(args.run_id or datetime.now(timezone.utc).strftime("run-%Y%m%d-%H%M%S"))
     langs = [x.strip() for x in args.langs.split(",") if x.strip()]
+    for tag in (args.anchor_base, args.anchor_prev, args.head):
+        if tag and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", tag):
+            raise ValueError(f"Invalid Kova version tag {tag!r}")
     all_shards = filter_shards(load_matrix(), args.phase, langs)
     if not all_shards:
         raise ValueError("No workload entries match the selected phase and languages")

@@ -61,10 +61,13 @@ permissions:
 
 jobs:
   spot-benchmark:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 90
     env:
       BENCH_RUN_ID: run-${{ github.run_id }}-${{ github.run_attempt }}
+      GCS_BUCKET: ${{ vars.GCS_BENCH_BUCKET }}
+      KOVA_BASELINE: ${{ inputs.kova_anchor_base }}
+      KOVA_HEAD: ${{ inputs.kova_head_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -78,29 +81,58 @@ jobs:
       - name: Set up gcloud CLI
         uses: google-github-actions/setup-gcloud@v2
 
+      - name: Verify workload builds with the cached Kova compiler
+        run: |
+          source scripts/cache_integrity.sh
+          verify_dir="$(mktemp -d "$RUNNER_TEMP/kova-bench.XXXXXX")"
+          trap 'rm -rf "$verify_dir"' EXIT
+          fetch_kova_anchor "$GCS_BUCKET" "$(uname -m)" "$KOVA_HEAD" "$verify_dir/kova"
+          export KOVA_BIN="$verify_dir/kova/bin/kova"
+          if [[ ! -x "$KOVA_BIN" ]]; then
+            export KOVA_BIN="$verify_dir/kova/kova"
+          fi
+          python3 -m venv "$verify_dir/venv"
+          log="$verify_dir/test.log"
+          if ! (
+            "$verify_dir/venv/bin/python" -m pip install pytest &&
+            "$verify_dir/venv/bin/python" -m pytest -q \
+              tests/test_matrix.py \
+              tests/test_workloads.py::test_matrix_kova_wrappers_build_and_verify \
+              tests/test_t1b_dispatch_err.py::test_kova_build_and_seed_parity \
+              tests/test_t3_http_gateway.py::test_kova_gateway_build_and_request_parity \
+              tests/test_t3_c250k_fanout.py::test_kova_fanout_builds_and_spawn_checksum \
+              tests/test_t0c_compiler_lsp.py::test_kova_build_generated_lsp_workspace \
+              tests/test_t0_compiler_resources.py::test_installed_compilers_match_oracle
+          ) >"$log" 2>&1; then
+            tail -n 80 "$log"
+            exit 1
+          fi
+          tail -n 2 "$log"
+
       - name: Verify GCS cache and execute right-sized Spot benchmark
         env:
           GCP_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-          GCS_BUCKET: ${{ vars.GCS_BENCH_BUCKET }}
+          BENCH_PHASE: ${{ inputs.phase }}
+          BENCH_ARCH: ${{ inputs.arch }}
+          BENCH_LANGUAGES: ${{ inputs.languages }}
+          KOVA_PREV: ${{ inputs.kova_anchor_prev }}
+          BENCH_ROUNDS: ${{ inputs.rounds }}
+          BENCH_TRACK: ${{ inputs.profile_tier }}
         run: |
           ./scripts/benchctl run \
             --run-id "${BENCH_RUN_ID}" \
             --project "${GCP_PROJECT}" \
             --bucket "${GCS_BUCKET}" \
-            --phase "${{ inputs.phase }}" \
-            --arch "${{ inputs.arch }}" \
-            --langs "${{ inputs.languages }}" \
-            --head "${{ inputs.kova_head_tag }}" \
-            --anchor-base "${{ inputs.kova_anchor_base }}" \
-            --anchor-prev "${{ inputs.kova_anchor_prev }}" \
-            --rounds "${{ inputs.rounds }}" \
-            --track "${{ inputs.profile_tier }}"
+            --phase "${BENCH_PHASE}" \
+            --arch "${BENCH_ARCH}" \
+            --langs "${BENCH_LANGUAGES}" \
+            --head "${KOVA_HEAD}" \
+            --anchor-base "${KOVA_BASELINE}" \
+            --anchor-prev "${KOVA_PREV}" \
+            --rounds "${BENCH_ROUNDS}" \
+            --track "${BENCH_TRACK}"
 
       - name: Analyze shard results and publish ledger entry
-        env:
-          GCS_BUCKET: ${{ vars.GCS_BENCH_BUCKET }}
-          KOVA_BASELINE: ${{ inputs.kova_anchor_base }}
-          KOVA_HEAD: ${{ inputs.kova_head_tag }}
         run: |
           ./scripts/benchctl analyze \
             --bucket "${GCS_BUCKET}" \

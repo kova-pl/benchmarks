@@ -29,6 +29,23 @@ def test_analyze_requires_only_explicit_run_id(tmp_path, capsys, latest):
     assert "requires an explicit --run-id" in capsys.readouterr().err
 
 
+def test_cloud_analysis_only_uses_the_requested_run(tmp_path, capsys, monkeypatch):
+    old_shards = tmp_path / "shards"
+    old_shards.mkdir()
+    (old_shards / "old.jsonl").write_text("stale shard", encoding="utf-8")
+
+    def download(command, *, check):
+        assert check
+        assert command[:-1] == ["gcloud", "storage", "cp", "gs://bucket/runs/run-test/shards/*.jsonl"]
+        assert Path(command[-1]) != old_shards
+
+    monkeypatch.setattr("kova_bench.cli.subprocess.run", download)
+    assert cli_main(["analyze", "--run-id", "run-test", "--bucket", "bucket",
+                     "--output-dir", str(tmp_path)]) != 0
+    assert "Zero comparisons" in capsys.readouterr().err
+    assert not (tmp_path / "report.json").exists()
+
+
 class TestCliDryRun(unittest.TestCase):
     def test_dry_run_all_phases_and_analyze_pipeline(self) -> None:
         rc = cli_main(

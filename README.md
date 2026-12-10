@@ -6,6 +6,21 @@
 
 `kova-pl/benchmarks` provides a reproducible cross-language benchmark harness and longitudinal regression-tracking suite for the Kova programming language alongside reference implementations in Rust, Go, Zig, and Node.js. It is designed for controlled, statistically rigorous measurement rather than marketing comparisons; see [workloads/README.md](./workloads/README.md) for workload contracts and runner details.
 
+## Verification
+
+Install pytest and run `python3 -m pytest -q` with a current Kova compiler on
+`PATH` or selected by `KOVA_BIN`. Use `KOVA_ROOT` to include tests that inspect
+the core compiler source checkout.
+
+The manual Spot workflow checks real builds with the cached head compiler
+before provisioning benchmark VMs. Its comparison defaults are `v0.4.6`
+and `HEAD`. Both execution and analysis use the same explicit run ID.
+
+The Spot bootstrap reads the toolchain lock from the run's suite bundle.
+Seed the content-addressed toolchain archives with
+`scripts/gcs_seed_cache.sh --remote-seed` for each target architecture.
+Kova anchors use the per-tag SHA-256 metadata published by the same script.
+
 ## License
 
 Unless explicitly stated otherwise, original code in this repository is dual-licensed under either of:
