@@ -7,12 +7,15 @@ import signal
 import sys
 import tempfile
 
-from run import WIDTHS, handle_sigterm, measure_connections, measure_spawn
+from run import WIDTHS, descriptor_budget, handle_sigterm, measure_connections, measure_spawn, require
 
 
 def main():
     server, spawn, loadgen = map(Path, sys.argv[1:])
     signal.signal(signal.SIGTERM, handle_sigterm)
+    budget = descriptor_budget()["max_supported_connections"]
+    require(max(WIDTHS) <= budget,
+            f"RLIMIT_NOFILE supports {budget} connections per process; fanout requires {max(WIDTHS)}")
     env = {**os.environ, "LC_ALL": "C"}
     with tempfile.TemporaryDirectory(prefix="fanout-") as tmp:
         rows = [measure_connections(server, loadgen, width, Path(tmp), env) for width in WIDTHS]
@@ -27,4 +30,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError) as exc:
+        sys.exit(f"Fanout error: {exc}")

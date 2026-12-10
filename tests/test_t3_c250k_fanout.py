@@ -5,11 +5,14 @@ from __future__ import annotations
 import importlib.util
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +34,56 @@ def test_kova_fanout_builds_and_spawn_checksum(build_kova, tmp_path):
     spawn = build_kova(SUITE / "kova/spawn.kova")
     row = load_runner().measure_spawn(spawn, 1000, tmp_path, dict(os.environ, LC_ALL="C"))
     assert row["checksum"] == 454_645_343
+
+
+@pytest.mark.parametrize("hard_limit_sufficient", [True, False])
+def test_abba_fanout_raises_and_checks_linux_descriptor_limit(monkeypatch, tmp_path, hard_limit_sufficient):
+    runner = load_runner()
+    hard = runner.resource.RLIM_INFINITY if hard_limit_sufficient else 8000
+    soft = 1024
+    raised_to = []
+    widths = []
+    monkeypatch.setattr(runner.platform, "system", lambda: "Linux")
+    read_text = Path.read_text
+
+    def read_kernel_limit(path, *args, **kwargs):
+        if path == Path("/proc/sys/fs/nr_open"):
+            return "1048576"
+        return read_text(path, *args, **kwargs)
+
+    def set_limit(resource, limits):
+        nonlocal soft
+        assert resource == runner.resource.RLIMIT_NOFILE and limits[1] == hard
+        soft = limits[0]
+        raised_to.append(soft)
+
+    def measure(server, loadgen, width, work, env):
+        assert soft >= width + runner.FD_RESERVE
+        widths.append(width)
+        return {"response_checksum": 1, "elapsed_ns": 1, "server_peak_rss_bytes": 1024}
+
+    monkeypatch.setattr(Path, "read_text", read_kernel_limit)
+    monkeypatch.setattr(runner.resource, "getrlimit", lambda limit: (soft, hard))
+    monkeypatch.setattr(runner.resource, "setrlimit", set_limit)
+    monkeypatch.setattr(runner, "measure_connections", measure)
+    monkeypatch.setattr(runner, "measure_spawn", lambda *args: {"checksum": 1})
+    monkeypatch.setattr(runner.signal, "signal", lambda *args: None)
+    monkeypatch.setitem(sys.modules, "run", runner)
+    monkeypatch.setattr(sys, "argv", ["measure_fanout.py", "server", "spawn", "loadgen"])
+    metrics = tmp_path / "sample.json"
+    monkeypatch.setenv("KOVA_BENCH_METRICS_JSON", str(metrics))
+
+    if hard_limit_sufficient:
+        runpy.run_path(str(SUITE / "measure_fanout.py"), run_name="__main__")
+        assert raised_to == [runner.FD_TARGET]
+        assert widths == list(runner.WIDTHS)
+        assert metrics.is_file()
+    else:
+        with pytest.raises(SystemExit, match="RLIMIT_NOFILE supports .*fanout requires 10000"):
+            runpy.run_path(str(SUITE / "measure_fanout.py"), run_name="__main__")
+        assert raised_to == [hard]
+        assert widths == []
+        assert not metrics.exists()
 
 
 class TestT3C250kFanout(unittest.TestCase):

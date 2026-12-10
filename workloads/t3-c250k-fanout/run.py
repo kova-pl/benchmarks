@@ -233,16 +233,21 @@ def extract_stdlib(work, env, head, toolchain):
 
 def descriptor_budget():
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
-    kernel_max = int(value("sysctl", "-n", "kern.maxfilesperproc"))
-    target = min(FD_TARGET, hard, kernel_max)
+    if platform.system() == "Linux":
+        kernel_max = int(Path("/proc/sys/fs/nr_open").read_text(encoding="ascii"))
+    else:
+        kernel_max = int(value("sysctl", "-n", "kern.maxfilesperproc"))
+    target = min(FD_TARGET, kernel_max)
+    if hard != resource.RLIM_INFINITY:
+        target = min(target, hard)
     note = ""
-    if soft < target:
+    if soft != resource.RLIM_INFINITY and soft < target:
         try:
             resource.setrlimit(resource.RLIMIT_NOFILE, (target, hard))
         except (OSError, ValueError) as exc:
             note = f" ({exc})"
         soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
-    effective = min(soft, kernel_max)
+    effective = kernel_max if soft == resource.RLIM_INFINITY else min(soft, kernel_max)
     if effective < FD_TARGET:
         print(f"RLIMIT_NOFILE usable soft limit is {effective} of requested {FD_TARGET}{note}", file=sys.stderr)
     return {

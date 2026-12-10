@@ -42,6 +42,7 @@ class CliTest(unittest.TestCase):
 
     def test_lower_kernel_fd_cap(self):
         with (
+            patch.object(run.platform, "system", return_value="Darwin"),
             patch.object(run, "value", return_value="2048"),
             patch.object(run.resource, "getrlimit", side_effect=[(256, 50000), (2048, 50000)]),
             patch.object(run.resource, "setrlimit") as set_limit,
