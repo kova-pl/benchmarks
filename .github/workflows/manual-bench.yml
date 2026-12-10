@@ -22,7 +22,7 @@ on:
           - aarch64
           - both
       languages:
-        description: "Comma-separated languages (kova only for longitudinal ABBA, or up to 5)"
+        description: "Comma-separated languages (e.g. kova or rust,go for t0-t2)"
         required: true
         default: "kova"
         type: string
@@ -137,8 +137,6 @@ jobs:
           ./scripts/benchctl analyze \
             --bucket "${GCS_BUCKET}" \
             --run-id "${BENCH_RUN_ID}" \
-            --baseline-target "kova:${KOVA_BASELINE}" \
-            --experiment-target "kova:${KOVA_HEAD}" \
             --output-dir .bench-local-out
 
       - name: Upload Markdown and JSON summary artifact

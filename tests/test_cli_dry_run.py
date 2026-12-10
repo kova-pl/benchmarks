@@ -183,3 +183,33 @@ def test_cloud_analysis_downloads_manifest_and_shards_for_the_same_run(run_stora
 def test_dry_run_all_phases():
     assert cli.main([*RUN_ARGS, "--phase", "all", "--langs", "kova,rust,go,zig,node",
                      "--regions", "us-central1", "--dry-run"]) == 0
+
+
+def test_peer_only_analysis_uses_scheduled_languages(run_storage, tmp_path, capsys):
+    objects, _, _ = run_storage
+    assert cli.main([*RUN_ARGS, "--langs", "rust,go"]) == 0
+    manifest_text = objects[f"{RUN_PREFIX}/{MANIFEST_NAME}"]
+    manifest = json.loads(manifest_text)
+    (tmp_path / MANIFEST_NAME).write_text(manifest_text, encoding="utf-8")
+    for name in manifest["shards"]:
+        write_checkpoint(objects, manifest, name)
+        (tmp_path / name).write_text(objects[f"{RUN_PREFIX}/shards/{name}"], encoding="utf-8")
+    out = tmp_path / "out"
+    args = [*ANALYZE_ARGS, "--input-dir", str(tmp_path), "--output-dir", str(out)]
+    assert cli.main([*args, "--baseline-target", "kova:v0.4.6"]) != 0
+    assert "Missing comparison pair in run manifest" in capsys.readouterr().err
+    assert not out.exists()
+
+    assert cli.main(args) == 0
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    assert len(report) == 2
+    assert {(row["baseline_target"], row["experiment_target"]) for row in report} == {("rust", "go")}
+
+
+def test_unsupported_peer_only_phase_fails_before_provisioning(monkeypatch, capsys):
+    def unexpected_cloud_access(**kwargs):
+        pytest.fail("Run attempted to access GCS or provision VMs")
+
+    monkeypatch.setattr(cli, "GCloudRunner", unexpected_cloud_access)
+    assert cli.main([*RUN_ARGS, "--phase", "t3", "--langs", "rust,go"]) != 0
+    assert "Shard t3-c250k-fanout-x86_64: Missing comparison pair" in capsys.readouterr().err

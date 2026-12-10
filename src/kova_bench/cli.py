@@ -270,6 +270,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             "rounds": args.rounds, "anchor_base": args.anchor_base, "anchor_prev": args.anchor_prev,
             "head": args.head, "suite_sha256": digest, "shards": expected,
         }
+        _comparison_pair(manifest)
         completed = _prepare_checkpoints(runner, run_id, manifest, work)
         cache_uri, run_uri = gcs_suite_cache_uris(args.bucket, run_id, digest, suite_ext)
         runner.stage_suite_bundle(bundle_path, cache_uri, run_uri)
@@ -387,6 +388,28 @@ def analyze_jsonl_files(
     return apply_holm_bonferroni_gate(raw_comps)
 
 
+def _comparison_pair(manifest: dict, baseline: str = "", experiment: str = "") -> tuple[str, str]:
+    common = set.intersection(*(set(shard["targets"]) for shard in manifest["shards"].values()))
+    kova_pair = [f"kova:{manifest['anchor_base']}", f"kova:{manifest['head']}"]
+    defaults = kova_pair if set(kova_pair) <= common else [
+        lang for lang in manifest["languages"] if lang in common
+    ]
+    if len(defaults) < 2:
+        raise ValueError("Missing comparison pair shared by every scheduled shard")
+    pair = baseline or defaults[0], experiment or defaults[1]
+    if len(set(pair)) != 2 or not set(pair) <= common:
+        raise ValueError(f"Missing comparison pair in run manifest for {manifest['run_id']}: "
+                         f"{pair[0]} and {pair[1]} must be distinct scheduled targets in every shard")
+    return pair
+
+
+def _analyze_run_directory(args: argparse.Namespace, manifest: dict, directory: Path) -> List[WelchComparison]:
+    paths = list(directory.glob("*.jsonl"))
+    validate_shard_files(paths, manifest, complete=True)
+    pair = _comparison_pair(manifest, args.baseline_target, args.experiment_target)
+    return analyze_jsonl_files(paths, *pair)
+
+
 def render_markdown_report(run_id: str, results: Sequence[WelchComparison]) -> str:
     lines = [
         f"# Kova Benchmark Report (`{run_id}`)",
@@ -424,15 +447,11 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                 ["gcloud", "storage", "cp", f"gs://{clean}/runs/{run_id}/shards/*.jsonl", tmp],
                 check=True,
             )
-            paths = list(Path(tmp).glob("*.jsonl"))
-            validate_shard_files(paths, manifest, complete=True)
-            results = analyze_jsonl_files(paths, args.baseline_target, args.experiment_target)
+            results = _analyze_run_directory(args, manifest, Path(tmp))
     else:
         work = Path(args.input_dir)
         manifest = load_run_manifest(work / MANIFEST_NAME, run_id)
-        paths = list(work.glob("*.jsonl"))
-        validate_shard_files(paths, manifest, complete=True)
-        results = analyze_jsonl_files(paths, args.baseline_target, args.experiment_target)
+        results = _analyze_run_directory(args, manifest, work)
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     md = render_markdown_report(run_id, results)
@@ -479,8 +498,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_an.add_argument("--run-id", default="")
     p_an.add_argument("--latest", action="store_true", help=argparse.SUPPRESS)
     p_an.add_argument("--output-dir", default=".bench-local-out")
-    p_an.add_argument("--baseline-target", default=f"kova:{DEFAULT_ANCHOR}")
-    p_an.add_argument("--experiment-target", default=f"kova:{DEFAULT_HEAD}")
+    p_an.add_argument("--baseline-target", default="", help="Override the manifest-derived baseline")
+    p_an.add_argument("--experiment-target", default="", help="Override the manifest-derived experiment")
     p_an.set_defaults(func=cmd_analyze)
 
     return p

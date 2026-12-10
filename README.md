@@ -19,6 +19,8 @@ Each run stores `manifest.json` beside its GCS `shards/` directory. Resuming
 requires the original configuration and suite, and analysis requires every
 scheduled shard. For local analysis, place the manifest and shard JSONL files
 in the same input directory.
+Peer-only runs compare the first two requested languages shared by every
+scheduled shard. Each scheduled shard must support a comparison pair.
 
 The Spot bootstrap reads the toolchain lock from the run's suite bundle.
 Seed the content-addressed toolchain archives with
