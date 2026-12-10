@@ -187,14 +187,20 @@ def test_dry_run_all_phases():
                      "--regions", "us-central1", "--dry-run"]) == 0
 
 
-def test_peer_only_analysis_uses_scheduled_languages(run_storage, tmp_path, capsys):
+@pytest.mark.parametrize("regression", [False, True])
+def test_peer_only_analysis_uses_scheduled_languages(run_storage, tmp_path, capsys, regression):
     objects, _, _ = run_storage
     assert cli.main([*RUN_ARGS, "--langs", "rust,go"]) == 0
     manifest_text = objects[f"{RUN_PREFIX}/{MANIFEST_NAME}"]
     manifest = json.loads(manifest_text)
     (tmp_path / MANIFEST_NAME).write_text(manifest_text, encoding="utf-8")
     for name in manifest["shards"]:
-        write_checkpoint(objects, manifest, name)
+        rows = shard_rows(manifest, name)
+        if regression:
+            for row in rows:
+                if row["target"] == "go":
+                    row["wall_ns"] += 1000
+        write_checkpoint(objects, manifest, name, rows)
         (tmp_path / name).write_text(objects[f"{RUN_PREFIX}/shards/{name}"], encoding="utf-8")
     out = tmp_path / "out"
     args = [*ANALYZE_ARGS, "--input-dir", str(tmp_path), "--output-dir", str(out)]
@@ -202,10 +208,12 @@ def test_peer_only_analysis_uses_scheduled_languages(run_storage, tmp_path, caps
     assert "Missing comparison pair in run manifest" in capsys.readouterr().err
     assert not out.exists()
 
-    assert cli.main(args) == 0
+    assert cli.main(args) == int(regression)
     report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    assert (out / "report.md").is_file()
     assert len(report) == 2
     assert {(row["baseline_target"], row["experiment_target"]) for row in report} == {("rust", "go")}
+    assert all((row["status"] == "regression") == regression for row in report)
 
 
 def test_unsupported_peer_only_phase_fails_before_provisioning(monkeypatch, capsys):

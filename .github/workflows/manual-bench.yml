@@ -154,6 +154,7 @@ jobs:
             --output-dir .bench-local-out
 
       - name: Upload Markdown and JSON summary artifact
+        if: ${{ !cancelled() && hashFiles('.bench-local-out/report.json') != '' && hashFiles('.bench-local-out/report.md') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: kova-bench-report-${{ github.run_id }}
