@@ -76,8 +76,8 @@ The last line printed to `stdout` is recorded as the deterministic output checks
 
 ### 6. `t1b-dispatch-err` (`T1-B`: Dispatch, Generators & Context)
 
-- Source-only successor migrated from core `benchmarks/cross_lang/b5_dispatch_gen/`
-  at `281da163`.
+- Migrated from core `benchmarks/cross_lang/b5_dispatch_gen/` at `281da163`.
+  The ABBA shard runs Kova, Go, and Rust and validates both input checksums.
 - C, Go, Rust, and Kova compare dynamic dispatch, direct/monomorphized calls,
   generator traversal, and a plain loop over 5,000,000 iterations.
 - Input byte `"0"` must produce checksum `2142414646`; input byte `"1"` must
@@ -95,20 +95,19 @@ The last line printed to `stdout` is recorded as the deterministic output checks
 
 ### 8. `t3-http-gateway` (`T3`: HTTP/1.1 Gateway)
 
-- Source-only successor migrated from core `benchmarks/cross_lang/b3_http_api/`
-  plus the shared `loadgen.go` at `281da163`.
+- Migrated from core `benchmarks/cross_lang/b3_http_api/` plus the shared
+  `loadgen.go` at `281da163`. The ABBA shard runs Kova, Go, and Rust on loopback.
 - Go, Rust, C, and Kova server implementations parse and format the same
-  order fixture. The shared codec lives under
-  `_archive/core-cross-lang/order/`; stage it as a sibling directory when
-  building C/Rust/Kova.
+  order fixture. Go, Rust, and C use the codec under
+  `_archive/core-cross-lang/order/`. Kova builds the colocated `order.kova`.
 - The load generator rejects a malformed order during preflight, then requires
   zero errors and zero new measured connections over 32/64 keep-alive
   connections.
 
 ### 9. `t3-c250k-fanout` (`T3`: C10K Keep-alive & Spawn Fanout)
 
-- Migrated from core `benchmarks/b8_c10k_io/` at `281da163`, with only
-  core-root discovery and provenance additions.
+- Migrated from core `benchmarks/b8_c10k_io/` at `281da163`. The ABBA shard
+  runs Kova and Go on Linux. The standalone suite also runs Rust and C on macOS.
 - Measures 1,000/5,000/10,000 persistent HTTP/1.1 connections, idle heartbeat
   delivery, delayed-request tail latency, peak RSS per connection, and
   10,000-task spawn/barrier/teardown across Kova, Go, Rust, and C.
@@ -120,7 +119,8 @@ The last line printed to `stdout` is recorded as the deterministic output checks
 `workloads/_archive/core-cross-lang/` preserves the original B1-B6 harness,
 shared order codec, and canonical `results.json` / `results.md` pair.
 `workloads/_archive/core-b-series/` preserves the historical suite index.
-These archives are reference-only and are not registered as ABBA shards.
+The HTTP gateway uses the archived order codec. The matrix registers the
+gateway runner under `t3-http-gateway`.
 See `workloads/e01-migration.json` for the exact 50-file source-to-destination
 mapping, skipped classifications, and R11 deletion candidates.
 
@@ -141,6 +141,5 @@ mapping, skipped classifications, and R11 deletion candidates.
 - Publish `results.json` and `results.md` atomically as a pair. Do not commit
   smoke or otherwise loaded measurements; canonical reports are generated from
   a clean, unloaded run.
-- Migrated Keel sources retain the v1.0-era `catch |error|`, `orelse`, and `++`
-  dialect from `281da163`. They require the compiler pinned to that commit;
-  post-v1.0 compilers reject the retired syntax.
+- ABBA workloads build with the current Kova compiler. Historical Keel sources
+  preserved from `281da163` may require the compiler pinned to that commit.
