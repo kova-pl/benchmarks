@@ -1,4 +1,4 @@
-//! T3 C250K High-Density Idle Connection & Topic Pub/Sub Fan-Out Server — Kova v0.4.5 (pure safe stdlib).
+//! T3 C250K High-Density Idle Connection & Topic Pub/Sub Fan-Out Server — Kova v0.5.0 (pure safe stdlib).
 
 package main
 
@@ -7,7 +7,7 @@ import std.fmt.{fmt_i64}
 import std.fs.{OsFs}
 import std.net.{TcpListener, TcpStream, tcp_connect_loopback, tcp_recv_line, tcp_send_line}
 import std.os.{args}
-import std.sync.{CoMutex}
+import std.sync.{Semaphore}
 import std.sync.broadcast.{Broadcast}
 import std.task.{TaskMgr, TaskScope}
 import std.text.{byte_len, byte_slice, find_byte_offset, parse_i64, starts_with, trim_ascii}
@@ -27,6 +27,7 @@ fn pick_topic(
     return t3
 }
 
+@io
 fn handle_client(
     mut stream: TcpStream,
     bound_port: i64,
@@ -34,7 +35,7 @@ fn handle_client(
     t1: Broadcast[String],
     t2: Broadcast[String],
     t3: Broadcast[String],
-    lock: CoMutex,
+    lock: Semaphore,
     state: Vec[i64],
 ) -> void {
     defer stream.close()
@@ -45,9 +46,9 @@ fn handle_client(
 
         if starts_with(line, "IDLE ") {
             let cid = byte_slice(line, 5, byte_len(line))
-            lock.lock()
+            lock.acquire()
             let _ = state.set(1, state[1] + 1)
-            lock.unlock()
+            lock.release()
             tcp_send_line(stream, "OK IDLE " + cid, 256) catch { return }
         } else if starts_with(line, "PING ") {
             let s_str = byte_slice(line, 5, byte_len(line))
@@ -81,9 +82,9 @@ fn handle_client(
             bcast.send(frame) catch {}
             tcp_send_line(stream, "ACK " + fmt_i64(seq) + " " + fmt_i64(dg), 256) catch { return }
         } else if line == "SHUTDOWN" {
-            lock.lock()
+            lock.acquire()
             let _ = state.set(0, 1)
-            lock.unlock()
+            lock.release()
             t0.close()
             t1.close()
             t2.close()
@@ -99,6 +100,7 @@ fn handle_client(
     }
 }
 
+@io
 pub fn main() -> i64 {
     let mut host = "127.0.0.1"
     let mut port: i64 = 0
@@ -134,7 +136,7 @@ pub fn main() -> i64 {
     let t3 = Broadcast[String].create(4096)
     defer t3.destroy()
 
-    let lock = CoMutex.create()
+    let lock = Semaphore.new(1)
     defer lock.destroy()
     let state = Vec[i64].with_capacity(2)
     state.push(0)
@@ -154,15 +156,15 @@ pub fn main() -> i64 {
     defer wave.destroy()
 
     while true {
-        lock.lock()
+        lock.acquire()
         let stopping = state[0] != 0
-        lock.unlock()
+        lock.release()
         if stopping { break }
 
         let mut peer = listener.accept() catch { break }
-        lock.lock()
+        lock.acquire()
         let stopping_after = state[0] != 0
-        lock.unlock()
+        lock.release()
         if stopping_after {
             peer.close()
             break
@@ -176,6 +178,6 @@ pub fn main() -> i64 {
         }
     }
 
-    let _ = wave.join()
+    wave.join() catch {}
     return 0
 }

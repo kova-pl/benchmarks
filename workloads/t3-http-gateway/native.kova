@@ -3,6 +3,7 @@ import std.http.{HttpServer, HttpKeepAliveConn}
 import std.mem.{ArenaMgr}
 import std.task.{TaskMgr}
 
+@io
 fn exchange(conn: HttpKeepAliveConn) -> bool {
     let readable = conn.wait_readable() catch { return false }
     if !readable { return false }
@@ -16,11 +17,13 @@ fn exchange(conn: HttpKeepAliveConn) -> bool {
     return true
 }
 
+@io
 fn serve(conn: HttpKeepAliveConn) -> void {
     defer conn.close()
     while exchange(conn) {}
 }
 
+@io
 fn main() -> i64 {
     let mut server = HttpServer.bind_loopback() catch { return 1 }
     defer server.close()

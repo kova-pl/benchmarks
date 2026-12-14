@@ -58,7 +58,7 @@ fn fan_out(tasks: i64) -> Checksum {
         }) catch { assert_msg(false, "task spawn failed") }
     }
     start.complete()
-    assert_eq(wave.join(), 0)
+    wave.join() catch { assert_msg(false, "wave join failed") }
     results.close()
 
     let mut total = Checksum.empty()
@@ -109,9 +109,9 @@ fn pipeline(count: i64, producers: i64, consumers: i64, capacity: i64) -> Checks
     for id in 0..producers {
         writers.spawn(move || { produce(messages, id, producers, count) }) catch { assert_msg(false, "producer spawn failed") }
     }
-    assert_eq(writers.join(), 0)
+    writers.join() catch { assert_msg(false, "writers join failed") }
     messages.close()
-    assert_eq(readers.join(), 0)
+    readers.join() catch { assert_msg(false, "readers join failed") }
     reports.close()
 
     let mut total = Checksum.empty()
@@ -127,6 +127,7 @@ fn number(raw: String, minimum: i64) -> i64 {
     return value
 }
 
+@io
 fn main() -> i64 {
     let argv = args()
     defer argv.destroy()

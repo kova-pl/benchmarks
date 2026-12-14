@@ -130,7 +130,7 @@ def _write_kova_manifest(root: Path, ws_name: str) -> None:
         f'    name: "{ws_name}",\n'
         f"    fingerprint: 0x{fp:016x},\n"
         '    version: "0.1.0",\n'
-        '    kova: "0.4.5",\n'
+        '    kova: "0.5.0",\n'
         "    capabilities: [],\n"
         "    deps: .{},\n"
         "}\n",
@@ -196,6 +196,7 @@ def write_kova_workspace(
             "import std.fmt.{fmt_u64}",
             f"import {top}.{{{top_imports}}}",
             "",
+            "@io",
             "pub fn main() -> i64 {",
             "    let mut total: u64 = 1469598103934665603",
         ]
@@ -247,7 +248,7 @@ def write_kova_workspace(
     for idx in range(count):
         p = pkg_name(idx)
         main_lines.append(f"import {p}.{{compute_{p}}}")
-    main_lines += ["", "pub fn main() -> i64 {", "    let mut total: i64 = 0"]
+    main_lines += ["", "@io", "pub fn main() -> i64 {", "    let mut total: i64 = 0"]
     for idx in range(count):
         p = pkg_name(idx)
         main_lines.append(f"    total = total + compute_{p}({idx + 1})")

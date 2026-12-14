@@ -1,4 +1,4 @@
-//! T3 HTTP/1.1 + H2-Frame Gateway with Bearer HMAC Auth, OTLP JSON Transform, and I-2 Observability Toggle — Kova v0.4.5.
+//! T3 HTTP/1.1 + H2-Frame Gateway with Bearer HMAC Auth, OTLP JSON Transform, and I-2 Observability Toggle — Kova v0.5.0.
 
 package main
 
@@ -11,7 +11,7 @@ import std.http.{
 import std.mem.{ArenaMgr}
 import std.obs.{LogFields, LogLevel, Logger, Span}
 import std.os.{args, env_get}
-import std.sync.{CoMutex}
+import std.sync.{Semaphore}
 import std.task.{TaskMgr, TaskScope, monotonic_now_ns}
 import std.text.{
     byte_at, byte_len, byte_slice, find_byte_offset, parse_i64, starts_with, trim_ascii,
@@ -34,14 +34,14 @@ fn keyed_hmac_fnv32(secret: String, message: String) -> i64 {
     let mut ih: u64 = 0x811c9dc5
     let mut k: i64 = 0
     while k < 64 {
-        let b = ((key_blk[k] ^ 0x36) & 255) as u64
+        let b = builtin.bitcast[u64]((key_blk[k] ^ 0x36) & 255)
         ih = ((ih ^ b).wrapping_mul(0x01000193)) & 0xffffffff
         k += 1
     }
     let mlen = byte_len(message)
     let mut m: i64 = 0
     while m < mlen {
-        let b = (byte_at(message, m) & 255) as u64
+        let b = builtin.bitcast[u64](byte_at(message, m) & 255)
         ih = ((ih ^ b).wrapping_mul(0x01000193)) & 0xffffffff
         m += 1
     }
@@ -49,17 +49,17 @@ fn keyed_hmac_fnv32(secret: String, message: String) -> i64 {
     let mut oh: u64 = 0x811c9dc5
     let mut j: i64 = 0
     while j < 64 {
-        let b = ((key_blk[j] ^ 0x5c) & 255) as u64
+        let b = builtin.bitcast[u64]((key_blk[j] ^ 0x5c) & 255)
         oh = ((oh ^ b).wrapping_mul(0x01000193)) & 0xffffffff
         j += 1
     }
     let mut p: i64 = 0
     while p < 4 {
-        let ib = (ih >> ((8 * p) as u64)) & 255
+        let ib = (ih >> builtin.bitcast[u64](8 * p)) & 255
         oh = ((oh ^ ib).wrapping_mul(0x01000193)) & 0xffffffff
         p += 1
     }
-    return oh as i64
+    return builtin.bitcast[i64](oh)
 }
 
 fn verify_bearer_auth(headers: String, expected_mac: i64) -> bool {
@@ -170,12 +170,12 @@ fn record_obs_span(
     route: String,
     status: i64,
     elapsed_ns: i64,
-    obs_lock: CoMutex,
+    obs_lock: Semaphore,
     obs_ring: Vec[String],
     obs_counters: Vec[i64],
 ) -> void {
-    obs_lock.lock()
-    defer obs_lock.unlock()
+    obs_lock.acquire()
+    defer obs_lock.release()
     let seq = obs_counters[0] + 1
     let _ = obs_counters.set(0, seq)
     let _ = obs_counters.set(1, obs_counters[1] + elapsed_ns)
@@ -188,13 +188,14 @@ fn record_obs_span(
     let _ = obs_ring.set(seq & 1023, line)
 }
 
+@io
 fn serve_connection(
     conn: HttpKeepAliveConn,
     shutdown: ServerShutdown,
     obs_enabled: bool,
     obs_mode: String,
     expected_mac: i64,
-    obs_lock: CoMutex,
+    obs_lock: Semaphore,
     obs_ring: Vec[String],
     obs_counters: Vec[i64],
 ) -> void {
@@ -222,9 +223,9 @@ fn serve_connection(
             if req.method == "GET" && req.path == "/healthz" {
                 resp = HttpResponse.ok_json("{\"ok\":true,\"obs\":\"" + obs_mode + "\"}")
             } else if req.method == "GET" && req.path == "/obs/stats" {
-                obs_lock.lock()
+                obs_lock.acquire()
                 let sp = obs_counters[0]
-                obs_lock.unlock()
+                obs_lock.release()
                 resp = HttpResponse.ok_json("{\"obs\":\"" + obs_mode + "\",\"spans\":" + fmt_i64(sp) + "}")
             } else if req.method == "POST" && req.path == "/admin/shutdown" {
                 resp = HttpResponse.ok_json("{\"shutdown\":true}")
@@ -239,9 +240,9 @@ fn serve_connection(
                 if !verify_bearer_auth(req.headers, expected_mac) {
                     resp = HttpResponse.unauthorized("{\"error\":\"unauthorized\"}")
                 } else if req.method == "POST" && req.path == "/v1/otlp/traces" {
-                    resp = handle_otlp(req.body)
+                    resp = handle_otlp(req.body_text() catch { "" })
                 } else if req.method == "POST" && req.path == "/v1/h2-frame" {
-                    resp = handle_h2_frame(req.body)
+                    resp = handle_h2_frame(req.body_text() catch { "" })
                 }
 
                 if let Some(sp) = span_opt {
@@ -259,6 +260,7 @@ fn serve_connection(
     }
 }
 
+@io
 pub fn main() -> i64 {
     let mut host = "127.0.0.1"
     let mut port: i64 = 0
@@ -294,7 +296,7 @@ pub fn main() -> i64 {
     let shutdown = ServerShutdown.create() catch { return 1 }
     defer shutdown.close()
 
-    let obs_lock = CoMutex.create()
+    let obs_lock = Semaphore.new(1)
     defer obs_lock.destroy()
     let obs_ring = Vec[String].with_capacity(1024)
     let mut ri: i64 = 0
@@ -333,6 +335,6 @@ pub fn main() -> i64 {
     }
 
     shutdown.wait_drained() catch {}
-    let _ = wave.join()
+    wave.join() catch {}
     return 0
 }

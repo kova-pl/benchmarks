@@ -29,6 +29,7 @@ from .stats import (
     filter_numeric_samples,
     welch_compare_samples,
 )
+from .website_export import export_website_benchmarks
 from .zones import (
     MACHINE_CATALOG,
     estimate_stage_cost_usd,
@@ -528,6 +529,42 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 1 if (has_regression or audit_failed or oracle_failed) else 0
 
 
+def cmd_export_website(args: argparse.Namespace) -> int:
+    root = repo_root()
+    lock_path = Path(args.lock_file) if args.lock_file else (root / "configs" / "toolchains.lock.json")
+    out_path = Path(args.out)
+    payload = export_website_benchmarks(
+        input_path=Path(args.input),
+        out_path=out_path,
+        lock_path=lock_path,
+        kova_version=args.kova_version,
+        kova_commit=args.kova_commit,
+        generated_at=args.generated_at,
+        mode=args.mode,
+        host=args.host,
+    )
+    size_bytes = out_path.stat().st_size
+    measured_count = sum(
+        1
+        for card in payload["cards"]
+        for rows in card["tracks"].values()
+        for row in rows
+        if row["status"] == "measured"
+    )
+    pending_count = sum(
+        1
+        for card in payload["cards"]
+        for rows in card["tracks"].values()
+        for row in rows
+        if row["status"] == "pending_spot_run"
+    )
+    print(
+        f"[export-website] out={out_path} bytes={size_bytes} "
+        f"cards={len(payload['cards'])} measured={measured_count} pending_spot_run={pending_count}"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="benchctl", description="Kova GCP Spot benchmark controller.")
     sub = p.add_subparsers(dest="subcommand", required=True)
@@ -584,6 +621,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--lock-file", default="", help="Optional override path to toolchains.lock.json")
     p_rep.add_argument("--matrix-file", default="", help="Optional override path to matrix.json")
     p_rep.set_defaults(func=cmd_report)
+
+    p_web = sub.add_parser(
+        "export-website",
+        help="Export < 8 KB static JSON conforming to kova.website_benchmarks.v1.",
+    )
+    p_web.add_argument("--input", required=True, help="Receipt JSON or metrics/JSONL directory")
+    p_web.add_argument("--out", required=True, help="Destination website benchmark JSON file")
+    p_web.add_argument("--kova-version", default="0.5.0-breaking")
+    p_web.add_argument("--kova-commit", default="c553379")
+    p_web.add_argument("--generated-at", default="")
+    p_web.add_argument("--mode", default="sandbox-measured-preview")
+    p_web.add_argument("--host", default="")
+    p_web.add_argument("--lock-file", default="", help="Optional override path to toolchains.lock.json")
+    p_web.set_defaults(func=cmd_export_website)
 
     return p
 

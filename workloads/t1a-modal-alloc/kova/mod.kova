@@ -2,7 +2,7 @@ pub const mod_info = Mod {
     name: "t1a_modal_alloc",
     fingerprint: 0x71a0_4210_8152_5165,
     version: "0.1.0",
-    kova: "0.4.2",
+    kova: "0.5.0",
     capabilities: [],
     deps: .{},
 }

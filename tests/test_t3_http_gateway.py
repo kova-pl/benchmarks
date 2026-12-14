@@ -27,6 +27,21 @@ def _load_mod(path: Path, name: str):
     return mod
 
 
+def _safe_tmp_parent() -> str | None:
+    t = os.environ.get("TMPDIR", "").strip()
+    if t and t != "/tmp":
+        Path(t).mkdir(parents=True, exist_ok=True)
+        return t
+    if home := os.environ.get("HOME", "").strip():
+        cand = Path(home) / ".cache" / "tmp"
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            return str(cand)
+        except OSError:
+            pass
+    return None
+
+
 def _resolve_kova() -> str | None:
     for var in ("KOVA_BIN", "KEEL_BIN"):
         if val := os.environ.get(var):
@@ -128,14 +143,16 @@ class TestT3HttpGateway(unittest.TestCase):
             if os.environ.get("KOVA_REQUIRE_BIN") == "1" or os.environ.get("GITHUB_ACTIONS") == "true":
                 self.fail("Kova compiler is required when KOVA_REQUIRE_BIN=1 or GITHUB_ACTIONS=true")
             self.skipTest("Kova compiler is required")
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=_safe_tmp_parent()) as tmp:
             root = Path(tmp)
             env = os.environ.copy()
-            env["KOVA_CACHE_DIR"] = str(root / "kcache")
+            env["TMPDIR"] = str(root)
+            default_kcache = Path.home() / ".cache" / "kova"
+            env["KOVA_CACHE_DIR"] = str(default_kcache if os.access(default_kcache.parent, os.W_OK) else (root / "kcache"))
             for idx, rel in enumerate(("kova/main.kova", "kova/e01_native_v045.kova")):
                 out = root / f"bin_{idx}"
                 subprocess.run(
-                    [kova, "build", str(SUITE / rel), "-O2", "-o", str(out)],
+                    [kova, "build", str(SUITE / rel), "--global-cache-dir", env["KOVA_CACHE_DIR"], "-O2", "-o", str(out)],
                     env=env,
                     check=True,
                     capture_output=True,
@@ -161,12 +178,13 @@ class TestT3HttpGateway(unittest.TestCase):
         if not langs:
             self.skipTest("At least one of kova, rustc, or node is required")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=_safe_tmp_parent()) as tmp:
             for lang in langs:
                 metrics_path = Path(tmp) / f"gw_{lang}.json"
                 env = os.environ.copy()
                 if kova:
                     env["KOVA_BIN"] = kova
+                env["TMPDIR"] = str(tmp)
                 env["KOVA_BENCH_METRICS_JSON"] = str(metrics_path)
                 proc = subprocess.run(
                     [

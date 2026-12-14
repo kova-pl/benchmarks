@@ -1,4 +1,4 @@
-//! T1-B Dispatch, Generator, Context, and Value-Semantic Error Suite — Kova 0.4.5.
+//! T1-B Dispatch, Generator, Context, and Value-Semantic Error Suite — Kova 0.5.0.
 //! Compares direct call, monomorphized generic call, open-world `dyn Step` dispatch
 //! (predictable vs PRNG-shuffled receiver tables), closed-world tagged enum dispatch,
 //! stateful iterator/generator stepping, ambient `Key[i64]` context propagation, and
@@ -9,7 +9,7 @@ package main
 import std.collections.{Vec}
 import std.fmt.{fmt_i64}
 import std.os.{args}
-import std.task.{monotonic_now_ns}
+import std.task.{Local, monotonic_now_ns}
 import std.text.{parse_i64}
 
 const MASK30: i64 = 1073741823
@@ -22,9 +22,6 @@ const CTX_SALT_VAL: i64 = 97
 const CTX_EPOCH_VAL: i64 = 2026
 const ERR_1PCT_THRESHOLD: i64 = 655
 const ERR_50PCT_THRESHOLD: i64 = 32768
-
-const CTX_SALT: Key[i64] = Key[i64] {}
-const CTX_EPOCH: Key[i64] = Key[i64] {}
 
 trait Step {
     @no_suspend
@@ -130,7 +127,6 @@ fn mix60(acc: i64, val: i64) -> i64 {
     return ((acc * 5) + (val & MASK60) + 1442695041) & MASK60
 }
 
-@inline(never)
 fn invoke_dyn(engine: dyn Step, val: i64, i: i64) -> i64 {
     return engine.step(val, i)
 }
@@ -220,60 +216,58 @@ fn run_generator(iters: i64) -> i64 {
     return acc
 }
 
-@inline(never)
-fn ctx_leaf_ambient(acc: i64, i: i64) -> i64 {
-    let salt = context.get(CTX_SALT) ?? 0
-    let epoch = context.get(CTX_EPOCH) ?? 0
+fn ctx_leaf_ambient(salt_slot: Local[i64], epoch_slot: Local[i64], acc: i64, i: i64) -> i64 {
+    let salt = salt_slot.get_or(0)
+    let epoch = epoch_slot.get_or(0)
     return (((acc ^ (acc >> 6)) * 31) + ((i + epoch) & MASK30) + salt) & MASK30
 }
 
-@inline(never)
-fn ctx_mid_ambient(acc: i64, i: i64) -> i64 {
-    return ctx_leaf_ambient(acc, i)
+fn ctx_mid_ambient(salt_slot: Local[i64], epoch_slot: Local[i64], acc: i64, i: i64) -> i64 {
+    return ctx_leaf_ambient(salt_slot, epoch_slot, acc, i)
 }
 
-@inline(never)
-fn ctx_outer_ambient(acc: i64, i: i64) -> i64 {
-    return ctx_mid_ambient(acc, i)
+fn ctx_outer_ambient(salt_slot: Local[i64], epoch_slot: Local[i64], acc: i64, i: i64) -> i64 {
+    return ctx_mid_ambient(salt_slot, epoch_slot, acc, i)
 }
 
-@inline(never)
 fn ctx_leaf_fast(ctx: CtxCarrier, acc: i64, i: i64) -> i64 {
     return (((acc ^ (acc >> 6)) * 31) + ((i + ctx.epoch) & MASK30) + ctx.salt) & MASK30
 }
 
-@inline(never)
 fn ctx_mid_fast(ctx: CtxCarrier, acc: i64, i: i64) -> i64 {
     return ctx_leaf_fast(ctx, acc, i)
 }
 
-@inline(never)
 fn ctx_outer_fast(ctx: CtxCarrier, acc: i64, i: i64) -> i64 {
     return ctx_mid_fast(ctx, acc, i)
 }
 
 fn run_context(iters: i64, safe_tuned: bool) -> i64 {
-    let mut acc = INIT_ACC
-    with (CTX_SALT: CTX_SALT_VAL, CTX_EPOCH: CTX_EPOCH_VAL) {
-        if safe_tuned {
-            let carrier = CtxCarrier {
-                salt: context.get(CTX_SALT) ?? 0,
-                epoch: context.get(CTX_EPOCH) ?? 0,
+    let salt_slot = Local[i64].new()
+    let epoch_slot = Local[i64].new()
+    return salt_slot.with(CTX_SALT_VAL, || -> i64 {
+        return epoch_slot.with(CTX_EPOCH_VAL, || -> i64 {
+            let mut acc = INIT_ACC
+            if safe_tuned {
+                let carrier = CtxCarrier {
+                    salt: salt_slot.get_or(0),
+                    epoch: epoch_slot.get_or(0),
+                }
+                let mut i: i64 = 0
+                while i < iters {
+                    acc = ctx_outer_fast(carrier, acc, i)
+                    i += 1
+                }
+            } else {
+                let mut i: i64 = 0
+                while i < iters {
+                    acc = ctx_outer_ambient(salt_slot, epoch_slot, acc, i)
+                    i += 1
+                }
             }
-            let mut i: i64 = 0
-            while i < iters {
-                acc = ctx_outer_fast(carrier, acc, i)
-                i += 1
-            }
-        } else {
-            let mut i: i64 = 0
-            while i < iters {
-                acc = ctx_outer_ambient(acc, i)
-                i += 1
-            }
-        }
-    }
-    return acc
+            return acc
+        })
+    })
 }
 
 @no_suspend
@@ -281,7 +275,6 @@ fn err_slot(i: i64) -> i64 {
     return (((i & 65535) * 40503) + ((i >> 16) * 257)) & 65535
 }
 
-@inline(never)
 @no_suspend
 fn try_inner(acc: i64, i: i64, threshold: i64) -> Result[i64, StepErr] {
     let slot = err_slot(i)
@@ -292,7 +285,6 @@ fn try_inner(acc: i64, i: i64, threshold: i64) -> Result[i64, StepErr] {
     return Ok(val)
 }
 
-@inline(never)
 @no_suspend
 fn try_outer(acc: i64, i: i64, threshold: i64) -> Result[i64, StepErr] {
     let v = try try_inner(acc, i, threshold)
@@ -340,6 +332,7 @@ fn fmt_fixed4(num: i64, den: i64) -> String {
     return fmt_i64(whole) + "." + pad + fmt_i64(frac)
 }
 
+@io
 pub fn main() -> i64 {
     let argv = args()
     defer argv.destroy()

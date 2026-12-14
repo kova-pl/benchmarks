@@ -5,8 +5,8 @@ import std.fmt.{fmt_i64}
 import std.mem.{UnsafeCell}
 import std.task.{monotonic_now_ns}
 
-extern "c" fn getenv(name: String) -> String
-extern "c" fn atoll(value: String) -> i64
+extern "C" fn getenv(name: String) -> String
+extern "C" fn atoll(value: String) -> i64
 
 enum ErrCode {
     Expected,
@@ -19,7 +19,6 @@ struct Stats {
     elapsed_ns: i64,
 }
 
-@inline(.never)
 fn leaf(index: i64, fail: bool) -> Result[i64, ErrCode] {
     if fail {
         return Err(ErrCode.Expected)
@@ -27,13 +26,11 @@ fn leaf(index: i64, fail: bool) -> Result[i64, ErrCode] {
     return Ok(index * 3 + 7)
 }
 
-@inline(.never)
 fn middle(index: i64, fail: bool) -> Result[i64, ErrCode] {
     let value = try leaf(index, fail)
     return Ok(value)
 }
 
-@inline(.never)
 fn root(index: i64, fail: bool) -> Result[i64, ErrCode] {
     let value = try middle(index, fail)
     return Ok(value)
@@ -67,6 +64,7 @@ fn hot_loop(calls: i64, rate: i64) -> Stats {
     }
 }
 
+@io
 fn main() -> i64 {
     let calls = unsafe { atoll(getenv("BENCH_ERR_CALLS")) }
     let rate = unsafe { atoll(getenv("BENCH_ERR_RATE")) }

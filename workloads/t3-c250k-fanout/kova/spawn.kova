@@ -2,7 +2,7 @@ import std.fmt.{fmt_i64}
 import std.sync.{Channel, SyncErr}
 import std.task.{TaskMgr, monotonic_now_ns}
 
-extern "c" fn getenv(name: String) -> String
+extern "C" fn getenv(name: String) -> String
 
 fn worker(index: i64, ready: Channel[i64], release: Channel[i64], output: Channel[i64]) -> void {
     let value = (index * index * 17 + index * 31 + 7) % 1000003
@@ -47,6 +47,7 @@ fn batch(count: i64) -> i64 {
     return sum
 }
 
+@io
 fn main() -> i64 {
     let mode = unsafe { getenv("B8_TASKS") }
     let count = if mode == "1000" { 1000 } else if mode == "10000" { 10000 } else { return 1 }

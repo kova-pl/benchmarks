@@ -6,12 +6,13 @@ import std.net.{TcpStream, TcpListener, tcp_listen_loopback}
 import std.task.{TaskMgr}
 import std.text.{byte_len, byte_slice, find_byte_offset, contains}
 
-extern "c" fn listen(fd: i32, backlog: i32) -> i32
-extern "c" fn read(fd: i32, data: i64, size: i64) -> i64
-extern "c" fn write(fd: i32, data: i64, size: i64) -> i64
+extern "C" fn listen(fd: i32, backlog: i32) -> i32
+extern "C" fn read(fd: i32, data: i64, size: i64) -> i64
+extern "C" fn write(fd: i32, data: i64, size: i64) -> i64
 
 // The legacy runtime blocks the carrier in socket I/O. Each concurrently
 // active connection needs a carrier. Clients send one request at a time.
+@io
 fn exchange(stream: TcpStream) -> bool {
     let arena = ArenaMgr.create(65536)
     defer arena.destroy()
@@ -21,7 +22,7 @@ fn exchange(stream: TcpStream) -> bool {
         let raw = unsafe { memset(data, 0, capacity + 1) }
         let mut length = 0
         while length < capacity {
-            let received = unsafe { read(stream.fd as i32, data + length, capacity - length) }
+            let received = unsafe { read(builtin.truncate[i32](stream.fd), data + length, capacity - length) }
             if received <= 0 { return false }
             length += received
             match parse_http_request(raw) {
@@ -43,7 +44,7 @@ fn exchange(stream: TcpStream) -> bool {
                     let address = unsafe { index(wire, 0) } - size
                     let mut sent = 0
                     while sent < size {
-                        let count = unsafe { write(stream.fd as i32, address + sent, size - sent) }
+                        let count = unsafe { write(builtin.truncate[i32](stream.fd), address + sent, size - sent) }
                         if count <= 0 { return false }
                         sent += count
                     }
@@ -57,6 +58,7 @@ fn exchange(stream: TcpStream) -> bool {
     return false
 }
 
+@io
 fn keel_vthread_entry(_entry: i64, fd: i64) -> void {
     let listener = TcpListener { fd: fd, port: 0 }
     while true {
@@ -66,15 +68,17 @@ fn keel_vthread_entry(_entry: i64, fd: i64) -> void {
     }
 }
 
+@io
 fn main() -> i64 {
     let mut listener = tcp_listen_loopback() catch { return 1 }
     defer listener.close()
-    if unsafe { listen(listener.fd as i32, 128) } != 0 { return 1 }
+    if unsafe { listen(builtin.truncate[i32](listener.fd), 128) } != 0 { return 1 }
     let count = workers()
     let manager = TaskMgr.isolated(count, count)
     defer manager.destroy()
+    let lfd = listener.fd
     for _worker in 0..count {
-        manager.spawn(1, listener.fd) catch { return 1 }
+        manager.spawn(move || { keel_vthread_entry(1, lfd) }) catch { return 1 }
     }
     ready(listener.port)
     return if manager.join(0) { 0 } else { 1 }

@@ -11,6 +11,24 @@
       "description": "Self-host cold compile, 4 incremental cutoff modes, stripped section sizes, empty startup RSS"
     },
     {
+      "id": "t0d-parallel-worktrees",
+      "tier": "T0",
+      "phase": "t0-t2",
+      "estimated_seconds": 150,
+      "languages": ["kova", "rust", "go", "zig"],
+      "corpora": [],
+      "description": "4 concurrent isolated worktrees sharing global build cache across a 10-step incremental edit-check trajectory"
+    },
+    {
+      "id": "t0e-agent-verify-loop",
+      "tier": "T0",
+      "phase": "t0-t2",
+      "estimated_seconds": 90,
+      "languages": ["kova", "rust", "go", "zig", "node"],
+      "corpora": [],
+      "description": "Structured agent diagnostic check-fix loop compactness/latency and progressive contract verification runtime tax"
+    },
+    {
       "id": "t1a-modal-alloc",
       "tier": "T1",
       "phase": "t0-t2",
