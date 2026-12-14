@@ -128,15 +128,15 @@ HOMEPAGE_CARDS: Tuple[CardSpec, ...] = (
     CardSpec(
         card_id="web-http-gateway",
         shard="t3-http-gateway",
-        unit="ms",
+        unit="µs",
         lower_is_better=True,
         languages=HOMEPAGE_LANGUAGES,
         title_en="Web HTTP/1.1 + H2 API Gateway",
         title_zh="Web HTTP/1.1 + H2 API 网关",
         subtitle_en="Bearer HMAC · OTLP JSON · H2 frame routing · obs tax",
         subtitle_zh="Bearer 鉴权 · OTLP JSON · H2 帧路由 · 可观测税",
-        metric_en="A/B phase wall time (ms, lower is better)",
-        metric_zh="双阶段总耗时 (ms，越低越好)",
+        metric_en="Open-loop P99 tail latency (µs, lower is better)",
+        metric_zh="开环 P99 尾延迟 (µs，越低越好)",
         note_en="Open-loop HTTP/1.1 + H2 (obs=off & prod)",
         note_zh="开环 HTTP/1.1 + H2 (obs 双态)",
     ),
@@ -205,6 +205,26 @@ def _infer_track(record: Mapping[str, Any], path: Path) -> str:
 def _round_ms(val: float) -> Union[int, float]:
     r = round(val, 1) if val >= 100.0 else round(val, 2)
     return int(r) if float(r).is_integer() else r
+
+
+def _compute_unit_median_and_ci95(
+    unit_vals: Sequence[float],
+) -> Tuple[Union[int, float], List[Union[int, float]]]:
+    n = len(unit_vals)
+    med = statistics.median(unit_vals)
+    if n < 2:
+        val = _round_ms(max(0.0, med))
+        return val, [val, val]
+    mean = statistics.fmean(unit_vals)
+    stdev = statistics.stdev(unit_vals)
+    se = stdev / math.sqrt(n)
+    margin = student_t_crit_95(float(n - 1)) * se if se > 0.0 else 0.0
+    low = max(0.0, min(med, mean - margin))
+    high = max(med, mean + margin)
+    med_r = _round_ms(med)
+    low_r = _round_ms(min(float(med_r), low))
+    high_r = _round_ms(max(float(med_r), high))
+    return med_r, [low_r, high_r]
 
 
 def _compute_ms_median_and_ci95(
@@ -278,16 +298,13 @@ def _format_aux(shard: str, records: Sequence[Mapping[str, Any]]) -> Optional[st
 
     if shard == "t3-http-gateway":
         parts = []
-        p99_us = _median_metric(records, "p99_us")
-        if p99_us is not None and p99_us > 0:
-            if p99_us >= 1000.0:
-                parts.append(f"P99 {p99_us / 1000.0:.2f}ms")
-            else:
-                parts.append(f"P99 {p99_us:.0f}µs")
+        p50_us = _median_metric(records, "p50_us")
+        if p50_us is not None and p50_us > 0:
+            parts.append(f"P50 {p50_us:.0f}µs")
         obs_tax = _median_metric(records, "obs_tax_rps_delta_pct")
         if obs_tax is not None:
             parts.append(f"obs {obs_tax:+.1f}%")
-        elif (rss_kib := _median_metric(records, "max_rss_kib")) is not None and rss_kib > 0:
+        if (rss_kib := _median_metric(records, "max_rss_kib")) is not None and rss_kib > 0 and len(parts) < 2:
             parts.append(f"RSS {rss_kib / 1024.0:.1f}MiB")
         return "·".join(parts)[:28] if parts else None
 
@@ -514,9 +531,17 @@ def build_website_benchmarks_payload(
             rows: List[Dict[str, Any]] = []
             for lang in spec.languages:
                 recs = samples_map.get((spec.shard, track, lang), [])
+                p99_samples = (
+                    filter_numeric_samples([r.get("p99_us") for r in recs])
+                    if spec.shard == "t3-http-gateway"
+                    else []
+                )
                 wall_samples = filter_numeric_samples([r.get("wall_ns") for r in recs])
-                if wall_samples:
+                if p99_samples:
+                    med_ms, ci95_ms = _compute_unit_median_and_ci95(p99_samples)
+                elif wall_samples:
                     med_ms, ci95_ms = _compute_ms_median_and_ci95(wall_samples)
+                if p99_samples or wall_samples:
                     aux_text = _format_aux(spec.shard, recs)
                     row: Dict[str, Any] = {
                         "lang": lang,

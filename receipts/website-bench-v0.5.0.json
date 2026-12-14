@@ -127,23 +127,23 @@
 {
 "id":"web-http-gateway",
 "shard":"t3-http-gateway",
-"unit":"ms",
+"unit":"µs",
 "lower_is_better":true,
 "title":{"en":"Web HTTP/1.1 + H2 API Gateway","zh":"Web HTTP/1.1 + H2 API 网关"},
 "subtitle":{"en":"Bearer HMAC · OTLP JSON · H2 frame routing · obs tax","zh":"Bearer 鉴权 · OTLP JSON · H2 帧路由 · 可观测税"},
-"metric_label":{"en":"A/B phase wall time (ms, lower is better)","zh":"双阶段总耗时 (ms，越低越好)"},
+"metric_label":{"en":"Open-loop P99 tail latency (µs, lower is better)","zh":"开环 P99 尾延迟 (µs，越低越好)"},
 "secondary_note":{"en":"Open-loop HTTP/1.1 + H2 (obs=off & prod)","zh":"开环 HTTP/1.1 + H2 (obs 双态)"},
 "source_url":"https://github.com/kova-pl/benchmarks/tree/main/workloads/t3-http-gateway",
 "tracks":{
 "idiomatic":[
-{"lang":"kova","label":"Kova 0.5","status":"measured","median":244.4,"ci95":[244.1,245],"aux":"P99 335µs·obs +0.0%"},
-{"lang":"rust","label":"Rust","status":"measured","median":244.5,"ci95":[244.1,244.8],"aux":"P99 249µs·obs +0.0%"},
-{"lang":"go","label":"Go","status":"measured","median":244.6,"ci95":[243.2,246.8],"aux":"P99 330µs·obs -0.1%"}
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":394.8,"ci95":[287.9,563.3],"aux":"P50 259µs·obs +0.0%"},
+{"lang":"rust","label":"Rust","status":"measured","median":280.7,"ci95":[244.1,330.5],"aux":"P50 218µs·obs +0.0%"},
+{"lang":"go","label":"Go","status":"measured","median":349,"ci95":[297.5,408.8],"aux":"P50 252µs·obs +0.1%"}
 ],
 "safe-tuned":[
-{"lang":"kova","label":"Kova 0.5","status":"measured","median":244.5,"ci95":[244.3,244.7],"aux":"P99 354µs·obs -0.1%"},
-{"lang":"rust","label":"Rust","status":"measured","median":244.4,"ci95":[244.2,244.5],"aux":"P99 246µs·obs +0.0%"},
-{"lang":"go","label":"Go","status":"measured","median":244.5,"ci95":[244.3,244.7],"aux":"P99 331µs·obs +0.1%"}
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":353.2,"ci95":[325,376.4],"aux":"P50 261µs·obs +0.1%"},
+{"lang":"rust","label":"Rust","status":"measured","median":255.8,"ci95":[246,284.4],"aux":"P50 171µs·obs +0.0%"},
+{"lang":"go","label":"Go","status":"measured","median":369.8,"ci95":[218.1,672.9],"aux":"P50 238µs·obs +0.0%"}
 ]
 }
 }

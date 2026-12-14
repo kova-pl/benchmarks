@@ -129,9 +129,11 @@ class TestWebsiteExport(unittest.TestCase):
                     self.assertEqual(langs, ("kova", "rust", "go"))
 
             web_card = next(c for c in doc["cards"] if c["id"] == "web-http-gateway")
+            self.assertEqual(web_card["unit"], "µs")
             web_kova = next(r for r in web_card["tracks"]["idiomatic"] if r["lang"] == "kova")
             self.assertEqual(web_kova["status"], "measured")
-            self.assertIn("P99", web_kova["aux"])
+            self.assertAlmostEqual(float(web_kova["median"]), 420.0, places=1)
+            self.assertIn("obs", web_kova["aux"])
 
             pw_card = doc["cards"][0]
             pw_st = {r["lang"]: r for r in pw_card["tracks"]["safe-tuned"]}
