@@ -10,7 +10,7 @@ import std.task.{TaskMgr}
 import std.text.{parse_i64}
 
 fn response(request: HttpRequest, timer: Reactor) -> HttpResponse {
-    if request.method == "GET" && request.body == "" {
+    if request.method == "GET" && request.body.is_empty() {
         if request.path == "/heartbeat" && request.query == "" {
             return HttpResponse.ok_json("{\"ok\":true}")
         }
@@ -28,6 +28,7 @@ fn response(request: HttpRequest, timer: Reactor) -> HttpResponse {
     return HttpResponse.not_found("not found")
 }
 
+@io
 fn exchange(conn: HttpKeepAliveConn, timer: Reactor) -> bool {
     let readable = conn.wait_readable() catch { return false }
     if !readable { return false }
@@ -48,11 +49,13 @@ fn exchange(conn: HttpKeepAliveConn, timer: Reactor) -> bool {
     return ok
 }
 
+@io
 fn serve(conn: HttpKeepAliveConn, timer: Reactor) -> void {
     defer conn.close()
     while exchange(conn, timer) {}
 }
 
+@io
 pub fn main() -> i64 {
     let mut server = HttpServer.bind_loopback() catch { return 1 }
     defer server.close()

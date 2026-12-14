@@ -1,7 +1,7 @@
 import std.fmt.{fmt_i64}
-import std.task.{monotonic_now_ns}
+import std.task.{Local, monotonic_now_ns}
 
-extern "c" fn getchar() -> i32
+extern "C" fn getchar() -> i32
 
 trait Step {
     @no_suspend
@@ -26,7 +26,6 @@ impl Step for High {
     fn step(self, value: i64, i: i64) -> i64 { return advance(value, i, 43) }
 }
 
-@inline(never)
 fn dynamic(engine: dyn Step, seed: i64, limit: i64) -> i64 {
     let mut acc = seed
     for i in 0..limit { acc = engine.step(acc, i) }
@@ -77,24 +76,25 @@ fn plain(seed: i64, salt: i64, limit: i64) -> i64 {
     return acc
 }
 
-const STRATEGY: Key[i64] = Key[i64] {}
-
-fn contextual(seed: i64, limit: i64) -> i64 {
+fn contextual(strategy: Local[i64], seed: i64, limit: i64) -> i64 {
+    let salt = strategy.get_or(-1)
+    if salt < 0 { return -1 }
     let mut acc = seed
     for i in 0..limit {
-        let salt = context.get(STRATEGY) ?? { return -1 }
         acc = advance(acc, i, salt)
     }
     return acc
 }
 
+@io
 fn emit(name: String, start: i64, checksum: i64) -> void {
     let elapsed = monotonic_now_ns() - start
     println(name + " " + fmt_i64(elapsed) + " " + fmt_i64(checksum))
 }
 
+@io
 fn main() -> i64 {
-    let seed = unsafe { getchar() } as i64
+    let seed = builtin.to[i64](unsafe { getchar() })
     if seed < 0 { return 1 }
     let n = 5000000
     let salt = if seed % 2 == 0 { 19 } else { 43 }
@@ -123,12 +123,14 @@ fn main() -> i64 {
     let start = monotonic_now_ns()
     let plain_result = plain(seed, salt, n)
     emit("plain", start, plain_result)
+
     let start = monotonic_now_ns()
-    let mut context_result = -1
-    with (STRATEGY: salt) {
-        context_result = contextual(seed, n)
-    }
+    let strategy = Local[i64].new()
+    let context_result = strategy.with(salt, || -> i64 {
+        return contextual(strategy, seed, n)
+    })
     emit("context", start, context_result)
+
     if dynamic_result != direct_result || direct_result != generator_result ||
         generator_result != plain_result || plain_result != context_result {
         return 1

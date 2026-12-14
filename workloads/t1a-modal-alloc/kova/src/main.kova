@@ -1,4 +1,4 @@
-//! T1-A Modal Memory & Allocator Benchmark -- Kova 0.4.5 implementation.
+//! T1-A Modal Memory & Allocator Benchmark -- Kova 0.5.0 implementation.
 //! Exercises `ArenaMgr` + `MutIsland` -> O(1) `FrozenIsland` promotion alongside `LocalGcMgr`
 //! (zero GC scan over the 16 MiB live catalog), ABA-safe generational `SlotMap[SessionEntry]`
 //! reuse via `SlotKey`, and per-request `ArenaMgr` scratch scopes (`idiomatic`) vs hoisted
@@ -74,6 +74,7 @@ fn validate_frame(declared_items: i64, actual_tags_len: i64) -> bool {
     return declared_items > 0 && declared_items <= ITEMS_PER_REQ && declared_items == actual_tags_len
 }
 
+@io
 fn resolve_i64_param(env_key: String, fallback: i64) -> i64 {
     let Some(raw) = env_get(env_key) else {
         return fallback
@@ -84,6 +85,7 @@ fn resolve_i64_param(env_key: String, fallback: i64) -> i64 {
     return parse_i64(raw) ?? fallback
 }
 
+@io
 fn resolve_safe_tuned() -> bool {
     let Some(track) = env_get("BENCH_TRACK") else {
         return CFG_SAFE_TUNED
@@ -129,7 +131,7 @@ fn execute_workload(nodes: i64, slots: i64, requests: i64, safe_tuned: bool) -> 
         }
     }
 
-    let mut_catalog = MutIsland[CatalogSnapshot].create(
+    let mut_catalog = MutIsland[CatalogSnapshot].create_with_budget(
         65536,
         CatalogSnapshot {
             node_count: 0,
@@ -343,6 +345,7 @@ fn execute_workload(nodes: i64, slots: i64, requests: i64, safe_tuned: bool) -> 
     })
 }
 
+@io
 pub fn main() -> i64 {
     let nodes = resolve_i64_param("BENCH_T1A_NODES", CFG_NODES)
     let slots = resolve_i64_param("BENCH_T1A_SLOTS", CFG_SLOTS)

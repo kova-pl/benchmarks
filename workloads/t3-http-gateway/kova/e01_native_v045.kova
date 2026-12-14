@@ -61,22 +61,28 @@ pub fn format_order(o: Order) -> String {
     return "{\"id\":" + fmt_i64(o.id) + ",\"sku\":\"" + o.sku + "\",\"total\":" + fmt_i64(o.qty * o.unit) + "}"
 }
 
+@io
 pub fn response(req: HttpRequest) -> HttpResponse {
     if req.method != "POST" || req.path != "/orders" || req.query != "" {
         return HttpResponse.not_found("not found")
     }
-    let order = parse_order(req.body) ?? {
+    let body_str = req.body_text() catch {
         return HttpResponse.bad_request("invalid order")
     }
-    return HttpResponse { status: 201, content_type: "application/json", body: format_order(order) }
+    let order = parse_order(body_str) ?? {
+        return HttpResponse.bad_request("invalid order")
+    }
+    return HttpResponse.created_json(format_order(order))
 }
 
+@io
 pub fn workers() -> i64 {
     let Some(value) = env_get("BENCH_HTTP_WORKERS") else { return 64 }
     let count = parse_i64(value) ?? 64
     return if count > 0 { count } else { 64 }
 }
 
+@io
 fn exchange(conn: HttpKeepAliveConn) -> bool {
     let readable = conn.wait_readable() catch { return false }
     if !readable { return false }
@@ -90,11 +96,13 @@ fn exchange(conn: HttpKeepAliveConn) -> bool {
     return true
 }
 
+@io
 fn serve(conn: HttpKeepAliveConn) -> void {
     defer conn.close()
     while exchange(conn) {}
 }
 
+@io
 pub fn main() -> i64 {
     let mut server = HttpServer.bind_loopback() catch { return 1 }
     defer server.close()

@@ -5,12 +5,12 @@ import std.mem.{ArenaMgr}
 import std.task.{TaskMgr}
 import std.text.{parse_i64}
 
-extern "c" fn fflush(stream: i64) -> i32
+extern "C" fn fflush(stream: i64) -> i32
 
 fn response(request: HttpRequest, timer: Reactor) -> HttpResponse {
-    if request.method == "GET" && request.body == "" {
+    if request.method == "GET" && request.body.is_empty() {
         if request.path == "/heartbeat" && request.query == "" {
-            return HttpResponse { status: 200, content_type: "application/json", body: "{\"ok\":true}" }
+            return HttpResponse.ok_json("{\"ok\":true}")
         }
         if request.path == "/io" {
             let seed = parse_i64(request.query) ?? { return HttpResponse.bad_request("invalid seed") }
@@ -18,12 +18,13 @@ fn response(request: HttpRequest, timer: Reactor) -> HttpResponse {
             timer.sleep_ns(5000000) catch { assert_eq(0, 1) }
             let checksum = (seed * 6789 + 17) % 1000003
             let body = "{\"checksum\":" + fmt_i64(checksum) + "}"
-            return HttpResponse { status: 200, content_type: "application/json", body: body }
+            return HttpResponse.ok_json(body)
         }
     }
     return HttpResponse.not_found("not found")
 }
 
+@io
 fn exchange(conn: HttpKeepAliveConn, timer: Reactor) -> bool {
     let readable = conn.wait_readable() catch { return false }
     if !readable { return false }
@@ -37,11 +38,13 @@ fn exchange(conn: HttpKeepAliveConn, timer: Reactor) -> bool {
     return true
 }
 
+@io
 fn serve(conn: HttpKeepAliveConn, timer: Reactor) -> void {
     defer conn.close()
     while exchange(conn, timer) {}
 }
 
+@io
 fn main() -> i64 {
     let mut server = HttpServer.bind_loopback() catch { return 1 }
     defer server.close()

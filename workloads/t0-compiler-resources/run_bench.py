@@ -86,7 +86,7 @@ def kova_mod_manifest(name: str) -> str:
         f'    name: "{name}",\n'
         f"    fingerprint: 0x{fp:016x},\n"
         '    version: "0.1.0",\n'
-        '    kova: "0.4.5",\n'
+        '    kova: "0.5.0",\n'
         "    capabilities: [],\n"
         "    deps: .{},\n"
         "}\n"
@@ -214,7 +214,7 @@ def generate_workspace(root: Path, lang: str, count: int) -> None:
         path = root / "src" / "main.kova"
         lines = ["package main", "", "import std.fmt.{fmt_i64}"]
         lines.extend(f"import {name}.{{compute_{name}}}" for name in names)
-        lines.extend(["", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
+        lines.extend(["", "@io", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
         combine = "    total = total + compute_{name}({seed}) * {weight}"
         end = ["    println(fmt_i64(total))", "    return 0"]
     elif lang == "rust":

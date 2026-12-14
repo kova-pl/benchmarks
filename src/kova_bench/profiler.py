@@ -103,8 +103,13 @@ class _DiskSampler:
         visited = set()
         sized = set()
         cache_sized = set()
+        min_root_depth = min((len(p.parts) for p in self.roots), default=0)
         stack = [
-            (path, self.cache in path.parents or any(map(_is_cache_dir, path.parents)))
+            (
+                path,
+                (self.cache is not None and (path == self.cache or self.cache in path.parents))
+                or any(_is_cache_dir(parent) for parent in path.parents if len(parent.parts) > min_root_depth),
+            )
             for path in reversed(self.roots)
         ]
         while stack:

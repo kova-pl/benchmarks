@@ -96,7 +96,7 @@ def kova_mod_manifest(name: str) -> str:
         f'    name: "{name}",\n'
         f"    fingerprint: 0x{fp:016x},\n"
         '    version: "0.1.0",\n'
-        '    kova: "0.4.5",\n'
+        '    kova: "0.5.0",\n'
         "    capabilities: [],\n"
         "    deps: .{},\n"
         "}\n"
@@ -205,7 +205,7 @@ def generate_workspace(root: Path, count: int) -> None:
         f"import {package_name(index)}.{{compute_{package_name(index)}}}"
         for index in range(count)
     )
-    lines.extend(["", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
+    lines.extend(["", "@io", "pub fn main() -> i64 {", "    let mut total: i64 = 0"])
     lines.extend(
         f"    total = total + compute_{package_name(index)}({index + 1})"
         f" * {HASH_WEIGHT_BASE + HASH_WEIGHT_STRIDE * index}"

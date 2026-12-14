@@ -106,14 +106,14 @@ class TestT01Topologies(unittest.TestCase):
                 self.gen.expected_checksum(pkgs, edited_leaf=True, topology=topology, fns_per_layer=fns)
             )
             with self.subTest(topology=topology):
-                with tempfile.TemporaryDirectory(prefix="/tmp/t0_1_test_") as tmp:
+                with tempfile.TemporaryDirectory(prefix="t0_1_test_") as tmp:
                     troot = Path(tmp)
                     for lang in active_langs:
                         mpath = troot / f"metrics_{lang}.json"
                         env = os.environ.copy()
                         env.update(
                             {
-                                "TMPDIR": "/tmp",
+                                "TMPDIR": str(troot),
                                 "BENCH_WORK_ROOT": str(troot / f"work_{lang}"),
                                 "KOVA_BIN": kova_bin,
                                 "BENCH_T0_TOPOLOGY": topology,

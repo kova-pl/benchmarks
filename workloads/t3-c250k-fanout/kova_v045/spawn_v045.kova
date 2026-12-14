@@ -54,6 +54,7 @@ fn batch(count: i64) -> i64 {
     return sum
 }
 
+@io
 pub fn main() -> i64 {
     let mode = env_get("B8_TASKS") ?? ""
     let count = if mode == "1000" { 1000 } else if mode == "10000" { 10000 } else { return 1 }

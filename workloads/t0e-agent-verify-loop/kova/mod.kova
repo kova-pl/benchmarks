@@ -1,0 +1,8 @@
+pub const mod_info = Mod {
+    name: "t0e_agent_verify_loop",
+    fingerprint: 0x70e0_0500_49d0_ba6d,
+    version: "0.1.0",
+    kova: "0.5.0",
+    capabilities: [],
+    deps: .{},
+}

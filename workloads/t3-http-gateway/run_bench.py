@@ -44,6 +44,8 @@ def exec_cache_dir() -> Path:
     cands: List[Path] = []
     if wroot := os.environ.get("BENCH_WORK_ROOT"):
         cands.append(Path(wroot) / "work" / "bin-cache")
+    if os.environ.get("HOME"):
+        cands.append(Path.home() / ".cache" / "kova-bench" / "bin-cache")
     cands.append(Path(tempfile.gettempdir()) / f"kova-bench-bin-cache-{os.getuid() if hasattr(os, 'getuid') else 0}")
     for c in cands:
         try:
@@ -96,6 +98,8 @@ def build_target(lang: str, cache: Path, track: str) -> Tuple[List[str], Optiona
             kcache.mkdir(parents=True, exist_ok=True)
             env = os.environ.copy()
             env["KOVA_CACHE_DIR"] = str(kcache)
+            if env.get("TMPDIR", "/tmp") == "/tmp":
+                env["TMPDIR"] = str(kcache)
             subprocess.run([kova, "build", str(src), "-O3", "-o", str(out)], env=env, check=True)
         return [str(out)], out
     if lang == "rust":

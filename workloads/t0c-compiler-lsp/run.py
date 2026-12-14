@@ -81,7 +81,7 @@ MANIFEST = (
     '    name: "bench_monorepo",\n'
     f'    fingerprint: 0x{_kova_mod_fingerprint("bench_monorepo"):016x},\n'
     '    version: "0.1.0",\n'
-    '    kova: "0.4.5",\n'
+    '    kova: "0.5.0",\n'
     "    capabilities: [],\n"
     "    deps: .{},\n"
     "}\n"
@@ -402,7 +402,7 @@ def generate_package(index: int, deps: list[int]) -> str:
         "    }",
         "    return match kind {",
         f"        E{index:02d}Kind.Negative => false,",
-        "        _ => true,",
+        f"        E{index:02d}Kind.Zero | E{index:02d}Kind.Positive => true,",
         "    }",
         "}",
         "",
@@ -458,6 +458,7 @@ def generate_main(package_count: int) -> str:
         lines.append(f"import {package_name(index)}")
     lines += [
         "",
+        "@io",
         "pub fn main() -> i64 {",
         "    let mut acc: i64 = 0",
         "    let seed: i64 = 0",

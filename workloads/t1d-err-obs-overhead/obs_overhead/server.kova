@@ -1,25 +1,23 @@
 package main
 
 import std.fmt.{fmt_i64}
-import std.http.server.{HttpRequest, HttpResponse, HttpServer, HttpKeepAliveConn}
-import std.json.{
-    keel_str_byte_len, keel_buf_new, keel_buf_free, keel_buf_as_str,
-    keel_buf_push_str, keel_buf_push_byte, keel_buf_push_i64,
-}
+import std.http.server.{HttpServer}
+import std.http.{HttpKeepAliveConn, HttpRequest, HttpResponse}
 import std.mem.{ArenaMgr}
 import std.task.{TaskMgr, worker_index, monotonic_now_ns}
+import std.text.{byte_len}
 
-extern "c" fn fflush(stream: i64) -> i32
-extern "c" fn getenv(name: String) -> String
-extern "c" fn atoi(value: String) -> i32
-extern "c" fn index(s: String, byte: i32) -> i64
-extern "c" fn strncmp(address: i64, literal: String, count: i64) -> i32
-extern "c" fn keel_arena_alloc(manager: i64, size: i64) -> i64
-extern "c" fn bcopy(src: i64, dst: i64, size: i64) -> void
-extern "c" fn memset(dst: i64, byte: i32, size: i64) -> String
+extern "C" fn fflush(stream: i64) -> i32
+extern "C" fn getenv(name: String) -> String
+extern "C" fn atoi(value: String) -> i32
+extern "C" fn index(s: String, byte: i32) -> i64
+extern "C" fn strncmp(address: i64, literal: String, count: i64) -> i32
+extern "C" fn keel_arena_alloc(manager: i64, size: i64) -> i64
+extern "C" fn bcopy(src: i64, dst: i64, size: i64) -> void
+extern "C" fn memset(dst: i64, byte: i32, size: i64) -> String
 
-extern "c" fn bench_obs_start(socket_path: String, build_id: String, token: String, workers: i64) -> i64
-extern "c" fn bench_obs_event(worker: i64, tag: i64) -> i64
+extern "C" fn bench_obs_start(socket_path: String, build_id: String, token: String, workers: i64) -> i64
+extern "C" fn bench_obs_event(worker: i64, tag: i64) -> i64
 
 struct Order {
     id: i64,
@@ -32,7 +30,7 @@ fn decimal(s: String, offset: i64, count: i64) -> i64 {
     if s[offset] == 48 { return -1 }
     let mut number = 0
     for i in offset..offset + count {
-        let digit = s[i] as i64 - 48
+        let digit = builtin.to[i64](s[i]) - 48
         if digit < 0 || digit > 9 { return -1 }
         number = number * 10 + digit
     }
@@ -41,7 +39,7 @@ fn decimal(s: String, offset: i64, count: i64) -> i64 {
 
 // The returned SKU borrows the request arena installed by `exchange`.
 fn parse_order(s: String) -> Option[Order] {
-    let size = unsafe { keel_str_byte_len(s) }
+    let size = byte_len(s)
     if size < 49 || size > 300 { return None }
     let address = unsafe { index(s, 0) } - size
     let punctuation = unsafe {
@@ -73,46 +71,36 @@ fn parse_order(s: String) -> Option[Order] {
 }
 
 fn format_order(order: Order) -> String {
-    return unsafe {
-        let buffer = keel_buf_new()
-        defer keel_buf_free(buffer)
-        keel_buf_push_str(buffer, "{\"id\":")
-        keel_buf_push_i64(buffer, order.id)
-        keel_buf_push_str(buffer, ",\"sku\":\"")
-        keel_buf_push_str(buffer, order.sku)
-        keel_buf_push_str(buffer, "\",\"total\":")
-        keel_buf_push_i64(buffer, order.qty * order.unit)
-        keel_buf_push_byte(buffer, 125)
-        keel_buf_as_str(buffer) + ""
-    }
+    return "{\"id\":" + fmt_i64(order.id) + ",\"sku\":\"" + order.sku + "\",\"total\":" + fmt_i64(order.qty * order.unit) + "}"
 }
 
 fn response(request: HttpRequest) -> HttpResponse {
     if request.method != "POST" || request.path != "/orders" || request.query != "" {
         return HttpResponse.not_found("not found")
     }
-    let order = parse_order(request.body) ?? {
+    let body_str = request.body_text() catch {
         return HttpResponse.bad_request("invalid order")
     }
-    return HttpResponse {
-        status: 201,
-        content_type: "application/json",
-        body: format_order(order),
+    let order = parse_order(body_str) ?? {
+        return HttpResponse.bad_request("invalid order")
     }
+    return HttpResponse.created_json(format_order(order))
 }
 
 fn workers() -> i64 {
     let value = unsafe { getenv("BENCH_HTTP_WORKERS") }
     if value == "" { return 32 }
     let count = unsafe { atoi(value) }
-    return if count > 0 { count as i64 } else { 32 }
+    return if count > 0 { builtin.to[i64](count) } else { 32 }
 }
 
+@io
 fn ready(port: i64) -> void {
     println("ready " + fmt_i64(port))
     unsafe { fflush(0) }
 }
 
+@io
 fn exchange(conn: HttpKeepAliveConn, observed: bool) -> bool {
     let readable = conn.wait_readable() catch { return false }
     if !readable { return false }
@@ -131,11 +119,13 @@ fn exchange(conn: HttpKeepAliveConn, observed: bool) -> bool {
     return true
 }
 
+@io
 fn serve(conn: HttpKeepAliveConn, observed: bool) -> void {
     defer conn.close()
     while exchange(conn, observed) {}
 }
 
+@io
 fn main() -> i64 {
     let obs_enabled = unsafe { getenv("BENCH_OBS_ENABLE") }
     let obs_socket = unsafe { getenv("BENCH_OBS_SOCKET") }

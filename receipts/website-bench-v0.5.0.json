@@ -1,0 +1,151 @@
+{
+"schema":"kova.website_benchmarks.v1",
+"kova_version":"0.5.0-breaking",
+"kova_commit":"c553379",
+"generated_at":"2026-12-14T05:58:12Z",
+"environment":{
+"mode":"sandbox-measured-preview",
+"host":"x86_64 · Intel Xeon Platinum 8481C (2 vCPU) · Linux 6.12.105+",
+"toolchains":{"kova":"0.5.0-breaking (c553379)","rust":"1.96.1","go":"1.27.3"}
+},
+"cards":[
+{
+"id":"parallel-worktrees",
+"shard":"t0d-parallel-worktrees",
+"unit":"ms",
+"lower_is_better":true,
+"title":{"en":"Parallel Worktrees & 2nd Build","zh":"并行 Worktree 与二次构建"},
+"subtitle":{"en":"4 concurrent worktrees × 10 incremental steps","zh":"4 并发 Worktree × 10 步增量检查"},
+"metric_label":{"en":"Loop wall time (ms, lower is better)","zh":"闭环总耗时 (ms，越低越好)"},
+"secondary_note":{"en":"12-pkg DAG across 4 worktrees","zh":"12 包 DAG 跨 4 Worktree"},
+"source_url":"https://github.com/kova-pl/benchmarks/tree/main/workloads/t0d-parallel-worktrees",
+"tracks":{
+"idiomatic":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":7381.4,"ci95":[7152.7,7627.2],"aux":"2nd wt 1045ms·7.3MiB"},
+{"lang":"rust","label":"Rust","status":"measured","median":2544.3,"ci95":[2380.8,2752.5],"aux":"2nd wt 522ms·6.3MiB"},
+{"lang":"go","label":"Go","status":"measured","median":11116.6,"ci95":[10329.1,12074.1],"aux":"2nd wt 518ms·37.1MiB"}
+],
+"safe-tuned":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":7585.3,"ci95":[7095.3,8094.8],"aux":"2nd wt 1103ms·7.3MiB"},
+{"lang":"rust","label":"Rust","status":"measured","median":2602.3,"ci95":[2456.1,2694.7],"aux":"2nd wt 537ms·6.3MiB"},
+{"lang":"go","label":"Go","status":"measured","median":843.1,"ci95":[737.7,972.6],"aux":"2nd wt 24ms·2.1MiB"}
+]
+}
+},
+{
+"id":"modal-memory",
+"shard":"t1a-modal-alloc",
+"unit":"ms",
+"lower_is_better":true,
+"title":{"en":"Modal Memory & Arenas","zh":"模态内存与 Arena"},
+"subtitle":{"en":"65k frozen · 4k handles · 20k arenas","zh":"65k 冻结 · 4k 句柄 · 20k Arena"},
+"metric_label":{"en":"Wall time (ms)","zh":"耗时 (ms)"},
+"secondary_note":{"en":"Frozen reads & O(1) arena reset","zh":"零 unsafe 冻结读与 Arena 复用"},
+"source_url":"https://github.com/kova-pl/benchmarks/tree/main/workloads/t1a-modal-alloc",
+"tracks":{
+"idiomatic":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":99.51,"ci95":[83.01,111.7],"aux":"RSS 16.6MiB"},
+{"lang":"rust","label":"Rust","status":"measured","median":33.71,"ci95":[33.41,33.92],"aux":"RSS 16.6MiB"},
+{"lang":"go","label":"Go","status":"measured","median":33.53,"ci95":[19.79,42.38],"aux":"RSS 18.7MiB"}
+],
+"safe-tuned":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":97.92,"ci95":[88.31,113],"aux":"RSS 16.6MiB"},
+{"lang":"rust","label":"Rust","status":"measured","median":35.04,"ci95":[24.49,42.2],"aux":"RSS 16.5MiB"},
+{"lang":"go","label":"Go","status":"measured","median":29.16,"ci95":[18.73,43.71],"aux":"RSS 18.7MiB"}
+]
+}
+},
+{
+"id":"compute-dispatch",
+"shard":"t1b-compute-crypto",
+"unit":"ms",
+"lower_is_better":true,
+"title":{"en":"Compute, Crypto & Dispatch","zh":"数值、哈希与分派"},
+"subtitle":{"en":"Numeric, merge sort, SHA-256 & VM dispatch","zh":"数值、归并排序、SHA-256 与分派"},
+"metric_label":{"en":"Wall time (ms)","zh":"耗时 (ms)"},
+"secondary_note":{"en":"Safe kernels (1 MiB SHA-256)","zh":"安全核心 (1 MiB SHA-256)"},
+"source_url":"https://github.com/kova-pl/benchmarks/tree/main/workloads/t1b-compute-crypto",
+"tracks":{
+"idiomatic":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":36.27,"ci95":[35.79,36.73],"aux":"SHA 42MiB/s"},
+{"lang":"rust","label":"Rust","status":"measured","median":10.85,"ci95":[10.26,11.62],"aux":"SHA 149MiB/s"},
+{"lang":"go","label":"Go","status":"measured","median":13.94,"ci95":[13.63,14.13],"aux":"SHA 101MiB/s"}
+],
+"safe-tuned":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":36.14,"ci95":[30.16,45.52],"aux":"SHA 42MiB/s"},
+{"lang":"rust","label":"Rust","status":"measured","median":10.39,"ci95":[9.98,10.65],"aux":"SHA 157MiB/s"},
+{"lang":"go","label":"Go","status":"measured","median":13.77,"ci95":[12.99,14.34],"aux":"SHA 103MiB/s"}
+]
+}
+},
+{
+"id":"json-gateway",
+"shard":"t1c-json-text",
+"unit":"ms",
+"lower_is_better":true,
+"title":{"en":"JSON & UTF-8 Pipeline","zh":"JSON 与 UTF-8 流水线"},
+"subtitle":{"en":"10k NDJSON × 5 rounds parse & serialize","zh":"10k NDJSON × 5 轮解析与序列化"},
+"metric_label":{"en":"Wall time (ms)","zh":"耗时 (ms)"},
+"secondary_note":{"en":"UTF-8 NDJSON parse & canonical emit","zh":"零 unsafe UTF-8 解析与规范化输出"},
+"source_url":"https://github.com/kova-pl/benchmarks/tree/main/workloads/t1c-json-text",
+"tracks":{
+"idiomatic":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":220.3,"ci95":[213.6,229.5],"aux":"227k rec/s"},
+{"lang":"rust","label":"Rust","status":"measured","median":72.57,"ci95":[72.21,72.98],"aux":"689k rec/s"},
+{"lang":"go","label":"Go","status":"measured","median":207.7,"ci95":[196.6,222.5],"aux":"241k rec/s"}
+],
+"safe-tuned":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":218.4,"ci95":[214.7,223.9],"aux":"229k rec/s"},
+{"lang":"rust","label":"Rust","status":"measured","median":70.43,"ci95":[68.65,72.35],"aux":"710k rec/s"},
+{"lang":"go","label":"Go","status":"measured","median":207.3,"ci95":[186.6,231.5],"aux":"241k rec/s"}
+]
+}
+},
+{
+"id":"agent-verify-loop",
+"shard":"t0e-agent-verify-loop",
+"unit":"ms",
+"lower_is_better":true,
+"title":{"en":"Agent Verify & Contracts","zh":"Agent 诊断与契约闭环"},
+"subtitle":{"en":"Structured check + fix + 200k frames","zh":"结构化诊断修复 + 20 万帧核验"},
+"metric_label":{"en":"Loop + kernel (ms)","zh":"总耗时 (ms)"},
+"secondary_note":{"en":"Machine-readable check + contract kernel","zh":"机器可读重检 + 契约核验"},
+"source_url":"https://github.com/kova-pl/benchmarks/tree/main/workloads/t0e-agent-verify-loop",
+"tracks":{
+"idiomatic":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":1351.7,"ci95":[1313.3,1394.3],"aux":"JSON 73t·k 2.95ms"},
+{"lang":"rust","label":"Rust","status":"measured","median":73.88,"ci95":[71.74,76.85],"aux":"JSON 661t·k 4.25ms"},
+{"lang":"go","label":"Go","status":"measured","median":119.7,"ci95":[103.9,132.5],"aux":"txt 46t·k 4.12ms"}
+],
+"safe-tuned":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":1411.8,"ci95":[1393.7,1426.9],"aux":"JSON 45t·k 2.79ms"},
+{"lang":"rust","label":"Rust","status":"measured","median":78.5,"ci95":[72.86,83.39],"aux":"JSON 661t·k 4.10ms"},
+{"lang":"go","label":"Go","status":"measured","median":183.7,"ci95":[182.2,185.8],"aux":"txt 36t·k 3.88ms"}
+]
+}
+},
+{
+"id":"web-http-gateway",
+"shard":"t3-http-gateway",
+"unit":"ms",
+"lower_is_better":true,
+"title":{"en":"Web HTTP/1.1 + H2 API Gateway","zh":"Web HTTP/1.1 + H2 API 网关"},
+"subtitle":{"en":"Bearer HMAC · OTLP JSON · H2 frame routing · obs tax","zh":"Bearer 鉴权 · OTLP JSON · H2 帧路由 · 可观测税"},
+"metric_label":{"en":"A/B phase wall time (ms, lower is better)","zh":"双阶段总耗时 (ms，越低越好)"},
+"secondary_note":{"en":"Open-loop HTTP/1.1 + H2 (obs=off & prod)","zh":"开环 HTTP/1.1 + H2 (obs 双态)"},
+"source_url":"https://github.com/kova-pl/benchmarks/tree/main/workloads/t3-http-gateway",
+"tracks":{
+"idiomatic":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":244.4,"ci95":[244.1,245],"aux":"P99 335µs·obs +0.0%"},
+{"lang":"rust","label":"Rust","status":"measured","median":244.5,"ci95":[244.1,244.8],"aux":"P99 249µs·obs +0.0%"},
+{"lang":"go","label":"Go","status":"measured","median":244.6,"ci95":[243.2,246.8],"aux":"P99 330µs·obs -0.1%"}
+],
+"safe-tuned":[
+{"lang":"kova","label":"Kova 0.5","status":"measured","median":244.5,"ci95":[244.3,244.7],"aux":"P99 354µs·obs -0.1%"},
+{"lang":"rust","label":"Rust","status":"measured","median":244.4,"ci95":[244.2,244.5],"aux":"P99 246µs·obs +0.0%"},
+{"lang":"go","label":"Go","status":"measured","median":244.5,"ci95":[244.3,244.7],"aux":"P99 331µs·obs +0.1%"}
+]
+}
+}
+]
+}

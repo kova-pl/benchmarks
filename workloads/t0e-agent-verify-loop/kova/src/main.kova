@@ -1,0 +1,255 @@
+//! T0-E Agent Verification & Contract Loop — Kova 0.5.0 safe implementation.
+//! Evaluates steady-state runtime contract verification tax on a bounded
+//! circular Ring-Buffer + 4-byte-aligned Wire-Frame Slice Parser kernel.
+
+package main
+
+import std.fmt.{fmt_i64}
+import std.os.{args}
+import std.task.{monotonic_now_ns}
+import std.text.{parse_i64}
+
+const MASK30: i64 = 1073741823
+const MASK60: i64 = 1152921504606846975
+const INITIAL_SEED: i64 = 20261214
+const TOTAL_WIRE_LEN: i64 = 64
+const RING_CAP: i64 = 64
+const RING_MASK: i64 = 63
+const DEFAULT_FRAMES: i64 = 200000
+
+/// @invariant result >= 0 && result <= MASK30
+@pure
+@no_alloc
+@no_suspend
+fn next_rng(state: i64) -> i64 {
+    return ((state * 1103515245) + 12345) & MASK30
+}
+
+/// @invariant result >= 0 && result <= MASK60
+@pure
+@no_alloc
+@no_suspend
+fn mix60(acc: i64, val: i64) -> i64 {
+    return ((acc * 5) + (val & MASK60) + 1442695041) & MASK60
+}
+
+/// @invariant result ==> (start >= 0 && slice_len >= 0 && start <= total_len && slice_len <= total_len - start && start % 4 == 0)
+@pure
+@no_alloc
+@no_suspend
+fn contract_wire_range_valid(total_len: i64, start: i64, slice_len: i64) -> bool {
+    if total_len < 0 || start < 0 || slice_len < 0 {
+        return false
+    }
+    if start > total_len || slice_len > total_len - start {
+        return false
+    }
+    return (start & 3) == 0
+}
+
+/// @invariant result == (start >= 0 && end_idx >= start && out_len == end_idx - start)
+@pure
+@no_alloc
+@no_suspend
+fn contract_slice_len_conserved(start: i64, end_idx: i64, out_len: i64) -> bool {
+    return start >= 0 && end_idx >= start && out_len == (end_idx - start) && out_len >= 0
+}
+
+/// @invariant result >= 0 && result < cap
+@pure
+@no_alloc
+@no_suspend
+fn contract_ring_next_head(head: i64, live_len: i64, cap: i64) -> i64 {
+    if live_len < cap {
+        return head
+    }
+    let next = head + 1
+    return if next == cap { 0 } else { next } // T0E_SEED_SITE
+}
+
+/// @invariant result ==> (new_head >= 0 && new_head < cap && new_len >= 0 && new_len <= cap)
+@pure
+@no_alloc
+@no_suspend
+fn contract_ring_post(
+    old_head: i64,
+    old_len: i64,
+    new_head: i64,
+    new_len: i64,
+    cap: i64,
+) -> bool {
+    if cap <= 0 || new_head < 0 || new_head >= cap || new_len < 0 || new_len > cap {
+        return false
+    }
+    if old_len < cap {
+        return new_head == old_head && new_len == old_len + 1
+    }
+    let exp_head = if old_head + 1 == cap { 0 } else { old_head + 1 }
+    return new_len == cap && new_head == exp_head
+}
+
+fn execute_baseline(frames: i64) -> i64 {
+    let mut wire: [64]i64 = [0; 64]
+    let mut b: i64 = 0
+    while b < TOTAL_WIRE_LEN {
+        wire[b] = ((b * 37) + 19) & 255
+        b += 1
+    }
+
+    let mut ring: [64]i64 = [0; 64]
+    let mut head: i64 = 0
+    let mut live_len: i64 = 0
+    let mut rng: i64 = INITIAL_SEED
+    let mut rolling: i64 = 0
+
+    let mut i: i64 = 0
+    while i < frames {
+        rng = next_rng(rng)
+        let start = ((rng >> 4) & 7) * 4
+        let slice_len = ((rng >> 10) & 7) + 4
+        let tag = ((rng >> 16) ^ ((i * 73) & MASK30)) & 255
+        let mut payload_acc = tag
+        let mut k: i64 = 0
+        while k < slice_len {
+            payload_acc = ((payload_acc * 33) + wire[start + k] + k) & MASK30
+            k += 1
+        }
+
+        let mut write_slot: i64 = 0
+        let mut evicted: i64 = 0
+        if live_len < RING_CAP {
+            write_slot = (head + live_len) & RING_MASK
+            live_len += 1
+        } else {
+            write_slot = head
+            evicted = ring[head]
+            head = if head + 1 == RING_CAP { 0 } else { head + 1 }
+        }
+        ring[write_slot] = payload_acc
+        rolling = ((rolling * 7) + payload_acc + (evicted * 3) + head + live_len) & MASK30
+        i += 1
+    }
+
+    let mut chk = mix60(0, rolling)
+    chk = mix60(chk, head)
+    chk = mix60(chk, live_len)
+    let mut m: i64 = 0
+    while m < live_len {
+        let slot = (head + m) & RING_MASK
+        chk = mix60(chk, ring[slot])
+        m += 1
+    }
+    return chk
+}
+
+fn execute_verified(frames: i64, safe_tuned: bool) -> Result[i64, i64] {
+    let mut wire: [64]i64 = [0; 64]
+    let mut b: i64 = 0
+    while b < TOTAL_WIRE_LEN {
+        wire[b] = ((b * 37) + 19) & 255
+        b += 1
+    }
+
+    let mut ring: [64]i64 = [0; 64]
+    let mut head: i64 = 0
+    let mut live_len: i64 = 0
+    let mut rng: i64 = INITIAL_SEED
+    let mut rolling: i64 = 0
+
+    let mut i: i64 = 0
+    while i < frames {
+        rng = next_rng(rng)
+        let start = ((rng >> 4) & 7) * 4
+        let slice_len = ((rng >> 10) & 7) + 4
+        if !contract_wire_range_valid(TOTAL_WIRE_LEN, start, slice_len) {
+            return Err(11)
+        }
+        let end_idx = start + slice_len
+        if !contract_slice_len_conserved(start, end_idx, slice_len) {
+            return Err(12)
+        }
+
+        let tag = ((rng >> 16) ^ ((i * 73) & MASK30)) & 255
+        let mut payload_acc = tag
+        let mut k: i64 = 0
+        while k < slice_len {
+            payload_acc = ((payload_acc * 33) + wire[start + k] + k) & MASK30
+            k += 1
+        }
+
+        let old_head = head
+        let old_len = live_len
+        let next_head = contract_ring_next_head(old_head, old_len, RING_CAP)
+        let mut write_slot: i64 = 0
+        let mut evicted: i64 = 0
+        let mut next_len: i64 = RING_CAP
+        if old_len < RING_CAP {
+            write_slot = (old_head + old_len) & RING_MASK
+            next_len = old_len + 1
+        } else {
+            write_slot = old_head
+            evicted = ring[old_head]
+        }
+        if !safe_tuned && !contract_ring_post(old_head, old_len, next_head, next_len, RING_CAP) {
+            return Err(13)
+        }
+
+        ring[write_slot] = payload_acc
+        head = next_head
+        live_len = next_len
+        rolling = ((rolling * 7) + payload_acc + (evicted * 3) + head + live_len) & MASK30
+        i += 1
+    }
+
+    let mut chk = mix60(0, rolling)
+    chk = mix60(chk, head)
+    chk = mix60(chk, live_len)
+    let mut m: i64 = 0
+    while m < live_len {
+        let slot = (head + m) & RING_MASK
+        chk = mix60(chk, ring[slot])
+        m += 1
+    }
+    return Ok(chk)
+}
+
+@io
+pub fn main() -> i64 {
+    let argv = args()
+    defer argv.destroy()
+    let frames = if argv.len() >= 2 { parse_i64(argv.index_get(1)) ?? -1 } else { DEFAULT_FRAMES }
+    let safe_tuned = if argv.len() >= 3 { argv.index_get(2) == "safe-tuned" } else { false }
+    if frames < 1 {
+        return 2
+    }
+
+    // Negative-input contract preflight self-checks
+    if contract_wire_range_valid(64, 3, 8) || contract_wire_range_valid(64, -4, 8) || contract_wire_range_valid(64, 56, 12) {
+        return 3
+    }
+    if contract_slice_len_conserved(8, 20, 11) || !contract_wire_range_valid(64, 12, 16) {
+        return 3
+    }
+
+    let t_base0 = monotonic_now_ns()
+    let chk_base = execute_baseline(frames)
+    let base_ns = monotonic_now_ns() - t_base0
+
+    let t_ver0 = monotonic_now_ns()
+    let chk_ver = execute_verified(frames, safe_tuned) catch code {
+        return code
+    }
+    let ver_ns = monotonic_now_ns() - t_ver0
+
+    if chk_base != chk_ver {
+        return 4
+    }
+
+    println(
+        "METRICS {\"baseline_kernel_ns\":" + fmt_i64(base_ns) +
+        ",\"verified_kernel_ns\":" + fmt_i64(ver_ns) +
+        ",\"frames\":" + fmt_i64(frames) + "}",
+    )
+    println(fmt_i64(chk_ver))
+    return 0
+}

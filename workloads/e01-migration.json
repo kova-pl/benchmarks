@@ -362,7 +362,7 @@
     {
       "adapted": true,
       "destination": "workloads/t1d-err-obs-overhead/err_path/main.kova",
-      "destination_sha256": "739129df9f4b6e51e7d165827f9f9fc5a56da84b8d7ff2a7d747efcf4e2734d8",
+      "destination_sha256": "f7a60f4fd5ec79cf18b29e264dd505cac19a7f4da22c9b9184182a8139f5d751",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b12_err_obs_overhead/err_path/main.keel",
       "source_bytes": 2398,
@@ -416,7 +416,7 @@
     {
       "adapted": true,
       "destination": "workloads/t1d-err-obs-overhead/obs_overhead/server.kova",
-      "destination_sha256": "144756724a4b5542f028f845d44fb3b14d61d77eb36502fcaf479f5fc71963e7",
+      "destination_sha256": "0c7fb7f40075fcdfe23312704e6763cf3292eb5f945eb6f112104f6ba88def96",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b12_err_obs_overhead/obs_overhead/server.keel",
       "source_bytes": 5509,
@@ -461,7 +461,7 @@
     {
       "adapted": true,
       "destination": "workloads/t0c-compiler-lsp/run.py",
-      "destination_sha256": "253b806b69d5c4c22c9382dffd9fdb1ae8629142bb2fc9637c3e056ebba52b45",
+      "destination_sha256": "0e17b6a0f5d1408b80a0a37ec1bfaba98914ca2a91ffed4dd89fa9cec9edb008",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b13_compiler_lsp/run.py",
       "source_bytes": 45269,
@@ -524,7 +524,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-c250k-fanout/kova/server.kova",
-      "destination_sha256": "79d63be41da493ddb423aab96093148826c617bd7aac79a2b3844f69b42a4a70",
+      "destination_sha256": "6d1893330140ad7062d82345ca74cd20237abce400ddcba5b0ec872011a6d64e",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b8_c10k_io/keel/server.keel",
       "source_bytes": 2273,
@@ -533,7 +533,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-c250k-fanout/kova/spawn.kova",
-      "destination_sha256": "c189544dd2341894bd4c2c917c138997a3ce67dac0de71d714fc86b61d517f00",
+      "destination_sha256": "4a36ed8a8981a95fd03e35e6d7c077f93e3011d4a1f534ab0edb8bac5d88cf38",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b8_c10k_io/keel/spawn.keel",
       "source_bytes": 2059,
@@ -596,7 +596,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-http-gateway/api.kova",
-      "destination_sha256": "b9387f4e26567998367f38504cf13fad2d4f365469808e9ef57e317b776cfc65",
+      "destination_sha256": "87d2e0dcd766a86ca351be2309a9cbb87da7120074da33d2a92a38fb801d8b8b",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/b3_http_api/api.keel",
       "source_bytes": 959,
@@ -605,7 +605,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-http-gateway/legacy.kova",
-      "destination_sha256": "574128bbb8b069274cc1b110e979c04a11b6ccb0806d0b02181a18daf77f7367",
+      "destination_sha256": "a7c82f85812e47b7e562257fc61b65f7de43e70df4049d2c957fe710b5210522",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/b3_http_api/legacy.keel",
       "source_bytes": 3398,
@@ -641,7 +641,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-http-gateway/native.kova",
-      "destination_sha256": "9a33aaff50cf888fa5204f7364221da482532da01d49022eef9593107348ca0b",
+      "destination_sha256": "8ed2b29c71ce27346cbb36d000d8ce6c542c44379bfbf4880addb37fbed1c489",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/b3_http_api/native.keel",
       "source_bytes": 1122,
@@ -668,7 +668,7 @@
     {
       "adapted": true,
       "destination": "workloads/t1b-dispatch-err/main.kova",
-      "destination_sha256": "5530d265a7c0eac66d316183d04285c1708b06ad8d61c1f612ffdecc62884e97",
+      "destination_sha256": "ba1f7bc0bd060737c53d479b670ca7b55514b76ca71ab09cead77682de2873b1",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/b5_dispatch_gen/main.keel",
       "source_bytes": 3366,
@@ -713,7 +713,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-http-gateway/order/order.kova",
-      "destination_sha256": "aeacb8e5743658ec45b2671ac1f501ca691734c6105391b0c1ffb58be3205365",
+      "destination_sha256": "8349c497c927b9a6c3939fd3a0676ad8d3baec421d30cba3eddfa960948c189b",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/order/order.keel",
       "source_bytes": 2786,
