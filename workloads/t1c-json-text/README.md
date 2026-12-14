@@ -42,6 +42,32 @@ Individual wrappers (`run_kova.sh`, `run_rust.sh`, `run_go.sh`, `run_zig.sh`,
 `BENCH_T1C_<LANG>_BIN` overrides a specific toolchain, and `KOVA_BIN` selects
 the Kova compiler.
 
+## Kova v0.5.1 Wave 1 `ArenaMgr.reset()` Reuse vs Recreate
+
+`kova/main_v051_reset.kova` targets Kova v0.5.1 Wave 1+ toolchains (`ByteSize`
+arena budgets + `ArenaMgr.reset()`). `run_bench.py` auto-detects the stdlib
+profile from the compiler's sibling `std/mem/mem.kova` (override with
+`--kova-profile v050|v051`) and exposes `--arena-mode reset|recreate`:
+
+- `--arena-mode reset` (default on v0.5.1 Wave 1+): allocates a single 64 MiB
+  `ArenaMgr` once before the round loop and calls `arena.reset()` after each
+  round to rewind the primary chunk in-place without tearing down the arena.
+- `--arena-mode recreate`: allocates and destroys a fresh 64 MiB `ArenaMgr` on
+  every round (matches the v0.5.0-breaking baseline in `kova/main.kova`).
+
+Both modes produce the exact same FNV-1a 64 checksum as `oracle.py`. To compare
+`ArenaMgr.reset()` reuse against per-round recreation on a v0.5.1 Wave 1 build:
+
+```bash
+# Reusable arena via ArenaMgr.reset()
+KOVA_BIN=/path/to/v051/bin/kova python3 workloads/t1c-json-text/run_bench.py \
+  --langs kova --kova-profile v051 --arena-mode reset --records 10000 --rounds 5 --json
+
+# Per-round ArenaMgr.new() + arena.destroy() on the same v0.5.1 binary
+KOVA_BIN=/path/to/v051/bin/kova python3 workloads/t1c-json-text/run_bench.py \
+  --langs kova --kova-profile v051 --arena-mode recreate --records 10000 --rounds 5 --json
+```
+
 ## Oracle
 
 `oracle.py` is the reference implementation:

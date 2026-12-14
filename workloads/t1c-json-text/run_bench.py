@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -82,6 +83,45 @@ def find_kova(explicit: Optional[str]) -> Optional[str]:
     return None
 
 
+def detect_kova_profile(compiler: str) -> tuple[str, bool]:
+    """Return (profile, supports_arena_reset) by inspecting sibling std/mem/mem.kova."""
+    try:
+        mem_kova = Path(compiler).resolve().parent.parent / "std" / "mem" / "mem.kova"
+        if mem_kova.is_file():
+            text = mem_kova.read_text(encoding="utf-8", errors="ignore")
+            is_v051 = "budget: ByteSize" in text
+            has_reset = "pub fn try_reset(self) -> bool" in text or "keel_chunk_mgr_reset" in text
+            return ("v051" if is_v051 else "v050", has_reset)
+    except OSError:
+        pass
+    return ("v050", False)
+
+
+def resolve_kova_source_and_mode(
+    compiler: str,
+    profile_arg: str = "auto",
+    arena_mode_arg: str = "auto",
+) -> tuple[Path, str, str]:
+    """Select Kova source file, resolved profile, and resolved arena mode."""
+    detected_profile, has_reset = detect_kova_profile(compiler)
+    profile = detected_profile if profile_arg == "auto" else profile_arg
+
+    if arena_mode_arg == "auto":
+        arena_mode = "reset" if (profile == "v051" and has_reset) else "recreate"
+    else:
+        arena_mode = arena_mode_arg
+
+    if arena_mode == "reset" and profile != "v051":
+        raise RuntimeError(
+            "ArenaMgr.reset() requires a Kova v0.5.1 Wave 1+ toolchain "
+            "(detected v0.5.0-breaking stdlib without ArenaMgr.reset(); "
+            "pass --arena-mode recreate or use a v0.5.1 Wave 1 compiler)"
+        )
+
+    source = ROOT / "kova" / ("main_v051_reset.kova" if profile == "v051" else "main.kova")
+    return source, profile, arena_mode
+
+
 def executable_cache_dir() -> Path:
     configured = os.environ.get("BENCH_WORK_ROOT")
     candidates: List[Path] = []
@@ -114,16 +154,23 @@ def executable_name(base: str) -> str:
     return f"{base}.exe" if os.name == "nt" else base
 
 
-def compile_kova(compiler: str, cache: Path, tag: str) -> Path:
-    output = cache / executable_name(f"t1c_kova_{tag}")
-    source = ROOT / "kova" / "main.kova"
-    if not needs_rebuild([source, Path(compiler)], output):
+def compile_kova(
+    compiler: str,
+    cache: Path,
+    tag: str,
+    source: Optional[Path] = None,
+    profile: str = "v050",
+) -> Path:
+    src_path = source if source is not None else (ROOT / "kova" / "main.kova")
+    comp_hash = hashlib.sha256(f"{Path(compiler).resolve()}:{src_path.name}".encode("utf-8")).hexdigest()[:8]
+    output = cache / executable_name(f"t1c_kova_{tag}_{profile}_{comp_hash}")
+    if not needs_rebuild([src_path, Path(compiler)], output):
         return output
-    staging = cache / f"t1c_kova_ws_{tag}"
+    staging = cache / f"t1c_kova_ws_{tag}_{profile}_{comp_hash}"
     src_dir = staging / "src"
     src_dir.mkdir(parents=True, exist_ok=True)
     (staging / "mod.kova").unlink(missing_ok=True)
-    shutil.copyfile(source, src_dir / "main.kova")
+    shutil.copyfile(src_path, src_dir / "main.kova")
     command = [compiler, "build", str(src_dir / "main.kova"), "-O3", "-o", str(output)]
     subprocess.run(command, check=True)
     return output
@@ -171,7 +218,13 @@ def compile_zig(zig: str, cache: Path) -> Path:
     return output
 
 
-def target_command(lang: str, cache: Path, binary: Optional[str]) -> Optional[List[str]]:
+def target_command(
+    lang: str,
+    cache: Path,
+    binary: Optional[str],
+    kova_profile: str = "auto",
+    arena_mode: str = "auto",
+) -> Optional[List[str]]:
     if lang == "node":
         node = binary or find_binary(["node"])
         if not node:
@@ -180,7 +233,22 @@ def target_command(lang: str, cache: Path, binary: Optional[str]) -> Optional[Li
     if lang == "kova":
         if not binary:
             return None
-        return [str(compile_kova(binary, cache, os.environ.get("BENCH_TAG", "HEAD")))]
+        source, resolved_profile, resolved_mode = resolve_kova_source_and_mode(
+            binary,
+            profile_arg=kova_profile,
+            arena_mode_arg=arena_mode,
+        )
+        exe = compile_kova(
+            binary,
+            cache,
+            os.environ.get("BENCH_TAG", "HEAD"),
+            source=source,
+            profile=resolved_profile,
+        )
+        cmd = [str(exe)]
+        if resolved_profile == "v051":
+            cmd.extend(["--arena-mode", resolved_mode])
+        return cmd
     if lang == "rust":
         if not binary:
             return None
@@ -337,6 +405,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--json", action="store_true", help="emit one JSON object instead of a table")
     parser.add_argument("--metrics-json", type=Path, help="write aggregate metrics to this path")
     parser.add_argument("--kova-bin", default=None)
+    parser.add_argument(
+        "--kova-profile",
+        choices=("auto", "v050", "v051"),
+        default=_env_path("BENCH_KOVA_PROFILE", "auto"),
+        help="Kova stdlib profile (auto detects ByteSize / ArenaMgr.reset support)",
+    )
+    parser.add_argument(
+        "--arena-mode",
+        choices=("auto", "recreate", "reset"),
+        default=_env_path("BENCH_T1C_ARENA_MODE", "auto"),
+        help="Kova per-round arena lifecycle: reset (v0.5.1 Wave 1+ ArenaMgr.reset) vs recreate",
+    )
     parser.add_argument("--timeout", type=float, default=300.0)
     parser.add_argument("--keep-going", action="store_true", help="continue after a toolchain failure")
     args = parser.parse_args(argv)
@@ -368,7 +448,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 continue
             break
         try:
-            command = target_command(lang, cache, binary)
+            command = target_command(
+                lang,
+                cache,
+                binary,
+                kova_profile=args.kova_profile,
+                arena_mode=args.arena_mode,
+            )
             if command is None:
                 raise RuntimeError("could not build target command")
             metrics = measure(command + ["--records", str(args.records), "--rounds", str(args.rounds)], args.timeout)
