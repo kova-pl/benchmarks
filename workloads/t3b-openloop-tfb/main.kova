@@ -2,25 +2,25 @@ import std.bytes.bytesize.{ByteSize}
 import api.{response, workers, ready}
 import std.http.server.{HttpServer}
 import std.http.wire.{HttpKeepAliveConn}
-import std.mem.{ArenaMgr}
+import std.mem.{RetainPolicy}
+import std.mem.scope_arena.{ScopeArena}
 import std.task.{TaskMgr}
 
 fn exchange(conn: HttpKeepAliveConn) -> bool {
-    let readable = conn.wait_readable() catch { return false }
-    if !readable { return false }
-    let arena = ArenaMgr.create(ByteSize.new(65536))
-    defer arena.destroy()
-    with (mem: arena) {
-        let next = conn.next_request() catch { return false }
-        let request = next ?? { return false }
-        conn.respond(response(request), true) catch { return false }
-    }
+    let next = conn.next_request() catch { return false }
+    let request = next ?? { return false }
+    conn.respond(response(request), true) catch { return false }
     return true
 }
 
 fn serve(conn: HttpKeepAliveConn) -> void {
     defer conn.close()
-    while exchange(conn) {}
+    let mut arena = ScopeArena.with_policy("http", ByteSize.new(4096), ByteSize.new(65536), RetainPolicy.Adaptive) catch { return }
+    defer arena.drop()
+    while conn.wait_readable() catch { return } {
+        // step binds the arena for the exchange and resets it after respond returns.
+        if !arena.step(|| { return exchange(conn) }) { return }
+    }
 }
 
 fn main() -> i64 {
