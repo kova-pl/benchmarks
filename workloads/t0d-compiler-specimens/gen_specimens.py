@@ -1,0 +1,141 @@
+"""Emit one deterministic compiler specimen, preserving unchanged source mtimes."""
+
+import argparse
+from pathlib import Path
+
+from oracle import MOD, MUTATIONS, SCALES, SIZES, size
+
+EXT = dict(kova="kova", rust="rs", go="go", zig="zig", c="c")
+MANIFEST = """Mod {
+    name: "stress",
+    version: "0.1.0",
+    fingerprint: 0x7df5172baefd3536,
+    kova: "0.2.0",
+    paths: ["src"],
+    capabilities: [],
+}
+"""
+
+
+class Project:
+    def __init__(self, lang):
+        self.lang = lang
+        self.files = {}
+        self.headers = [self.pick(
+            'package stress\nimport std.fmt.{fmt_i64}', '',
+            'package main\nimport "fmt"',
+            'extern "c" fn printf(format: [*:0]const u8, ...) c_int;',
+            '#include <stdio.h>')]
+        self.defs = []
+        self.steps = []
+
+    def pick(self, kova, rust, go, zig, c):
+        return (kova, rust, go, zig, c)[list(EXT).index(self.lang)]
+
+    def path(self, name):
+        prefix = "src/" if self.lang == "kova" else ""
+        return prefix + name + "." + EXT[self.lang]
+
+    def fn(self, name, body, public=False, extra=False, param="x"):
+        visibility = self.pick("pub ", "pub ", "", "pub ", "") if public else ""
+        if self.lang == "c" and not public:
+            visibility = "static "
+        args = ", ".join(self.pick(f"{v}: i64", f"{v}: i64", f"{v} int64",
+                                   f"{v}: i64", f"long long {v}")
+                         for v in ([param, "delta"] if extra else [param]))
+        head = self.pick(f"fn {name}({args}) -> i64", f"fn {name}({args}) -> i64",
+                         f"func {name}({args}) int64", f"fn {name}({args}) i64",
+                         f"long long {name}({args})")
+        return f"{visibility}{head} {{\n    {body}\n}}"
+
+    def ret(self, expr):
+        return self.pick(f"return {expr}", expr, f"return {expr}",
+                         f"return {expr};", f"return {expr};")
+
+    def chain(self, names, initial):
+        decl = self.pick("let mut x =", "let mut x =", "x :=", "var x: i64 =", "long long x =")
+        end = self.pick("", ";", "", ";", ";")
+        return "\n    ".join([f"{decl} {initial}{end}"] +
+                             [f"x = {name}(x){end}" for name in names])
+
+    def groups(self, n):
+        width = 50 if n == 200 else 100
+        for start in range(0, n, width):
+            module = f"group{start // width}"
+            name = f"Run{start // width}"
+            header = self.pick(f"package {module}", "", "package main", "", "")
+            lines = [header]
+            names = []
+            for i in range(start, start + width):
+                names.append(f"step{i}")
+                lines.append(self.fn(names[-1], self.ret(f"(x * 131 + {i+1}) % {MOD}")))
+            # Use a separate parameter so the accumulator can be mutable.
+            body = self.chain(names, "seed") + "\n    " + self.ret("x")
+            lines.append(self.fn(name, body, True, param="seed"))
+            path = f"{module}/code" if self.lang == "kova" else module
+            self.files[self.path(path)] = "\n".join(lines) + "\n"
+            self.headers.append(self.pick(f"import stress.{module}.{{{name}}}",
+                                          f"mod {module};", "",
+                                          f'const {module} = @import("{module}.zig");',
+                                          f"long long {name}(long long);"))
+            self.steps.append(self.pick(name, f"{module}::{name}", name, f"{module}.{name}", name))
+
+    def render(self, specimen, scale, mutation):
+        n = size(specimen, scale)
+        sig = mutation == "sig"
+        self.defs.append(self.fn("leaf", self.ret("x + 4" if mutation == "body" else "x + 3")))
+        self.defs.append(self.fn("Entry", self.ret("leaf(x)" + (" + delta" if sig else "")), True, sig))
+        if specimen == "many-funcs":
+            self.groups(n)
+        elif specimen != "empty-hello":
+            raise ValueError(specimen)
+
+        head = self.pick("fn main()", "fn main()", "func main()",
+                         "pub export fn main(argc: c_int, _: [*][*:0]u8) c_int", "int main(int argc, char **argv)")
+        seed = "17"
+        prelude = ""
+        if self.steps:
+            if self.lang == "kova":
+                self.headers.append("import std.os.{args}")
+                prelude = "let argv = args()\n    "
+            if self.lang == "go":
+                self.headers.append('import "os"')
+            seed = self.pick("16 + builtin.to[i64](argv.len())", "16 + std::env::args_os().len() as i64",
+                             "16 + int64(len(os.Args))", "16 + @as(u64, @intCast(argc))", "16 + argc")
+        elif self.lang == "zig":
+            prelude = "_ = argc;\n    "
+        initial = f"Entry({seed}{', 5' if sig else ''})"
+        if self.steps:
+            prelude += self.chain(self.steps, initial) + "\n    "
+            initial = "x"
+        output = self.pick(f"println(fmt_i64({initial}))", f'println!("{{}}", {initial});',
+                           f"fmt.Println({initial})", f'_ = printf("%llu\\n", {initial});\n    return 0;',
+                           f'printf("%lld\\n", {initial});\n    return 0;')
+        main = f"{head} {{\n    {prelude}{output}\n}}"
+        if self.lang == "kova":
+            self.files["mod.kova"] = MANIFEST
+        self.files[self.path("main")] = "\n".join(filter(None, self.headers + self.defs + [main])) + "\n"
+        if self.lang == "zig":
+            return {k: v.replace("i64", "u64") for k, v in self.files.items()}
+        return self.files
+
+
+def generate(root, lang, specimen, scale="default", mutation="none"):
+    files = Project(lang).render(specimen, scale, mutation)
+    for name, source in files.items():
+        path = Path(root) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists() or path.read_text() != source:
+            path.write_text(source)
+    return sum(len(source.splitlines()) for name, source in files.items() if name != "mod.kova")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lang", choices=EXT, required=True)
+    parser.add_argument("--specimen", choices=SIZES, required=True)
+    parser.add_argument("--scale", choices=SCALES, default="default")
+    parser.add_argument("--mutate", choices=MUTATIONS, default="none")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    generate(args.out, args.lang, args.specimen, args.scale, args.mutate)
