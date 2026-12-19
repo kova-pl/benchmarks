@@ -80,6 +80,52 @@ class Project:
                                           f"long long {name}(long long);"))
             self.steps.append(self.pick(name, f"{module}::{name}", name, f"{module}.{name}", name))
 
+    def record(self, name, fields):
+        members = ", ".join(f"{key}: {kind}" for key, kind in fields)
+        go = "; ".join(f"{key} {kind.replace('i64', 'int64')}" for key, kind in fields)
+        c = " ".join(f"{kind.replace('i64', 'long long')} {key};" for key, kind in fields)
+        self.defs.append(self.pick(f"struct {name} {{ {members} }}",
+                                   f"struct {name} {{ {members} }}",
+                                   f"type {name} struct {{ {go} }}",
+                                   f"const {name} = struct {{ {members} }};",
+                                   f"typedef struct {{ {c} }} {name};"))
+
+    def literal(self, name, **fields):
+        prefix = self.pick("", "", "", ".", ".")
+        sep = self.pick(": ", ": ", ": ", " = ", " = ")
+        values = ", ".join(prefix + k + sep + v for k, v in fields.items())
+        return ("(" + name + ")" if self.lang == "c" else name) + "{" + values + "}"
+
+    def bind(self, kind, name, expr):
+        return self.pick(f"let {name} = {expr}", f"let {name} = {expr};",
+                         f"{name} := {expr}", f"const {name} = {expr};",
+                         f"{kind} {name} = {expr};")
+
+    def pipeline(self, i, lines, value):
+        name = f"stage{i}"
+        lines.append(self.ret(f"(x * 131 + {value}) % {MOD}"))
+        self.defs.append(self.fn(name, "\n    ".join(lines)))
+        self.steps.append(name)
+
+    def dtos(self, n):
+        for i in range(n):
+            inner, dto = f"Inner{i}", f"Dto{i}"
+            self.record(inner, [("b", "i64")])
+            self.record(dto, [("a", "i64"), ("child", inner)])
+
+            def make(a, b):
+                return self.literal(dto, a=a, child=self.literal(inner, b=b))
+
+            src = make(f"(x + {i}) % 10", f"(x / 10 + {i}) % 10")
+            # ASCII code points for a=D;b=D with single decimal digits.
+            data = "97, 61, d.a + 48, 59, 98, 61, d.child.b + 48"
+            wire = self.pick(f"let wire = [{data}]", f"let wire = [{data}];",
+                             f"wire := [...]int64{{{data}}}", f"const wire = [_]u64{{{data}}};",
+                             f"long long wire[] = {{{data}}};")
+            decode = make("wire[2] - 48", "wire[6] - 48")
+            self.pipeline(i, [self.bind(dto, "d", src), wire, self.bind(dto, "out", decode)],
+                          "out.a * 10 + out.child.b")
+
     def render(self, specimen, scale, mutation):
         n = size(specimen, scale)
         sig = mutation == "sig"
@@ -87,6 +133,8 @@ class Project:
         self.defs.append(self.fn("Entry", self.ret("leaf(x)" + (" + delta" if sig else "")), True, sig))
         if specimen == "many-funcs":
             self.groups(n)
+        elif specimen == "serde-dtos":
+            self.dtos(n)
         elif specimen != "empty-hello":
             raise ValueError(specimen)
 
