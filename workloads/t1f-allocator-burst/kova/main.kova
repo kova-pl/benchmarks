@@ -29,9 +29,7 @@ fn read_node(h: u64, data: []u8) -> u64 {
 fn node(src: []u8, i: i64) -> Bytes {
     let len = 64 + i * 48271 % 4033
     let offset = i % 256
-    let mut buf = Bytes.with_capacity(len)
-    buf.append(src[offset..offset + len]) catch _ { exit(1) }
-    return move buf
+    return Bytes.from_slice(src[offset..offset + len])
 }
 
 fn burst(src: []u8, n: i64, policy: RetainPolicy) -> u64 {
