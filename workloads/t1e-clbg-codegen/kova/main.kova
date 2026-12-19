@@ -203,23 +203,22 @@ fn fold(h: u64, value: u64) -> u64 {
     return (h ^ value).wrapping_mul(1099511628211)
 }
 
-fn word(data: Vec[u8], i: i64) -> u64 {
-    return (data.index_get(i) as u64) | ((data.index_get(i+1) as u64) << 8) |
-        ((data.index_get(i+2) as u64) << 16) | ((data.index_get(i+3) as u64) << 24)
+fn word(data: []u8, i: i64) -> u64 {
+    return (data[i] as u64) | ((data[i+1] as u64) << 8) |
+        ((data[i+2] as u64) << 16) | ((data[i+3] as u64) << 24)
 }
 
-fn extension(mut dst: Vec[u8], mut n: i64) -> Vec[u8] {
-    if n < 15 { return move dst }
+fn extension(mut dst: Vec[u8], mut n: i64) -> void {
+    if n < 15 { return }
     n -= 15
     while n >= 255 {
         dst.push(255)
         n -= 255
     }
     dst.push(n as u8)
-    return move dst
 }
 
-fn compress(data: Vec[u8], size_hint: i64) -> Vec[u8] {
+fn compress(data: []u8, size_hint: i64) -> Vec[u8] {
     let mut dst = Vec[u8].with_capacity(size_hint)
     let mut table: [65536]i64 = [-65536; 65536]
     let mut i: i64 = 0
@@ -238,7 +237,7 @@ fn compress(data: Vec[u8], size_hint: i64) -> Vec[u8] {
                 continue
             }
             distance = i - prev
-            while i+m < size-5 && data.index_get(i+m) == data.index_get(prev+m) {
+            while i+m < size-5 && data[i+m] == data[prev+m] {
                 m += 1
             }
         } else {
@@ -250,58 +249,48 @@ fn compress(data: Vec[u8], size_hint: i64) -> Vec[u8] {
         if hi > 15 { hi = 15 }
         if lo > 15 { lo = 15 }
         dst.push((hi*16 + lo) as u8)
-        dst = extension(move dst, literals)
-        while anchor < i {
-            dst.push(data.index_get(anchor))
-            anchor += 1
-        }
+        extension(mut dst, literals)
+        dst.extend_from_slice(data[anchor..i])
         if i == size { break }
         dst.push((distance & 255) as u8)
         dst.push((distance >> 8) as u8)
-        dst = extension(move dst, m-4)
+        extension(mut dst, m-4)
         i += m
         anchor = i
     }
     return move dst
 }
 
-fn decompress(src: Vec[u8], size_hint: i64) -> Vec[u8] {
+fn decompress(src: []u8, size_hint: i64) -> Vec[u8] {
     let mut dst = Vec[u8].with_capacity(size_hint)
     let mut i: i64 = 0
     while i < src.len() {
-        let token = src.index_get(i) as i64
+        let token = src[i] as i64
         i += 1
         let mut phase: i64 = 0
         let mut n = token >> 4
         let mut offset: i64 = 0
         while phase < 2 {
             if phase == 1 {
-                offset = (src.index_get(i) as i64) + 256 * (src.index_get(i+1) as i64)
+                offset = (src[i] as i64) + 256 * (src[i+1] as i64)
                 i += 2
                 n = token & 15
             }
             if n == 15 {
                 while true {
-                    let b = src.index_get(i) as i64
+                    let b = src[i] as i64
                     i += 1
                     n += b
                     if b != 255 { break }
                 }
             }
             if phase == 0 {
-                while n > 0 {
-                    dst.push(src.index_get(i))
-                    i += 1
-                    n -= 1
-                }
+                dst.extend_from_slice(src[i..i + n])
+                i += n
                 if i == src.len() { return move dst }
             } else {
                 n += 4
-                while n > 0 {
-                    let b = dst.index_get(dst.len() - offset)
-                    dst.push(b)
-                    n -= 1
-                }
+                dst.extend_from_within(dst.len() - offset, n)
             }
             phase += 1
         }
@@ -320,21 +309,19 @@ fn block(size: i64) -> u64 {
             data.push(((i >> (8*j)) & 255) as u8)
             j += 1
         }
-        j = 0
-        while j < 60 {
-            data.push(bytes[j])
-            j += 1
-        }
+        data.extend_from_slice(bytes[0..60])
         i += 1
     }
-    let packed = compress(data, size)
-    let decoded = decompress(packed, size)
-    assert(decoded.len() == size)
+    let input = data.as_slice()
+    let packed = compress(input, size)
+    let decoded = decompress(packed.as_slice(), size)
+    let output = decoded.as_slice()
+    assert(output.len() == size)
     let mut h = OFFSET
     i = 0
     while i < size {
-        let b = decoded.index_get(i)
-        assert(b == data.index_get(i))
+        let b = output[i]
+        assert(b == input[i])
         h = fold(h, b as u64)
         i += 1
     }
