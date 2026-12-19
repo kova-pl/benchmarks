@@ -4,6 +4,7 @@
 #include "meter.h"
 #include <inttypes.h>
 #include <stdio.h>
+#include <sys/socket.h>
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
@@ -50,6 +51,14 @@ static int64_t current_rss(void) {
 
 void bench_phase(int64_t index) {
     rss[index] = current_rss();
+    // Only pause at a phase boundary if the native RSS query failed.
+    if (rss[index] <= 0 && getenv("T1F_RSS_FD")) {
+        int fd = atoi(getenv("T1F_RSS_FD"));
+        int64_t value;
+        if (send(fd, "?", 1, 0) == 1 &&
+            recv(fd, &value, sizeof(value), MSG_WAITALL) == sizeof(value))
+            rss[index] = value;
+    }
     fprintf(stderr, "PHASE %s %" PRId64 "\n", phases[index], rss[index]);
 }
 
