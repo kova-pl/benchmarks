@@ -4,6 +4,7 @@ import std.bytes.{Bytes}
 import std.json.{JsonBuilder}
 import std.fmt.{fmt_i64}
 import std.http.types.{HttpRequest, HttpResponse, HttpStatus}
+import std.os.{cpu_count}
 
 extern "c" fn fflush(stream: i64) -> i32
 extern "c" fn getenv(name: String) -> String
@@ -87,9 +88,13 @@ pub fn response(req: HttpRequest) -> HttpResponse {
 @io
 pub fn workers() -> i64 {
     let value = unsafe { getenv("BENCH_HTTP_WORKERS") }
-    if value == "" { return 64 }
-    let count = unsafe { atoi(value) }
-    return if count > 0 { count as i64 } else { 64 }
+    if value != "" {
+        let count = unsafe { atoi(value) }
+        if count > 0 { return count as i64 }
+    }
+    let cpus = cpu_count()
+    if cpus < 1 { return 1 }
+    return if cpus > 16 { 16 } else { cpus }
 }
 
 @io
