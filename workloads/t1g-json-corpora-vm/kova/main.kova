@@ -7,8 +7,7 @@ import std.fmt.{fmt_u64, fmt_i64}
 import std.task.{monotonic_now_ns}
 import std.text.{byte_at, byte_len}
 import std.collections.{Vec}
-import std.mem.scope_arena.{ScopeArena, ScopeRef}
-import std.bytes.bytesize.{ByteSize}
+import std.mem.scope_arena.{ScopeArena}
 
 const OFFSET: u64 = 14695981039346656037
 
@@ -122,9 +121,71 @@ fn json_phase(name: String, path: String) -> bool {
     return true
 }
 
+// Postorder indices keep child links independent of the arena's chunk layout.
+struct Node { op: i64, a: i64, b: i64, c: i64 }
+
+struct Batch {
+    nodes: Vec[Node],
+    pos: i64,
+}
+
+impl Batch {
+    fn parse(mut self, input: String) -> i64 {
+        let op = byte_at(input, self.pos)
+        self.pos += 1
+        let mut a = 0
+        let mut b = 0
+        let mut c = 0
+        if op != 120 && (op < 48 || op > 57) {
+            a = self.parse(input)
+            b = self.parse(input)
+            if op == 63 { c = self.parse(input) }
+        }
+        let node = Node { op: op, a: a, b: b, c: c }
+        self.nodes.push(node)
+        return self.nodes.len() - 1
+    }
+
+    fn eval(mut self, index: i64, x: i64) -> i64 {
+        let nodes = self.nodes.as_slice()
+        let n = nodes[index]
+        if n.op == 120 { return x }
+        if n.op >= 48 && n.op <= 57 { return n.op - 48 }
+        let a = self.eval(n.a, x)
+        if n.op == 76 { return self.eval(n.b, a) }
+        if n.op == 63 {
+            if a != 0 { return self.eval(n.b, x) }
+            return self.eval(n.c, x)
+        }
+        let b = self.eval(n.b, x)
+        if n.op == 43 { return a + b }
+        if n.op == 45 { return a - b }
+        if n.op == 42 { return a * b }
+        if a < b { return 1 }
+        return 0
+    }
+}
+
+fn ast(input: String) -> u64 {
+    let size = byte_len(input)
+    let mut batch = Batch { nodes: Vec[Node].with_capacity(size), pos: 0 }
+    let mut h = OFFSET
+    while batch.pos < size {
+        let root = batch.parse(input)
+        h = fold(h, batch.eval(root, 0))
+        batch.pos += 1
+    }
+    return h
+}
+
 fn main() -> i64 {
     if !json_phase("canada", "canada_like.json") { return 1 }
     if !json_phase("twitter", "twitter_like.json") { return 2 }
     if !json_phase("citm_catalog", "citm_like.json") { return 3 }
+    let input = read_to_string("expressions.txt") catch { return 4 }
+    let start = monotonic_now_ns()
+    let h = ScopeArena.scoped[u64](16777216, || ast(input))
+    let ns = monotonic_now_ns() - start
+    println("ast-eval " + fmt_u64(h) + " " + fmt_i64(ns))
     return 0
 }
