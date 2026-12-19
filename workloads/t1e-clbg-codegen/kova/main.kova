@@ -1,0 +1,383 @@
+package main
+import std.mem.scope_arena.{ScopeArena, ScopeRef, ArenaErr}
+import std.math.{FloatMath}
+import std.fmt.{fmt_i64, fmt_u64}
+import std.collections.{Vec}
+import std.process.{current_args}
+import std.task.{monotonic_now_ns}
+
+struct Node {
+    left: Option[ScopeRef[Node]],
+    right: Option[ScopeRef[Node]],
+}
+
+fn tree(mut arena: ScopeArena, depth: i64) -> Result[ScopeRef[Node], ArenaErr] {
+    let mut node = Node { left: None, right: None }
+    if depth > 0 {
+        node.left = Some(tree(arena, depth - 1)?)
+        node.right = Some(tree(arena, depth - 1)?)
+    }
+    return arena.alloc_pod[Node](node)
+}
+
+fn check_tree(arena: ScopeArena, root: ScopeRef[Node]) -> i64 {
+    let node = arena.get[Node](root) catch _ { return -1 }
+    if let Some(left) = node.left {
+        return 1 + check_tree(arena, left) + check_tree(arena, node.right ?? { return -1 })
+    }
+    return 1
+}
+
+fn trees(depth: i64) -> Result[i64, ArenaErr] {
+    let mut batch = ScopeArena.named(134217728, "batch")?
+    defer batch.drop()
+    let stretch = tree(batch, depth + 1)?
+    let mut total = check_tree(batch, stretch)
+    batch.reset()
+    let mut live = ScopeArena.named(33554432, "live")?
+    defer live.drop()
+    let root = tree(live, depth)?
+    let mut d: i64 = 4
+    while d <= depth {
+        let mut count: i64 = 1 << (depth - d + 4)
+        while count > 0 {
+            let item = tree(batch, d)?
+            total += check_tree(batch, item)
+            count -= 1
+        }
+        batch.reset()
+        d += 2
+    }
+    return Ok(total + check_tree(live, root))
+}
+
+fn fannkuch(n: i64) -> [2]i64 {
+    let mut perm: [11]i64 = [0,1,2,3,4,5,6,7,8,9,10]
+    let mut count: [11]i64 = [0; 11]
+    let mut sum: i64 = 0
+    let mut best: i64 = 0
+    let mut sign: i64 = 1
+    while true {
+        let mut p = perm
+        let mut flips: i64 = 0
+        while p[0] != 0 {
+            let mut j = p[0]
+            let mut i: i64 = 0
+            while i < j {
+                let tmp = p[i]
+                p[i] = p[j]
+                p[j] = tmp
+                i += 1
+                j -= 1
+            }
+            flips += 1
+        }
+        sum += flips * sign
+        sign = -sign
+        if flips > best { best = flips }
+        let mut k: i64 = 1
+        while k < n {
+            let first = perm[0]
+            let mut i: i64 = 0
+            while i < k {
+                perm[i] = perm[i + 1]
+                i += 1
+            }
+            perm[k] = first
+            count[k] += 1
+            if count[k] <= k { break }
+            count[k] = 0
+            k += 1
+        }
+        if k == n { break }
+    }
+    return [sum, best]
+}
+
+fn nbody(steps: i64) -> i64 {
+    // Each row contains position, velocity (AU/year), and solar-scaled mass.
+    let mut p: [35]f64 = [
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 39.47841760435743,
+        4.841431442464721, -1.1603200440274284, -0.10362204447112311, 0.606326392995832, 2.81198684491626, -0.02521836165988763, 0.03769367487038949,
+        8.34336671824458, 4.124798564124305, -0.4035234171143214, -1.0107743461787924, 1.8256623712304119, 0.008415761376584154, 0.011286326131968767,
+        12.894369562139131, -15.111151401698631, -0.22330757889265573, 1.0827910064415354, 0.8687130181696082, -0.010832637401363636, 0.0017237240570597112,
+        15.379697114850917, -25.919314609987964, 0.17925877295037118, 0.979090732243898, 0.5946989986476762, -0.034755955504078104, 0.0020336868699246304,
+    ]
+    let mut k: i64 = 3
+    while k < 6 {
+        let mut momentum: f64 = 0.0
+        let mut i: i64 = 7
+        while i < 35 {
+            momentum += p[i+k] * p[i+6]
+            i += 7
+        }
+        p[k] = -momentum / p[6]
+        k += 1
+    }
+    let mut step: i64 = 0
+    let mut energy: f64 = 0.0
+    while step <= steps {
+        let mut i: i64 = 0
+        while i < 35 {
+            let mut j = i + 7
+            while j < 35 {
+                let x = p[i] - p[j]
+                let y = p[i+1] - p[j+1]
+                let z = p[i+2] - p[j+2]
+                let r2 = x*x + y*y + z*z
+                if step == steps {
+                    energy -= p[i+6] * p[j+6] / r2.sqrt()
+                } else {
+                    let mag = 0.01 / (r2 * r2.sqrt())
+                    k = 0
+                    while k < 3 {
+                        let delta = p[i+k] - p[j+k]
+                        p[i+k+3] -= delta * p[j+6] * mag
+                        p[j+k+3] += delta * p[i+6] * mag
+                        k += 1
+                    }
+                }
+                j += 7
+            }
+            k = 0
+            while k < 3 {
+                let v = p[i+k+3]
+                if step == steps {
+                    energy += 0.5 * p[i+6] * v * v
+                } else {
+                    p[i+k] += 0.01 * v
+                }
+                k += 1
+            }
+            i += 7
+        }
+        step += 1
+    }
+    return (energy * 1000000000.0) as i64
+}
+
+fn multiply(src: [2000]f64, n: i64, transpose: bool) -> [2000]f64 {
+    let mut dst: [2000]f64 = [0.0; 2000]
+    let mut i: i64 = 0
+    while i < n {
+        let mut sum: f64 = 0.0
+        let mut j: i64 = 0
+        while j < n {
+            let s = i + j
+            let mut row = i
+            if transpose { row = j }
+            sum += src[j] / ((s*(s+1)/2 + row + 1) as f64)
+            j += 1
+        }
+        dst[i] = sum
+        i += 1
+    }
+    return dst
+}
+
+fn spectral(n: i64) -> i64 {
+    let mut u: [2000]f64 = [1.0; 2000]
+    let mut v: [2000]f64 = [0.0; 2000]
+    let mut tmp: [2000]f64 = [0.0; 2000]
+    let mut i: i64 = 0
+    while i < 10 {
+        tmp = multiply(u, n, false)
+        v = multiply(tmp, n, true)
+        tmp = multiply(v, n, false)
+        u = multiply(tmp, n, true)
+        i += 1
+    }
+    let mut uv: f64 = 0.0
+    let mut vv: f64 = 0.0
+    i = 0
+    while i < n {
+        uv += u[i]*v[i]
+        vv += v[i]*v[i]
+        i += 1
+    }
+    return ((uv/vv).sqrt() * 1000000000.0) as i64
+}
+
+const OFFSET: u64 = 14695981039346656037
+fn fold(h: u64, value: u64) -> u64 {
+    return (h ^ value).wrapping_mul(1099511628211)
+}
+
+fn word(data: Vec[u8], i: i64) -> u64 {
+    return (data.index_get(i) as u64) | ((data.index_get(i+1) as u64) << 8) |
+        ((data.index_get(i+2) as u64) << 16) | ((data.index_get(i+3) as u64) << 24)
+}
+
+fn extension(mut dst: Vec[u8], mut n: i64) -> Vec[u8] {
+    if n < 15 { return move dst }
+    n -= 15
+    while n >= 255 {
+        dst.push(255)
+        n -= 255
+    }
+    dst.push(n as u8)
+    return move dst
+}
+
+fn compress(data: Vec[u8], size_hint: i64) -> Vec[u8] {
+    let mut dst = Vec[u8].with_capacity(size_hint)
+    let mut table: [65536]i64 = [-65536; 65536]
+    let mut i: i64 = 0
+    let mut anchor: i64 = 0
+    let size = data.len()
+    while true {
+        let mut m: i64 = 4
+        let mut distance: i64 = 0
+        if i + 12 <= size {
+            let w = word(data, i)
+            let key = (((w * 2654435761) >> 16) & 65535) as i64
+            let prev = table[key]
+            table[key] = i
+            if i - prev > 65535 || word(data, prev) != w {
+                i += 1
+                continue
+            }
+            distance = i - prev
+            while i+m < size-5 && data.index_get(i+m) == data.index_get(prev+m) {
+                m += 1
+            }
+        } else {
+            i = size
+        }
+        let literals = i - anchor
+        let mut hi = literals
+        let mut lo = m - 4
+        if hi > 15 { hi = 15 }
+        if lo > 15 { lo = 15 }
+        dst.push((hi*16 + lo) as u8)
+        dst = extension(move dst, literals)
+        while anchor < i {
+            dst.push(data.index_get(anchor))
+            anchor += 1
+        }
+        if i == size { break }
+        dst.push((distance & 255) as u8)
+        dst.push((distance >> 8) as u8)
+        dst = extension(move dst, m-4)
+        i += m
+        anchor = i
+    }
+    return move dst
+}
+
+fn decompress(src: Vec[u8], size_hint: i64) -> Vec[u8] {
+    let mut dst = Vec[u8].with_capacity(size_hint)
+    let mut i: i64 = 0
+    while i < src.len() {
+        let token = src.index_get(i) as i64
+        i += 1
+        let mut phase: i64 = 0
+        let mut n = token >> 4
+        let mut offset: i64 = 0
+        while phase < 2 {
+            if phase == 1 {
+                offset = (src.index_get(i) as i64) + 256 * (src.index_get(i+1) as i64)
+                i += 2
+                n = token & 15
+            }
+            if n == 15 {
+                while true {
+                    let b = src.index_get(i) as i64
+                    i += 1
+                    n += b
+                    if b != 255 { break }
+                }
+            }
+            if phase == 0 {
+                while n > 0 {
+                    dst.push(src.index_get(i))
+                    i += 1
+                    n -= 1
+                }
+                if i == src.len() { return move dst }
+            } else {
+                n += 4
+                while n > 0 {
+                    let b = dst.index_get(dst.len() - offset)
+                    dst.push(b)
+                    n -= 1
+                }
+            }
+            phase += 1
+        }
+    }
+    return move dst
+}
+
+fn block(size: i64) -> u64 {
+    let text = "The swift fox crosses the river. {\"type\":\"event\",\"ok\":true}\n"
+    let bytes = text.as_bytes()
+    let mut data = Vec[u8].with_capacity(size)
+    let mut i: i64 = 0
+    while i < size / 64 {
+        let mut j: i64 = 0
+        while j < 4 {
+            data.push(((i >> (8*j)) & 255) as u8)
+            j += 1
+        }
+        j = 0
+        while j < 60 {
+            data.push(bytes[j])
+            j += 1
+        }
+        i += 1
+    }
+    let packed = compress(data, size)
+    let decoded = decompress(packed, size)
+    assert(decoded.len() == size)
+    let mut h = OFFSET
+    i = 0
+    while i < size {
+        let b = decoded.index_get(i)
+        assert(b == data.index_get(i))
+        h = fold(h, b as u64)
+        i += 1
+    }
+    return fold(fold(OFFSET, packed.len() as u64), h)
+}
+
+pub fn main() -> i64 {
+    let args = current_args()
+    let mut depth: i64 = 16
+    let mut n: i64 = 11
+    let mut steps: i64 = 5000000
+    let mut dim: i64 = 2000
+    let mut size: i64 = 4194304
+    if args.len() != 1 {
+        if args.len() != 3 || args.index_get(1) != "--scale" { return 2 }
+        if args.index_get(2) == "small" {
+            depth = 12
+            n = 9
+            steps = 100000
+            dim = 250
+            size = 262144
+        } else if args.index_get(2) != "default" { return 2 }
+    }
+    let a = monotonic_now_ns()
+    let t = trees(depth) catch _ { return 3 }
+    let b = monotonic_now_ns()
+    let f = fannkuch(n)
+    let c = monotonic_now_ns()
+    let e = nbody(steps)
+    let d = monotonic_now_ns()
+    let s = spectral(dim)
+    let g = monotonic_now_ns()
+    let lz = block(size)
+    let end = monotonic_now_ns()
+    let h = fold(fold(fold(OFFSET, t as u64), f[0] as u64), f[1] as u64)
+    let checksum = fold(fold(fold(h, e as u64), s as u64), lz)
+    println("METRICS {\"wall_ns\":" + fmt_i64(end-a) +
+        ",\"binary_trees_ns\":" + fmt_i64(b-a) + ",\"fannkuch_ns\":" + fmt_i64(c-b) +
+        ",\"nbody_ns\":" + fmt_i64(d-c) + ",\"spectral_ns\":" + fmt_i64(g-d) +
+        ",\"lz4_ns\":" + fmt_i64(end-g) + ",\"lz4_mib_s\":" + fmt_i64(size*1000000000/(end-g)/1048576) +
+        ",\"binary_trees\":" + fmt_i64(t) + ",\"fannkuch\":" + fmt_i64(f[0]) +
+        ",\"max_flips\":" + fmt_i64(f[1]) + ",\"nbody\":" + fmt_i64(e) +
+        ",\"spectral\":" + fmt_i64(s) + ",\"lz4\":" + fmt_u64(lz) + "}")
+    println(fmt_u64(checksum))
+    return 0
+}
