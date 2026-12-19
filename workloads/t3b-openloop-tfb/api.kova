@@ -44,20 +44,33 @@ fn fortunes() -> HttpResponse {
         }
         ids[j] = id
     }
-    let mut out = Bytes.new()
+    let mut out = Bytes.with_capacity(2048)
     out.append_str("<!DOCTYPE html><html><head><title>Fortunes</title></head><body><table><tr><th>id</th><th>message</th></tr>") catch { return HttpResponse.internal_error("oom") }
     for i in 0..13 {
         let id = ids[i]
         let msg = message(id)
-        out.append_str("<tr><td>" + fmt_i64(id) + "</td><td>") catch { return HttpResponse.internal_error("oom") }
+        out.append_str("<tr><td>") catch { return HttpResponse.internal_error("oom") }
+        out.append_str(fmt_i64(id)) catch { return HttpResponse.internal_error("oom") }
+        out.append_str("</td><td>") catch { return HttpResponse.internal_error("oom") }
+        let mut start = 0
         for k in 0..msg.len() {
             let b = msg[k]
-            let entity = if b == 38 { "&amp;" } else if b == 60 { "&lt;" } else if b == 62 { "&gt;" } else if b == 34 { "&quot;" } else if b == 39 { "&#x27;" } else { "" }
-            if entity == "" {
-                out.push_byte(b) catch { return HttpResponse.internal_error("oom") }
-            } else {
-                out.append_str(entity) catch { return HttpResponse.internal_error("oom") }
+            let entity = if b == 38 { "&amp;" }
+                else if b == 60 { "&lt;" }
+                else if b == 62 { "&gt;" }
+                else if b == 34 { "&quot;" }
+                else if b == 39 { "&#x27;" }
+                else { continue }
+            if start < k {
+                out.append_str(msg[start..k]) catch { return HttpResponse.internal_error("oom") }
             }
+            out.append_str(entity) catch { return HttpResponse.internal_error("oom") }
+            start = k + 1
+        }
+        if start == 0 {
+            out.append_str(msg) catch { return HttpResponse.internal_error("oom") }
+        } else if start < msg.len() {
+            out.append_str(msg[start..msg.len()]) catch { return HttpResponse.internal_error("oom") }
         }
         out.append_str("</td></tr>") catch { return HttpResponse.internal_error("oom") }
     }
