@@ -104,6 +104,9 @@ class Project:
     def pipeline(self, i, lines, value):
         name = f"stage{i}"
         lines.append(self.ret(f"(x * 131 + {value}) % {MOD}"))
+        # Bound Go SSA expansion across the dependent modulo operations.
+        if self.lang == "go":
+            self.defs.append("//go:noinline")
         self.defs.append(self.fn(name, "\n    ".join(lines)))
         self.steps.append(name)
 
