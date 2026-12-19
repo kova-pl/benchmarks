@@ -113,10 +113,15 @@ class Project:
         self.steps.append(name)
 
     def dtos(self, n):
+        if self.lang == "kova":
+            self.defs.append("struct Dto[T] { a: i64, child: T }")
         for i in range(n):
             inner, dto = f"Inner{i}", f"Dto{i}"
             self.record(inner, [("b", "i64")])
-            self.record(dto, [("a", "i64"), ("child", inner)])
+            if self.lang == "kova":
+                dto = f"Dto[{inner}]"
+            else:
+                self.record(dto, [("a", "i64"), ("child", inner)])
 
             def make(a, b):
                 return self.literal(dto, a=a, child=self.literal(inner, b=b))
