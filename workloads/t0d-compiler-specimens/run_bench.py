@@ -48,7 +48,8 @@ def commands(lang, compiler, root, check):
     elif lang == "go":
         env["GOCACHE"] = str(root / "cache")
         args = ["build", "-o", os.devnull if check else "app"]
-        args += sorted(p.name for p in root.glob("*.go"))
+        env["GOWORK"] = "off"
+        args += ["."] if (root / "go.mod").exists() else ["main.go"]
     elif lang == "zig":
         env["ZIG_GLOBAL_CACHE_DIR"] = str(root / "cache")
         if check:

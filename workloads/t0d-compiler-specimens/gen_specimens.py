@@ -59,11 +59,13 @@ class Project:
                              [f"x = {name}(x){end}" for name in names])
 
     def groups(self, n):
+        if self.lang == "go":
+            self.files["go.mod"] = "module stress.local/bench\n\ngo 1.18\n"
         width = 50 if n == 200 else 100
         for start in range(0, n, width):
             module = f"group{start // width}"
             name = f"Run{start // width}"
-            header = self.pick(f"package {module}", "", "package main", "", "")
+            header = self.pick(f"package {module}", "", f"package {module}", "", "")
             lines = [header]
             names = []
             for i in range(start, start + width):
@@ -72,13 +74,13 @@ class Project:
             # Use a separate parameter so the accumulator can be mutable.
             body = self.chain(names, "seed") + "\n    " + self.ret("x")
             lines.append(self.fn(name, body, True, param="seed"))
-            path = f"{module}/code" if self.lang == "kova" else module
+            path = f"{module}/code" if self.lang in ("kova", "go") else module
             self.files[self.path(path)] = "\n".join(lines) + "\n"
             self.headers.append(self.pick(f"import stress.{module}.{{{name}}}",
-                                          f"mod {module};", "",
+                                          f"mod {module};", f'import "stress.local/bench/{module}"',
                                           f'const {module} = @import("{module}.zig");',
                                           f"long long {name}(long long);"))
-            self.steps.append(self.pick(name, f"{module}::{name}", name, f"{module}.{name}", name))
+            self.steps.append(self.pick(name, f"{module}::{name}", f"{module}.{name}", f"{module}.{name}", name))
 
     def record(self, name, fields):
         members = ", ".join(f"{key}: {kind}" for key, kind in fields)
@@ -228,7 +230,7 @@ def generate(root, lang, specimen, scale="default", mutation="none"):
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists() or path.read_text() != source:
             path.write_text(source)
-    return sum(len(source.splitlines()) for name, source in files.items() if name != "mod.kova")
+    return sum(len(source.splitlines()) for name, source in files.items() if name not in ("mod.kova", "go.mod"))
 
 
 if __name__ == "__main__":
