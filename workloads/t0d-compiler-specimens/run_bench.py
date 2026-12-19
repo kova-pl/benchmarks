@@ -129,6 +129,46 @@ def selection(values, allowed):
     return list(dict.fromkeys(items))
 
 
+def write(path, content):
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content + "\n")
+
+
+def markdown(rows):
+    lines = ["| round | scale | specimen | scenario | lang | LOC | ms | LOC/s | MiB | MiB/100k LOC | text B | bss B | checksum |",
+             "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in rows:
+        fields = [r[k] for k in ("round", "scale", "specimen", "scenario", "lang", "loc")]
+        fields += [f"{r[k]:.2f}" for k in ("wall_ms", "loc_per_sec", "rss_mib", "rss_mib_per_100k_loc")]
+        fields += [r[k] for k in ("text_bytes", "bss_bytes", "checksum")]
+        lines.append("| " + " | ".join("-" if v is None else str(v) for v in fields) + " |")
+    return "\n".join(lines)
+
+
+def benchstat(rows):
+    lines = []
+    for r in rows:
+        name = "BenchmarkCompiler/{scale}/{specimen}/{scenario}/{lang}".format(**r)
+        stats = "{wall_ns} ns/op {loc_per_sec:.3f} LOC/s {max_rss_kib} KiB".format(**r)
+        if r["checksum"] is not None:
+            stats += " {text_bytes} text-B {bss_bytes} bss-B".format(**r)
+        lines.append(f"{name} 1 {stats}")
+    return "\n".join(lines)
+
+
+def aggregate(rows):
+    combined = 0
+    for r in rows:
+        if r["checksum"] is not None:
+            combined = (combined * 131 + int(r["checksum"])) % (1 << 64)
+    ns = sum(r["wall_ns"] for r in rows)
+    return dict(wall_ns=ns, proc_wall_ns=ns, max_rss_kib=max(r["max_rss_kib"] for r in rows),
+                text_bytes=sum(r["text_bytes"] or 0 for r in rows),
+                bss_bytes=sum(r["bss_bytes"] or 0 for r in rows),
+                checksum=str(combined))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--langs", type=lambda s: selection(s, EXT))
@@ -136,6 +176,9 @@ def main():
     parser.add_argument("--scenarios", type=lambda s: selection(s, SCENARIOS), default=list(SCENARIOS))
     parser.add_argument("--scale", choices=SCALES, default="default")
     parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--out-json", type=Path)
+    parser.add_argument("--out-md", type=Path)
+    parser.add_argument("--benchstat-out", type=Path)
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("--rounds must be positive")
@@ -152,7 +195,16 @@ def main():
                 for lang, compiler in compilers.items():
                     row = sample(lang, compiler, specimen, args.scale, scenario)
                     rows.append(dict(round=number, **row))
-    print(json.dumps(rows, indent=2))
+    report = markdown(rows)
+    metrics = aggregate(rows)
+    write(args.out_json, json.dumps(dict(rows=rows, **metrics), indent=2))
+    write(args.out_md, report)
+    write(args.benchstat_out, benchstat(rows))
+    standard = os.environ.get("KOVA_BENCH_METRICS_JSON")
+    if standard:
+        write(Path(standard), json.dumps(metrics))
+    print(report)
+    print(metrics["checksum"])
 
 
 if __name__ == "__main__":
