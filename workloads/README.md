@@ -114,6 +114,39 @@ The last line printed to `stdout` is recorded as the deterministic output checks
 - Set `KOVA_ROOT` (or `KEEL_ROOT`) so `HEAD:std` is extracted from the matching
   core checkout.
 
+### 10. `t0d-compiler-specimens` (Compiler Throughput & Incremental Builds)
+
+The [rustc-perf-style suite](./t0d-compiler-specimens/README.md) runs 5 specimens
+× 4 scenarios across Kova, Rust, Go, Zig, and C. Each specimen measures a cold
+release build, a cold check, and incremental rebuilds after a private function
+body edit and a public signature change.
+
+### 11. `t1e-clbg-codegen` (Code Generation & Compression)
+
+The [code generation suite](./t1e-clbg-codegen/README.md) times four Computer
+Language Benchmarks Game (CLBG) kernels (`binary-trees`, `fannkuch-redux`,
+`n-body`, and `spectral-norm`) plus `lz4-block` compression.
+
+### 12. `t1f-allocator-burst` (Allocator Stress & RSS Decay)
+
+The [allocator suite](./t1f-allocator-burst/README.md) adapts `mimalloc-bench`
+patterns to measure allocation churn and memory retention after bursts.
+It exercises Kova’s `ScopeArena(RetainPolicy.Adaptive)` across four traces
+(`burst-rss-decay`, `larson-churn`, `rptest-mixed`, and `xmalloc-handoff`).
+
+### 13. `t1g-json-corpora-vm` (JSON Throughput & AST Evaluation)
+
+The [JSON and VM suite](./t1g-json-corpora-vm/README.md) measures throughput
+on generated JSON modeled on the `nativejson` corpora `canada`, `twitter`, and
+`citm_catalog`. The `ast-eval` workload evaluates arena-allocated syntax trees.
+
+### 14. `t3b-openloop-tfb` (Open-Loop HTTP Tail Latency)
+
+The [HTTP suite](./t3b-openloop-tfb/README.md) drives the TechEmpower-style
+`/plaintext`, `/json`, and `/fortunes` endpoints at a fixed rate. Its open-loop
+driver records latency in HdrHistogram from each request’s scheduled start
+to avoid coordinated omission during stalls.
+
 ## Migrated historical suites
 
 `workloads/_archive/core-cross-lang/` preserves the original B1-B6 harness,
