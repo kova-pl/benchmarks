@@ -43,3 +43,38 @@ Run `./scripts/benchctl report --input-dir <shards_dir> --output-dir <out_dir> -
 - **`t0c-compiler-lsp`**: Self-hosted compiler (`compiler/kova_s1.kova`) throughput, CLI agent JSON queries (`kova check --json` / `--emit-sema-json`), and persistent stdio `kova lsp` latency (`lsp_bench.mjs`).
 - **`t1d-err-obs-overhead`**: Three-level typed value-error chain vs C++ `std::expected`/exceptions and HTTP keep-alive observability bridge overhead (`obs_bridge.c`).
 - **`t2b-wasm-runtime`**: `wasm32-unknown-unknown` single-chunk Kova/Rust/Zig guest execution and host instantiation benchmark.
+
+## Local industry benchmark suites
+
+### `t0d-compiler-specimens` (Compiler Throughput & Incremental Builds)
+
+The [rustc-perf-style suite](./t0d-compiler-specimens/README.md) runs 5 specimens
+× 4 scenarios across Kova, Rust, Go, Zig, and C. Each specimen measures a cold
+release build, a cold check, and incremental rebuilds after a private function
+body edit and a public signature change.
+
+### `t1e-clbg-codegen` (Code Generation & Compression)
+
+The [code generation suite](./t1e-clbg-codegen/README.md) times four Computer
+Language Benchmarks Game (CLBG) kernels (`binary-trees`, `fannkuch-redux`,
+`n-body`, and `spectral-norm`) plus `lz4-block` compression.
+
+### `t1f-allocator-burst` (Allocator Stress & RSS Decay)
+
+The [allocator suite](./t1f-allocator-burst/README.md) adapts `mimalloc-bench`
+patterns to measure allocation churn and memory retention after bursts.
+It exercises Kova’s `ScopeArena(RetainPolicy.Adaptive)` across four traces
+(`burst-rss-decay`, `larson-churn`, `rptest-mixed`, and `xmalloc-handoff`).
+
+### `t1g-json-corpora-vm` (JSON Throughput & AST Evaluation)
+
+The [JSON and VM suite](./t1g-json-corpora-vm/README.md) measures throughput
+on generated JSON modeled on the `nativejson` corpora `canada`, `twitter`, and
+`citm_catalog`. The `ast-eval` workload evaluates arena-allocated syntax trees.
+
+### `t3b-openloop-tfb` (Open-Loop HTTP Tail Latency)
+
+The [HTTP suite](./t3b-openloop-tfb/README.md) drives the TechEmpower-style
+`/plaintext`, `/json`, and `/fortunes` endpoints at a fixed rate. Its open-loop
+driver records latency in HdrHistogram from each request’s scheduled start
+to avoid coordinated omission during stalls.

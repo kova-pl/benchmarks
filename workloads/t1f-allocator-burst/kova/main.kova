@@ -1,0 +1,161 @@
+package main
+
+import std.mem.{RetainPolicy}
+import std.mem.scope_arena.{ScopeArena}
+import std.bytes.bytesize.{ByteSize}
+import std.bytes.{Bytes}
+import std.collections.{Vec}
+import std.os.{args}
+import std.process.{exit}
+
+extern "C" fn bench_fold(hash: u64, value: i64) -> u64
+extern "C" fn bench_retained(index: i64, bytes: i64) -> void
+extern "C" fn bench_begin() -> void
+extern "C" fn bench_now() -> i64
+extern "C" fn bench_sample(ns: i64) -> void
+extern "C" fn bench_phase(index: i64) -> void
+extern "C" fn bench_end() -> void
+extern "C" fn bench_report(hash: u64) -> void
+
+fn fold(h: u64, len: i64, first: u8, last: u8) -> u64 {
+    let v = len + builtin.to[i64](first) + builtin.to[i64](last)
+    return unsafe { bench_fold(h, v) }
+}
+
+fn read_node(h: u64, data: []u8) -> u64 {
+    return fold(h, data.len(), data[0], data[data.len() - 1])
+}
+
+fn node(src: []u8, i: i64) -> Bytes {
+    let len = 64 + i * 48271 % 4033
+    let offset = i % 256
+    return Bytes.from_slice(src[offset..offset + len])
+}
+
+fn burst(src: []u8, n: i64, policy: RetainPolicy) -> u64 {
+    let mut arena = ScopeArena.with_policy("burst", ByteSize.new(32768), ByteSize.new(67108864), policy) catch _ { exit(1) }
+    let mut h: u64 = 17
+    let b = n / 32
+    unsafe { bench_begin() }
+    for i in 0..(4 * n + b) {
+        let t = unsafe { bench_now() }
+        let mut len = 8192 + i * 48271 % 24577
+        if i >= n && i < n + b { len = 4194304 + i * 48271 % 4194305 }
+        let offset = i % 256
+        let item = arena.alloc_slice_copy[u8](src[offset..offset + len]) catch _ { exit(1) }
+        let first = arena.get_at[u8](item, 0) catch _ { exit(1) }
+        let last = arena.get_at[u8](item, len - 1) catch _ { exit(1) }
+        h = fold(h, len, first, last)
+        arena.reset()
+        unsafe { bench_sample(bench_now() - t) }
+        if i + 1 == n { unsafe { bench_retained(0, arena.retained_bytes()) bench_phase(0) } }
+        if i + 1 == n + b { unsafe { bench_retained(1, arena.retained_bytes()) bench_phase(1) } }
+    }
+    unsafe { bench_retained(2, arena.retained_bytes()) bench_phase(2) bench_end() }
+    return h
+}
+
+fn consume(h: u64, items: []Bytes) -> u64 {
+    let mut result = h
+    for i in 0..items.len() {
+        result = read_node(result, items[i].as_slice())
+    }
+    return result
+}
+
+fn drain(mut items: Vec[Bytes]) -> void {
+    while items.len() > 0 {
+        let old = items.pop() ?? { exit(1) }
+    }
+}
+
+fn larson(src: []u8, n: i64, initial: u64) -> u64 {
+    unsafe { bench_begin() }
+    let mut ring = Vec[Bytes].with_capacity(n)
+    for i in 0..n { ring.push(node(src, i)) }
+    let mut state: i64 = 17
+    let mut h = initial
+    for i in n..(17 * n) {
+        let t = unsafe { bench_now() }
+        state = (state * 1103515245 + 12345) & 1073741823
+        let slot = (state >> 12) % n
+        let old = ring.replace(slot, node(src, i)) catch _ { exit(1) }
+        let live = ring.as_slice()
+        h = read_node(h, live[slot].as_slice())
+        h = read_node(h, live[(slot + 1) % n].as_slice())
+        unsafe { bench_sample(bench_now() - t) }
+    }
+    unsafe { bench_phase(3) }
+    let result = consume(h, ring.as_slice())
+    drain(mut ring)
+    return result
+}
+
+fn mixed(src: []u8, n: i64, initial: u64) -> u64 {
+    unsafe { bench_begin() }
+    let mut kept = Vec[Bytes].with_capacity(n)
+    let mut h = initial
+    for i in 0..n {
+        let t = unsafe { bench_now() }
+        kept.push(node(src, 10 * i))
+        for j in 1..10 {
+            let tmp = node(src, 10 * i + j)
+            h = read_node(h, tmp.as_slice())
+        }
+        unsafe { bench_sample(bench_now() - t) }
+    }
+    unsafe { bench_phase(4) }
+    let result = consume(h, kept.as_slice())
+    drain(mut kept)
+    return result
+}
+
+fn produce(src: []u8, base: i64) -> Vec[Bytes] {
+    let mut batch = Vec[Bytes].with_capacity(32)
+    for j in 0..32 { batch.push(node(src, base + j)) }
+    return move batch
+}
+
+fn handoff(h: u64, move payload: Vec[Bytes]) -> u64 {
+    let mut batch = move payload
+    let result = consume(h, batch.as_slice())
+    drain(mut batch)
+    return result
+}
+
+fn main() -> void {
+    let argv = args()
+    let a = argv.as_slice()
+    let mut n: i64 = 4096
+    let mut policy = RetainPolicy.Adaptive
+    let mut pos: i64 = 1
+    while pos < a.len() {
+        if pos + 1 >= a.len() { exit(2) }
+        let value = a[pos + 1]
+        if a[pos] == "--scale" {
+            if value == "small" { n = 256 }
+            else if value == "default" { n = 4096 }
+            else { exit(2) }
+        } else if a[pos] == "--kova-policy" {
+            if value == "first-chunk" { policy = RetainPolicy.FirstChunkOnly }
+            else if value == "keep-all" { policy = RetainPolicy.KeepAll }
+            else if value == "adaptive" { policy = RetainPolicy.Adaptive }
+            else { exit(2) }
+        } else { exit(2) }
+        pos = pos + 2
+    }
+    let mut source = Vec[u8].with_capacity(8388864)
+    for i in 0..8388864 { source.push(builtin.truncate[u8](i)) }
+    let src = source.as_slice()
+    let mut h = burst(src, n, policy)
+    h = larson(src, n, h)
+    unsafe { bench_end() }
+    h = mixed(src, n, h)
+    unsafe { bench_end() bench_begin() }
+    for i in 0..n {
+        let t = unsafe { bench_now() }
+        h = handoff(h, produce(src, i * 32))
+        unsafe { bench_sample(bench_now() - t) }
+    }
+    unsafe { bench_phase(5) bench_end() bench_report(h) }
+}
