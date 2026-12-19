@@ -1,0 +1,10 @@
+package main
+
+import std.mem.{RetainPolicy}
+import std.mem.scope_arena.{ScopeArena}
+import std.bytes.bytesize.{ByteSize}
+
+fn main() -> void {
+    let mut arena = ScopeArena.with_policy("burst", ByteSize.new(32768), ByteSize.new(67108864), RetainPolicy.Adaptive) catch _ { return }
+    arena.reset()
+}
