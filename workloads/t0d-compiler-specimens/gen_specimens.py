@@ -126,6 +126,26 @@ class Project:
             self.pipeline(i, [self.bind(dto, "d", src), wire, self.bind(dto, "out", decode)],
                           "out.a * 10 + out.child.b")
 
+    def matrix(self, n):
+        self.defs.append(self.pick(
+            "struct Cell[T] { item: T }\nfn unpack[T](c: Cell[T]) -> T { return c.item }",
+            "struct Cell<T> { item: T }\nfn unpack<T>(c: Cell<T>) -> T { c.item }",
+            "type Cell[T any] struct { item T }\nfunc unpack[T any](c Cell[T]) T { return c.item }",
+            "fn Cell(comptime T: type) type { return struct { item: T }; }\n"
+            "fn unpack(comptime T: type, c: Cell(T)) T { return c.item; }", ""))
+        for i in range(n):
+            tag = f"Tag{i}"
+            self.record(tag, [("value", "i64")])
+            cell = self.pick(f"Cell[{tag}]", "Cell", f"Cell[{tag}]", f"Cell({tag})", f"Cell{i}")
+            if self.lang == "c":
+                self.record(cell, [("item", tag)])
+                self.defs.append(f"static {tag} unpack{i}({cell} c) {{ return c.item; }}")
+            packed = self.literal(cell, item=self.literal(tag, value=f"x % 97 + {i}"))
+            unpack = self.pick(f"unpack[{tag}](c)", "unpack(c)", f"unpack[{tag}](c)",
+                               f"unpack({tag}, c)", f"unpack{i}(c)")
+            self.pipeline(i, [self.bind(cell, "c", packed), self.bind(tag, "v", unpack)],
+                          "v.value * 3 + 1")
+
     def render(self, specimen, scale, mutation):
         n = size(specimen, scale)
         sig = mutation == "sig"
@@ -135,6 +155,8 @@ class Project:
             self.groups(n)
         elif specimen == "serde-dtos":
             self.dtos(n)
+        elif specimen == "generics-matrix":
+            self.matrix(n)
         elif specimen != "empty-hello":
             raise ValueError(specimen)
 
