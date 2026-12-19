@@ -31,7 +31,20 @@ def shell(script, *args):
 
 
 def discover(lang):
-    if lang == "kova":
+    if lang == "zig" and os.getenv("KOVA_BENCH_ZIG"):
+        tool = os.environ["KOVA_BENCH_ZIG"]
+    elif lang == "zig":
+        try:
+            tool = shell('resolve_tool_bin zig zig')
+            return tool, command(tool, "version")
+        except RuntimeError:
+            # An inactive mise shim can hide an installed compiler.
+            installs = Path.home() / ".local/share/mise/installs/zig"
+            candidates = sorted(installs.glob("0.1[56].*/zig"))
+            if not candidates:
+                raise
+            tool = str(candidates[-1])
+    elif lang == "kova":
         tool = os.getenv("KOVA_BIN") or shell("resolve_kova_bin")
     else:
         tool = shell('resolve_tool_bin "$1" "$2"', lang, TOOLS[lang])
