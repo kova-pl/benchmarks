@@ -1,4 +1,6 @@
+#ifndef __APPLE__
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include "meter.h"
 #include <inttypes.h>
 #include <stdio.h>
@@ -20,7 +22,11 @@ static struct {
 
 int64_t bench_now(void) {
     struct timespec t;
+#ifdef __APPLE__
+    if (clock_gettime(CLOCK_MONOTONIC_RAW, &t)) abort();
+#else
     if (clock_gettime(CLOCK_MONOTONIC, &t)) abort();
+#endif
     return t.tv_sec * INT64_C(1000000000) + t.tv_nsec;
 }
 
@@ -80,9 +86,17 @@ static void percentiles(int k) {
            ",\"p999_ns\":%" PRId64, q[0], q[1], q[2], q[3]);
 }
 
+static int64_t retained[3];
+void bench_retained(int64_t index, int64_t bytes) {
+    retained[index] = bytes;
+}
+
 void bench_report(uint64_t checksum) {
     if (kernel != 4) abort();
     printf("METRICS {\"wall_ns\":%" PRId64 ",", wall);
+    if (retained[0])
+        printf("\"arena_retained_bytes\":[%" PRId64 ",%" PRId64 ",%" PRId64 "],",
+               retained[0], retained[1], retained[2]);
     percentiles(0);
     printf(",\"baseline_rss_kib\":%" PRId64 ",\"peak_rss_kib\":%" PRId64
            ",\"post_burst_rss_kib\":%" PRId64 ",\"steady_rss_kib\":%" PRId64
@@ -103,5 +117,9 @@ void bench_report(uint64_t checksum) {
 
 // Separate translation unit keeps payload copies observable to native optimizers.
 uint64_t bench_read(uint64_t hash, const unsigned char *data, int64_t len) {
-    return (hash ^ (len + data[0] + data[len - 1])) * UINT64_C(1000003);
+    return bench_fold(hash, len + data[0] + data[len - 1]);
+}
+
+uint64_t bench_fold(uint64_t hash, int64_t value) {
+    return (hash ^ (uint64_t)value) * UINT64_C(1000003);
 }
