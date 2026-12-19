@@ -1,0 +1,117 @@
+package api
+
+import std.bytes.{Bytes}
+import std.json.{JsonBuilder}
+import std.fmt.{fmt_i64}
+import std.http.types.{HttpRequest, HttpResponse, HttpStatus}
+import std.os.{cpu_count}
+
+extern "c" fn fflush(stream: i64) -> i32
+extern "c" fn getenv(name: String) -> String
+extern "c" fn atoi(value: String) -> i32
+
+extern "c" fn strcmp(a: String, b: String) -> i32
+
+fn message(id: i64) -> String {
+    if id == 1 { return "fortune: No such file or directory" }
+    if id == 2 { return "A computer scientist is someone who fixes things that aren't broken." }
+    if id == 3 { return "After enough decimal places, nobody gives a damn." }
+    if id == 4 { return "A bad random number generator: 1, 1, 1, 1, 1, 4.33e+67, 1, 1, 1" }
+    if id == 5 { return "A computer program does what you tell it to do, not what you want it to do." }
+    if id == 6 { return "Emacs is a nice operating system, but I prefer UNIX. — Tom Christaensen" }
+    if id == 7 { return "Any program that runs right is obsolete." }
+    if id == 8 { return "A list is only as strong as its weakest link. — Donald Knuth" }
+    if id == 9 { return "Feature: A bug with seniority." }
+    if id == 10 { return "Computers make very fast, very accurate mistakes." }
+    if id == 11 { return "<script>alert(\"This should not be displayed in a browser alert box.\");</script>" }
+    if id == 12 { return "フレームワークのベンチマーク" }
+    return "Additional fortune added at request time."
+}
+
+@io
+fn fortunes() -> HttpResponse {
+    // Clone row references and insert the new row with id zero.
+    let mut ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0]
+    for i in 1..13 {
+        let id = ids[i]
+        let mut j = i
+        while j > 0 {
+            let prev = ids[j - 1]
+            let cmp = unsafe { strcmp(message(prev), message(id)) }
+            if cmp <= 0 { break }
+            ids[j] = prev
+            j = j - 1
+        }
+        ids[j] = id
+    }
+    let mut out = Bytes.with_capacity(2048)
+    out.append_str("<!DOCTYPE html><html><head><title>Fortunes</title></head><body><table><tr><th>id</th><th>message</th></tr>") catch { return HttpResponse.internal_error("oom") }
+    for i in 0..13 {
+        let id = ids[i]
+        let msg = message(id)
+        out.append_str("<tr><td>") catch { return HttpResponse.internal_error("oom") }
+        out.append_str(fmt_i64(id)) catch { return HttpResponse.internal_error("oom") }
+        out.append_str("</td><td>") catch { return HttpResponse.internal_error("oom") }
+        let mut start = 0
+        for k in 0..msg.len() {
+            let b = msg[k]
+            let entity = if b == 38 { "&amp;" }
+                else if b == 60 { "&lt;" }
+                else if b == 62 { "&gt;" }
+                else if b == 34 { "&quot;" }
+                else if b == 39 { "&#x27;" }
+                else { continue }
+            if start < k {
+                out.append_str(msg[start..k]) catch { return HttpResponse.internal_error("oom") }
+            }
+            out.append_str(entity) catch { return HttpResponse.internal_error("oom") }
+            start = k + 1
+        }
+        if start == 0 {
+            out.append_str(msg) catch { return HttpResponse.internal_error("oom") }
+        } else if start < msg.len() {
+            out.append_str(msg[start..msg.len()]) catch { return HttpResponse.internal_error("oom") }
+        }
+        out.append_str("</td></tr>") catch { return HttpResponse.internal_error("oom") }
+    }
+    out.append_str("</table></body></html>") catch { return HttpResponse.internal_error("oom") }
+    return HttpResponse.binary(HttpStatus.ok(), "text/html; charset=utf-8", out)
+}
+
+@io
+pub fn response(req: HttpRequest) -> HttpResponse {
+    if req.method != "GET" { return HttpResponse.not_found("not found") }
+    if req.path == "/plaintext" {
+        let mut resp = HttpResponse.ok("Hello, World!")
+        resp.content_type = "text/plain"
+        return resp
+    }
+    if req.path == "/json" {
+        let mut json = JsonBuilder.new()
+        defer json.close()
+        json.begin_object()
+        json.field_str("message", "Hello, World!")
+        json.end_object()
+        return HttpResponse.json(json.finish())
+    }
+    if req.path == "/fortunes" { return fortunes() }
+    return HttpResponse.not_found("not found")
+}
+
+@io
+pub fn workers() -> i64 {
+    let value = unsafe { getenv("BENCH_HTTP_WORKERS") }
+    if value != "" {
+        let count = unsafe { atoi(value) }
+        if count > 0 { return count as i64 }
+    }
+    let cpus = cpu_count()
+    if cpus < 1 { return 1 }
+    return if cpus > 16 { 16 } else { cpus }
+}
+
+@io
+pub fn ready(port: i64) -> void {
+    println("ready " + fmt_i64(port))
+    unsafe { fflush(0) }
+}

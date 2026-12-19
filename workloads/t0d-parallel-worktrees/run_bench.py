@@ -277,6 +277,7 @@ def _render_zig_pkg(
                 "",
             ]
         )
+    binding = "var" if idx == shared or deps else "const"
     lines.extend(
         [
             "noinline fn privateBias(seed: i64) i64 {",
@@ -284,7 +285,7 @@ def _render_zig_pkg(
             "}",
             "",
             "pub fn compute(seed: i64) i64 {",
-            f"    var val: i64 = (seed * 3) + {idx} + privateBias(seed);",
+            f"    {binding} val: i64 = (seed * 3) + {idx} + privateBias(seed);",
         ]
     )
     if idx == shared:
