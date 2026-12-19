@@ -146,6 +146,32 @@ class Project:
             self.pipeline(i, [self.bind(cell, "c", packed), self.bind(tag, "v", unpack)],
                           "v.value * 3 + 1")
 
+    def fsm(self, n):
+        start = self.pick("match x % N {", "match x % N {", "switch x % N {",
+                          "return switch (x % N) {", "switch (x % N) {")
+        lines = [start.replace("N", str(n))]
+        for i in range(n):
+            expr = f"(x * {31 + i % 13} + {i*i + 7}) % {MOD}"
+            arm = self.pick(f"{i} => {{ return {expr} }}", f"{i} => {expr},",
+                            f"case {i}: return {expr}", f"{i} => {expr},",
+                            f"case {i}: return {expr};")
+            lines.append("    " + arm)
+        lines.append("    " + self.pick("_ => { return 0 }", "_ => unreachable!(),",
+                                        "default: panic(0)", "else => unreachable,", "default: abort();"))
+        lines.append("};" if self.lang == "zig" else "}")
+        if self.lang == "c":
+            self.headers.append("#include <stdlib.h>")
+        self.defs.append(self.fn("dispatch", "\n    ".join(lines)))
+        loop = self.pick(
+            "let mut x = seed\n    let mut i: i64 = 0\n    while i < N { x = dispatch(x)\n        i = i + 1 }",
+            "let mut x = seed;\n    for _ in 0..N { x = dispatch(x); }",
+            "x := seed\n    for i := 0; i < N; i++ { x = dispatch(x) }",
+            "var x = seed;\n    for (0..N) |_| { x = dispatch(x); }",
+            "long long x = seed;\n    for (int i = 0; i < N; ++i) x = dispatch(x);")
+        self.defs.append(self.fn("walk", loop.replace("N", str(3*n)) + "\n    " + self.ret("x"),
+                                 param="seed"))
+        self.steps.append("walk")
+
     def render(self, specimen, scale, mutation):
         n = size(specimen, scale)
         sig = mutation == "sig"
@@ -157,6 +183,8 @@ class Project:
             self.dtos(n)
         elif specimen == "generics-matrix":
             self.matrix(n)
+        elif specimen == "huge-match-fsm":
+            self.fsm(n)
         elif specimen != "empty-hello":
             raise ValueError(specimen)
 
