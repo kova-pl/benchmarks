@@ -90,7 +90,13 @@ def detect_kova_profile(compiler: str) -> tuple[str, bool]:
         if mem_kova.is_file():
             text = mem_kova.read_text(encoding="utf-8", errors="ignore")
             is_v051 = "budget: ByteSize" in text
-            has_reset = "pub fn try_reset(self) -> bool" in text or "keel_chunk_mgr_reset" in text
+            arena_impl_start = text.find("impl ArenaMgr {")
+            if arena_impl_start >= 0:
+                arena_impl_end = text.find("\n}", arena_impl_start)
+                arena_block = text[arena_impl_start : arena_impl_end + 2] if arena_impl_end >= 0 else text[arena_impl_start:]
+                has_reset = "pub fn reset(" in arena_block
+            else:
+                has_reset = "pub fn reset(" in text
             return ("v051" if is_v051 else "v050", has_reset)
     except OSError:
         pass
@@ -111,14 +117,18 @@ def resolve_kova_source_and_mode(
     else:
         arena_mode = arena_mode_arg
 
-    if arena_mode == "reset" and profile != "v051":
+    if arena_mode == "reset" and (profile != "v051" or not has_reset):
         raise RuntimeError(
             "ArenaMgr.reset() requires a Kova v0.5.1 Wave 1+ toolchain "
-            "(detected v0.5.0-breaking stdlib without ArenaMgr.reset(); "
+            "(detected stdlib without ArenaMgr.reset(); "
             "pass --arena-mode recreate or use a v0.5.1 Wave 1 compiler)"
         )
 
-    source = ROOT / "kova" / ("main_v051_reset.kova" if profile == "v051" else "main.kova")
+    if profile == "v051":
+        source_name = "main_v051_reset.kova" if arena_mode == "reset" else "main_v051.kova"
+    else:
+        source_name = "main.kova"
+    source = ROOT / "kova" / source_name
     return source, profile, arena_mode
 
 

@@ -15,10 +15,10 @@ v0.5.1) compiler comparisons locally or on Google Colab High-RAM.
 
 | Workload | v0.5.0-breaking (`c553379`) | v0.5.1 Wave 1 Alignment | Notes |
 | :--- | :--- | :--- | :--- |
-| `t0e-agent-verify-loop` | `kova/src/main.kova` | Compatible as-is | Uses `Vec.destroy()` on `argv`, which remains public in v0.5.1 `std/collections/vec.kova`. |
+| `t0e-agent-verify-loop` | `kova/src/main.kova` | Updated (`defer argv.destroy()` dropped) | `Vec` implements RAII `Drop` in v0.5.0+/v0.5.1 (`Vec.destroy()` retired). |
 | `t1b-compute-crypto` | `kova/main.kova` | Compatible as-is | Pure compute/crypto + `Vec`; no `.destroy()`, no `ArenaMgr`, no `@align`. |
-| `t1a-modal-alloc` | `kova/src/main.kova` | `kova/src/main_v051.kova` (auto-selected by `run_kova.sh`) | Migrated `ArenaMgr.new(ByteSize.b(...))` and `MutIsland.create_with_budget(ByteSize.b(...), ...)`; dropped retired `.destroy()` on `FrozenIsland`/`SlotMap` (now RAII `Drop`) and removed retired `LocalGcMgr`. `oracle.py` contract unchanged. |
-| `t1c-json-text` | `kova/main.kova` | `kova/main_v051_reset.kova` (auto-selected by `run_bench.py`) | Migrated `ArenaMgr.new(ByteSize.b(67108864))` and added `--arena-mode reset\|recreate` to benchmark `ArenaMgr.reset()` reuse vs per-round recreate. `oracle.py` contract unchanged. |
+| `t1a-modal-alloc` | `kova/src/main.kova` | `kova/src/main_v051.kova` (auto-selected by `run_kova.sh`) | Migrated `ArenaMgr.new(ByteSize.b(...))`, `MutIsland.create_with_budget(ByteSize.b(...), ...)`, `builtin.size_of[...]`, `Vec.new()`, and `mut` collection receivers; dropped retired `.destroy()` on `FrozenIsland`/`SlotMap` (now RAII `Drop`) and removed retired `LocalGcMgr`. `oracle.py` contract unchanged. |
+| `t1c-json-text` | `kova/main.kova` | `kova/main_v051.kova` (recreate) / `kova/main_v051_reset.kova` (reset) (auto-selected by `run_bench.py`) | Migrated `ArenaMgr.new(ByteSize.b(67108864))`, postfix `?` error propagation, and `Vec.get_copy()`; added `--arena-mode reset\|recreate` to benchmark `ArenaMgr.reset()` reuse (when exposed by the SDK) vs per-round recreate. `oracle.py` contract unchanged. |
 
 ## 2. Benchmarking `ArenaMgr.reset()` Reuse vs Recreate (`t1c-json-text`)
 
@@ -50,12 +50,12 @@ median-of-N timings across `t1a`, `t1b`, `t1c`, and `t0e`:
 ```bash
 # Quick local smoke comparison (sandbox-safe TMPDIR)
 python3 scripts/compare_kova_compilers.py \
-  --baseline /home/spark/kova-c553379/bin/kova \
+  --baseline /path/to/kova-baseline/bin/kova \
   --candidate /path/to/stage1-v051/bin/kova \
   --workloads t1a,t1b,t1c,t0e \
   --profile quick \
   --runs 3 --warmup 1 \
-  --tmpdir /home/spark/.cache/tmp \
+  --tmpdir /tmp/kova-bench-tmp \
   --json-out /tmp/kova_compare.json \
   --md-out /tmp/kova_compare.md
 

@@ -30,7 +30,7 @@ jobs:
 
       - name: Install Kova nightly toolchain
         id: setup-kova
-        uses: kova-pl/setup-kova@2bf334b35569735509fa4dd5aec65193d5d4ee77 # v0.4.5
+        uses: kova-pl/setup-kova@1c742bf4286c2846f79620303de17ee79657b291 # fix(archive): GNU LongLink/PAX
         with:
           channel: nightly
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -166,10 +166,12 @@ def compute_oracle_checksum(plan: WorkloadPlan) -> str:
 
 def _make_env(base_env: Dict[str, str], compiler_bin: str, tag: str, work_root: Path, tmpdir: Optional[str]) -> Dict[str, str]:
     env = base_env.copy()
+    env.pop("BENCH_KOVA_PROFILE", None)
     env["KOVA_BIN"] = compiler_bin
     env["KEEL_BIN"] = compiler_bin
     env["BENCH_TAG"] = tag
     env["BENCH_WORK_ROOT"] = str(work_root)
+    env["KOVA_BENCH_EXEC_CACHE"] = str(work_root / "t1b-cache")
     if tmpdir:
         Path(tmpdir).mkdir(parents=True, exist_ok=True)
         env["TMPDIR"] = tmpdir
@@ -190,6 +192,7 @@ def run_single_sample(
 
     if plan.workload_id == "t1a-modal-alloc":
         metrics_file = metrics_dir / f"{tag}_t1a.json"
+        metrics_file.unlink(missing_ok=True)
         env["KOVA_BENCH_METRICS_JSON"] = str(metrics_file)
         env["BENCH_T1A_NODES"] = str(plan.params["nodes"])
         env["BENCH_T1A_SLOTS"] = str(plan.params["slots"])
@@ -201,9 +204,11 @@ def run_single_sample(
             raise RuntimeError(f"t1a failed (rc={proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}")
         lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
         checksum = lines[-1] if lines else ""
-        metrics = json.loads(metrics_file.read_text(encoding="utf-8")) if metrics_file.is_file() else {}
+        if not metrics_file.is_file():
+            raise RuntimeError(f"t1a did not emit metrics file: {metrics_file}")
+        metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
         return {
-            "wall_ns": int(metrics.get("wall_ns", 0)),
+            "wall_ns": int(metrics["wall_ns"]),
             "max_rss_kib": int(metrics.get("max_rss_kib", 0)),
             "checksum": checksum,
             "extra": {k: metrics[k] for k in ("alloc_count", "alloc_bytes", "aba_rejects") if k in metrics},
@@ -211,6 +216,7 @@ def run_single_sample(
 
     if plan.workload_id == "t1b-compute-crypto":
         metrics_file = metrics_dir / f"{tag}_t1b.json"
+        metrics_file.unlink(missing_ok=True)
         cmd = [
             sys.executable,
             str(plan.workload_dir / "run_bench.py"),
@@ -226,6 +232,8 @@ def run_single_sample(
         proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
         if proc.returncode != 0:
             raise RuntimeError(f"t1b failed (rc={proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}")
+        if not metrics_file.is_file():
+            raise RuntimeError(f"t1b did not emit metrics file: {metrics_file}")
         payload = json.loads(metrics_file.read_text(encoding="utf-8"))
         row = payload["results"][0]
         return {
@@ -237,6 +245,7 @@ def run_single_sample(
 
     if plan.workload_id == "t1c-json-text":
         metrics_file = metrics_dir / f"{tag}_t1c.json"
+        metrics_file.unlink(missing_ok=True)
         cmd = [
             sys.executable,
             str(plan.workload_dir / "run_bench.py"),
@@ -250,6 +259,8 @@ def run_single_sample(
             str(plan.params["rounds"]),
             "--arena-mode",
             str(plan.params["arena_mode"]),
+            "--timeout",
+            str(timeout),
             "--json",
             "--metrics-json",
             str(metrics_file),
@@ -257,6 +268,8 @@ def run_single_sample(
         proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
         if proc.returncode != 0:
             raise RuntimeError(f"t1c failed (rc={proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}")
+        if not metrics_file.is_file():
+            raise RuntimeError(f"t1c did not emit metrics file: {metrics_file}")
         payload = json.loads(metrics_file.read_text(encoding="utf-8"))
         row = payload["results"][0]
         return {
@@ -287,14 +300,16 @@ def run_single_sample(
         if proc.returncode != 0:
             raise RuntimeError(f"t0e failed (rc={proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}")
         lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
-        metrics: Dict[str, Any] = {}
+        metrics: Optional[Dict[str, Any]] = None
         for ln in lines:
             if ln.startswith("METRICS "):
                 metrics = json.loads(ln[len("METRICS "):])
                 break
+        if metrics is None or "wall_ns" not in metrics:
+            raise RuntimeError(f"t0e did not emit a METRICS line: {proc.stdout.strip()}")
         checksum = str(metrics.get("checksum") or (lines[-1] if lines else ""))
         return {
-            "wall_ns": int(metrics.get("wall_ns", 0)),
+            "wall_ns": int(metrics["wall_ns"]),
             "max_rss_kib": int(metrics.get("max_rss_kib", 0)),
             "checksum": checksum,
             "extra": {
@@ -391,7 +406,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
     ]
     for row in report["comparisons"]:
         if row.get("error"):
-            lines.append(f"| `{row['workload']}` | FAIL | - | - | - | `{row['error']}` |")
+            safe_err = " ".join(str(row["error"]).splitlines()).replace("|", "\\|").replace("`", "'")
+            lines.append(f"| `{row['workload']}` | FAIL | - | - | - | `{safe_err}` |")
             continue
         base_ms = row["baseline"]["median_wall_ns"] / 1e6
         cand_ms = row["candidate"]["median_wall_ns"] / 1e6

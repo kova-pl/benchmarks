@@ -17,7 +17,7 @@ SAFE_BOOL="false"
 KOVA_EXE="$(resolve_kova_bin)"
 KOVA_PROFILE="${BENCH_KOVA_PROFILE:-auto}"
 if [[ "${KOVA_PROFILE}" == "auto" ]]; then
-  KOVA_BIN_DIR="$(cd "$(dirname "${KOVA_EXE}")" && pwd)"
+  KOVA_BIN_DIR="$(python3 -c 'import os,sys; print(os.path.dirname(os.path.realpath(sys.argv[1])))' "${KOVA_EXE}" 2>/dev/null || (cd "$(dirname "${KOVA_EXE}")" && pwd))"
   STD_MEM_CAND="${KOVA_BIN_DIR}/../std/mem/mem.kova"
   if [[ -f "${STD_MEM_CAND}" ]] && grep -q "budget: ByteSize" "${STD_MEM_CAND}" 2>/dev/null; then
     KOVA_PROFILE="v051"

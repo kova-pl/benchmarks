@@ -44,10 +44,12 @@ the Kova compiler.
 
 ## Kova v0.5.1 Wave 1 `ArenaMgr.reset()` Reuse vs Recreate
 
-`kova/main_v051_reset.kova` targets Kova v0.5.1 Wave 1+ toolchains (`ByteSize`
-arena budgets + `ArenaMgr.reset()`). `run_bench.py` auto-detects the stdlib
-profile from the compiler's sibling `std/mem/mem.kova` (override with
-`--kova-profile v050|v051`) and exposes `--arena-mode reset|recreate`:
+`kova/main_v051.kova` targets Kova v0.5.0+/v0.5.1 toolchains (`ByteSize` arena
+budgets, per-round recreate), and `kova/main_v051_reset.kova` targets v0.5.1
+Wave 1+ toolchains that additionally expose `ArenaMgr.reset()`. `run_bench.py`
+auto-detects the stdlib profile and `ArenaMgr.reset()` availability from the
+compiler's sibling `std/mem/mem.kova` (override with `--kova-profile v050|v051`)
+and exposes `--arena-mode reset|recreate`:
 
 - `--arena-mode reset` (default on v0.5.1 Wave 1+): allocates a single 64 MiB
   `ArenaMgr` once before the round loop and calls `arena.reset()` after each

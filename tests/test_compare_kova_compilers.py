@@ -116,14 +116,37 @@ class TestCompareKovaCompilers(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.t1c.resolve_kova_source_and_mode(str(v050_bin), arena_mode_arg="reset")
 
-            # Fake v0.5.1 Wave 1 layout
+            # Fake v0.5.1 layout without ArenaMgr.reset() (ByteSize only, even if another type defines reset())
+            v051_recreate_bin = root / "v051_recreate" / "bin" / "kova"
+            v051_recreate_mem = root / "v051_recreate" / "std" / "mem" / "mem.kova"
+            v051_recreate_bin.parent.mkdir(parents=True)
+            v051_recreate_mem.parent.mkdir(parents=True)
+            v051_recreate_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            v051_recreate_mem.write_text(
+                "impl ArenaMgr {\n    pub fn new(budget: ByteSize) -> ArenaMgr\n}\n"
+                "pub trait MemManager {\n    pub fn reset(self) -> void\n}\n",
+                encoding="utf-8",
+            )
+            prof, has_reset = self.t1c.detect_kova_profile(str(v051_recreate_bin))
+            self.assertEqual((prof, has_reset), ("v051", False))
+            src, resolved_prof, resolved_mode = self.t1c.resolve_kova_source_and_mode(str(v051_recreate_bin))
+            self.assertEqual(src.name, "main_v051.kova")
+            self.assertEqual((resolved_prof, resolved_mode), ("v051", "recreate"))
+            with self.assertRaises(RuntimeError):
+                self.t1c.resolve_kova_source_and_mode(str(v051_recreate_bin), arena_mode_arg="reset")
+
+            # Fake v0.5.1 Wave 1 layout (exercises impl ArenaMgr positive branch)
             v051_bin = root / "v051" / "bin" / "kova"
             v051_mem = root / "v051" / "std" / "mem" / "mem.kova"
             v051_bin.parent.mkdir(parents=True)
             v051_mem.parent.mkdir(parents=True)
             v051_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             v051_mem.write_text(
-                "pub fn new(budget: ByteSize) -> ArenaMgr\npub fn try_reset(self) -> bool\n",
+                "impl ArenaMgr {\n"
+                "    pub fn new(budget: ByteSize) -> ArenaMgr\n"
+                "    pub fn reset(self) -> void\n"
+                "    pub fn try_reset(self) -> bool\n"
+                "}\n",
                 encoding="utf-8",
             )
             prof, has_reset = self.t1c.detect_kova_profile(str(v051_bin))
@@ -131,6 +154,11 @@ class TestCompareKovaCompilers(unittest.TestCase):
             src, resolved_prof, resolved_mode = self.t1c.resolve_kova_source_and_mode(str(v051_bin))
             self.assertEqual(src.name, "main_v051_reset.kova")
             self.assertEqual((resolved_prof, resolved_mode), ("v051", "reset"))
+            src_recreate, resolved_prof_r, resolved_mode_r = self.t1c.resolve_kova_source_and_mode(
+                str(v051_bin), arena_mode_arg="recreate"
+            )
+            self.assertEqual(src_recreate.name, "main_v051.kova")
+            self.assertEqual((resolved_prof_r, resolved_mode_r), ("v051", "recreate"))
 
 
 if __name__ == "__main__":

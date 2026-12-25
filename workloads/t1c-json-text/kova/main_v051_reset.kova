@@ -121,21 +121,21 @@ fn record_to_json(record: Record) -> String {
 }
 
 fn read_check(cursor: JsonCursor) -> Result[Check, JsonDecodeErr] {
-    try cursor.expect_object_start()
+    cursor.expect_object_start()?
     let mut name: String = ""
     let mut ok: bool = false
     let mut name_set = false
     let mut ok_set = false
     while true {
-        let Some(key) = (try cursor.next_object_field()) else { break }
+        let Some(key) = cursor.next_object_field()? else { break }
         if key == "name" {
-            name = try cursor.read_string()
+            name = cursor.read_string()?
             name_set = true
         } else if key == "ok" {
-            ok = try cursor.read_bool()
+            ok = cursor.read_bool()?
             ok_set = true
         } else {
-            try cursor.skip_value()
+            cursor.skip_value()?
         }
     }
     if !name_set || !ok_set {
@@ -146,7 +146,7 @@ fn read_check(cursor: JsonCursor) -> Result[Check, JsonDecodeErr] {
 
 fn read_record(text: String) -> Result[Record, JsonDecodeErr] {
     let cursor = JsonCursor.create(text)
-    try cursor.expect_object_start()
+    cursor.expect_object_start()?
     let mut id: i64 = 0
     let mut tenant: String = ""
     let mut region: String = ""
@@ -169,26 +169,26 @@ fn read_record(text: String) -> Result[Record, JsonDecodeErr] {
     let mut checked_checks = false
     let mut checked_message = false
     while true {
-        let Some(key) = (try cursor.next_object_field()) else { break }
+        let Some(key) = cursor.next_object_field()? else { break }
         if key == "id" {
-            id = try cursor.read_i64()
+            id = cursor.read_i64()?
             checked_id = true
         } else if key == "tenant" {
-            tenant = try cursor.read_string()
+            tenant = cursor.read_string()?
             checked_tenant = true
         } else if key == "region" {
-            region = try cursor.read_string()
+            region = cursor.read_string()?
             checked_region = true
         } else if key == "amount" {
-            amount = try cursor.read_i64()
+            amount = cursor.read_i64()?
             checked_amount = true
         } else if key == "active" {
-            active = try cursor.read_bool()
+            active = cursor.read_bool()?
             checked_active = true
         } else if key == "tags" {
-            try cursor.expect_array_start()
-            while try cursor.next_array_elem() {
-                let tag = try cursor.read_string()
+            cursor.expect_array_start()?
+            while cursor.next_array_elem()? {
+                let tag = cursor.read_string()?
                 if tag_count == 0 { tag0 = tag }
                 else if tag_count == 1 { tag1 = tag }
                 else if tag_count == 2 { tag2 = tag }
@@ -196,22 +196,22 @@ fn read_record(text: String) -> Result[Record, JsonDecodeErr] {
             }
             checked_tags = true
         } else if key == "checks" {
-            try cursor.expect_array_start()
-            while try cursor.next_array_elem() {
-                let check = try read_check(cursor)
+            cursor.expect_array_start()?
+            while cursor.next_array_elem()? {
+                let check = read_check(cursor)?
                 if check_count == 0 { check0 = check }
                 else if check_count == 1 { check1 = check }
                 check_count += 1
             }
             checked_checks = true
         } else if key == "message" {
-            message = try cursor.read_string()
+            message = cursor.read_string()?
             checked_message = true
         } else {
-            try cursor.skip_value()
+            cursor.skip_value()?
         }
     }
-    try cursor.expect_eof()
+    cursor.expect_eof()?
     if !checked_id || !checked_tenant || !checked_region || !checked_amount ||
         !checked_active || !checked_tags || !checked_checks || !checked_message {
         return Err(JsonDecodeErr.MissingField)
@@ -289,11 +289,11 @@ fn arg_value(name: String, fallback: i64) -> i64 {
     let argv = args()
     let mut index = 0
     while index < argv.len() {
-        let Some(value) = argv.get(index) else { break }
+        let Some(value) = argv.get_copy(index) else { break }
         if value == name {
-            let Some(next) = argv.get(index + 1) else { return fallback }
+            let Some(next) = argv.get_copy(index + 1) else { return fallback }
             return match parse_i64(next) {
-                Some(value) => value,
+                Some(parsed) => parsed,
                 None => fallback,
             }
         }
@@ -306,9 +306,9 @@ fn arg_str(name: String, fallback: String) -> String {
     let argv = args()
     let mut index = 0
     while index < argv.len() {
-        let Some(value) = argv.get(index) else { break }
+        let Some(value) = argv.get_copy(index) else { break }
         if value == name {
-            let Some(next) = argv.get(index + 1) else { return fallback }
+            let Some(next) = argv.get_copy(index + 1) else { return fallback }
             return next
         }
         index += 1
@@ -363,7 +363,7 @@ fn main() -> i64 {
             with (mem: arena) {
                 let mut line_index: i64 = 0
                 while line_index < records {
-                    let Some(line) = lines.get(line_index) else { return 3 }
+                    let Some(line) = lines.get_copy(line_index) else { return 3 }
                     let record = read_record(line) catch error {
                         parse_err = 1
                         break
@@ -393,7 +393,7 @@ fn main() -> i64 {
             with (mem: arena) {
                 let mut line_index: i64 = 0
                 while line_index < records {
-                    let Some(line) = lines.get(line_index) else { return 3 }
+                    let Some(line) = lines.get_copy(line_index) else { return 3 }
                     let record = read_record(line) catch error {
                         parse_err = 1
                         break

@@ -28,6 +28,15 @@ def load_oracle():
     return module
 
 
+def load_runner():
+    spec = importlib.util.spec_from_file_location("t1c_runner", WORKLOAD / "run_bench.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["t1c_runner"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def find_kova() -> str | None:
     env = os.environ.get("KOVA_BIN") or os.environ.get("KEEL_BIN")
     if env and Path(env).is_file() and tool_probe(env, "help"):
@@ -87,10 +96,12 @@ def run_json(*args: str, timeout: float = 300.0) -> dict:
 
 
 def run_kova_self_test(kova: str, timeout: float = 120.0) -> subprocess.CompletedProcess:
+    runner = load_runner()
+    source_path, _profile, _mode = runner.resolve_kova_source_and_mode(kova)
     cache = Path(tempfile.gettempdir()) / "t1c-kova-self-test"
     cache.mkdir(parents=True, exist_ok=True)
     source = cache / "main.kova"
-    shutil.copyfile(WORKLOAD / "kova" / "main.kova", source)
+    shutil.copyfile(source_path, source)
     binary = cache / ("t1c_kova_self_test.exe" if os.name == "nt" else "t1c_kova_self_test")
     subprocess.run([kova, "build", str(source), "-O3", "-o", str(binary)], check=True, timeout=timeout)
     return subprocess.run([str(binary), "--parser-self-test", "1"], capture_output=True, text=True, timeout=timeout)
