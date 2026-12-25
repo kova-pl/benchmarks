@@ -15,8 +15,24 @@ SAFE_BOOL="false"
 [[ "${TRACK}" == "safe-tuned" ]] && SAFE_BOOL="true"
 
 KOVA_EXE="$(resolve_kova_bin)"
+KOVA_PROFILE="${BENCH_KOVA_PROFILE:-auto}"
+if [[ "${KOVA_PROFILE}" == "auto" ]]; then
+  KOVA_BIN_DIR="$(python3 -c 'import os,sys; print(os.path.dirname(os.path.realpath(sys.argv[1])))' "${KOVA_EXE}" 2>/dev/null || (cd "$(dirname "${KOVA_EXE}")" && pwd))"
+  STD_MEM_CAND="${KOVA_BIN_DIR}/../std/mem/mem.kova"
+  if [[ -f "${STD_MEM_CAND}" ]] && grep -q "budget: ByteSize" "${STD_MEM_CAND}" 2>/dev/null; then
+    KOVA_PROFILE="v051"
+  else
+    KOVA_PROFILE="v050"
+  fi
+fi
+
+SRC_KOVA="${DIR}/kova/src/main.kova"
+if [[ "${KOVA_PROFILE}" == "v051" ]]; then
+  SRC_KOVA="${DIR}/kova/src/main_v051.kova"
+fi
+
 EXEC_BASE="$(resolve_exec_cache_dir)"
-CACHE_DIR="${EXEC_BASE}/t1a-kova-${TAG}-${TRACK}-${NODES}-${SLOTS}-${REQS}"
+CACHE_DIR="${EXEC_BASE}/t1a-kova-${TAG}-${KOVA_PROFILE}-${TRACK}-${NODES}-${SLOTS}-${REQS}"
 WS_STAGE="${CACHE_DIR}/ws"
 COMPILER_CACHE="${CACHE_DIR}/compiler-cache"
 BIN_OUT="${CACHE_DIR}/t1a_kova"
@@ -26,9 +42,9 @@ export KEEL_CACHE_DIR="${COMPILER_CACHE}"
 export KEEL_GLOBAL_CACHE_DIR="${COMPILER_CACHE}"
 export KOVA_CACHE_DIR="${COMPILER_CACHE}"
 
-if [[ ! -x "${BIN_OUT}" || "${DIR}/kova/src/main.kova" -nt "${BIN_OUT}" || "${KOVA_EXE}" -nt "${BIN_OUT}" ]]; then
+if [[ ! -x "${BIN_OUT}" || "${SRC_KOVA}" -nt "${BIN_OUT}" || "${KOVA_EXE}" -nt "${BIN_OUT}" ]]; then
   cp "${DIR}/kova/mod.kova" "${WS_STAGE}/mod.kova"
-  cp "${DIR}/kova/src/main.kova" "${WS_STAGE}/src/main.kova"
+  cp "${SRC_KOVA}" "${WS_STAGE}/src/main.kova"
   cat > "${WS_STAGE}/src/bench_cfg.kova" <<EOF
 package main
 

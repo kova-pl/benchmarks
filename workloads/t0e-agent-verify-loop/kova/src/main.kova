@@ -216,7 +216,6 @@ fn execute_verified(frames: i64, safe_tuned: bool) -> Result[i64, i64] {
 @io
 pub fn main() -> i64 {
     let argv = args()
-    defer argv.destroy()
     let frames = if argv.len() >= 2 { parse_i64(argv.index_get(1)) ?? -1 } else { DEFAULT_FRAMES }
     let safe_tuned = if argv.len() >= 3 { argv.index_get(2) == "safe-tuned" } else { false }
     if frames < 1 {
