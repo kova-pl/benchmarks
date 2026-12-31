@@ -362,7 +362,7 @@
     {
       "adapted": true,
       "destination": "workloads/t1d-err-obs-overhead/err_path/main.kova",
-      "destination_sha256": "f7a60f4fd5ec79cf18b29e264dd505cac19a7f4da22c9b9184182a8139f5d751",
+      "destination_sha256": "d7055c88c9f9b1681d655ef3c449f1853caadbd63b6f0df8003294f9c87a4f71",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b12_err_obs_overhead/err_path/main.keel",
       "source_bytes": 2398,
@@ -416,7 +416,7 @@
     {
       "adapted": true,
       "destination": "workloads/t1d-err-obs-overhead/obs_overhead/server.kova",
-      "destination_sha256": "0c7fb7f40075fcdfe23312704e6763cf3292eb5f945eb6f112104f6ba88def96",
+      "destination_sha256": "621f1e24286b3f400d3bd295345433d38b586e80345be91ba2b1ac2188623aba",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b12_err_obs_overhead/obs_overhead/server.keel",
       "source_bytes": 5509,
@@ -524,7 +524,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-c250k-fanout/kova/server.kova",
-      "destination_sha256": "6d1893330140ad7062d82345ca74cd20237abce400ddcba5b0ec872011a6d64e",
+      "destination_sha256": "0eb723bf4262843e13eba89d42709510cc303f09d3e0c624c1b5270d30f1b4d8",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b8_c10k_io/keel/server.keel",
       "source_bytes": 2273,
@@ -533,7 +533,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-c250k-fanout/kova/spawn.kova",
-      "destination_sha256": "4a36ed8a8981a95fd03e35e6d7c077f93e3011d4a1f534ab0edb8bac5d88cf38",
+      "destination_sha256": "2cdd54f9b3bac02dea7fb75361ef86c6910f88e98aaaf56831a90e6bfc066541",
       "retired_in_kov_1423": false,
       "source": "benchmarks/b8_c10k_io/keel/spawn.keel",
       "source_bytes": 2059,
@@ -605,7 +605,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-http-gateway/legacy.kova",
-      "destination_sha256": "a7c82f85812e47b7e562257fc61b65f7de43e70df4049d2c957fe710b5210522",
+      "destination_sha256": "d6d38ca9c92aa1b0e48c3a12fc4248e0c20f75c8dbda7e9abe4e5962b1861123",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/b3_http_api/legacy.keel",
       "source_bytes": 3398,
@@ -641,7 +641,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-http-gateway/native.kova",
-      "destination_sha256": "8ed2b29c71ce27346cbb36d000d8ce6c542c44379bfbf4880addb37fbed1c489",
+      "destination_sha256": "e66c47da2ae291ac0609d312b46b224080dc15f8a5cc4905230bb17334a5a92d",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/b3_http_api/native.keel",
       "source_bytes": 1122,
@@ -713,7 +713,7 @@
     {
       "adapted": true,
       "destination": "workloads/t3-http-gateway/order/order.kova",
-      "destination_sha256": "8349c497c927b9a6c3939fd3a0676ad8d3baec421d30cba3eddfa960948c189b",
+      "destination_sha256": "f1e552d847001e129a3c6f067f954c2bc5ae411e89b6400d70dde6924880406b",
       "retired_in_kov_1423": false,
       "source": "benchmarks/cross_lang/order/order.keel",
       "source_bytes": 2786,

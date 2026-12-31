@@ -84,12 +84,14 @@ def find_kova(explicit: Optional[str]) -> Optional[str]:
 
 
 def detect_kova_profile(compiler: str) -> tuple[str, bool]:
-    """Return (profile, supports_arena_reset) by inspecting sibling std/mem/mem.kova."""
+    """Return (profile, supports_arena_reset) by inspecting sibling std/mem/*.kova."""
     try:
-        mem_kova = Path(compiler).resolve().parent.parent / "std" / "mem" / "mem.kova"
+        std_mem_dir = Path(compiler).resolve().parent.parent / "std" / "mem"
+        mem_kova = std_mem_dir / "mem.kova"
         if mem_kova.is_file():
             text = mem_kova.read_text(encoding="utf-8", errors="ignore")
             is_v051 = "budget: ByteSize" in text
+            has_reset = False
             arena_impl_start = text.find("impl ArenaMgr {")
             if arena_impl_start >= 0:
                 arena_impl_end = text.find("\n}", arena_impl_start)
@@ -97,6 +99,15 @@ def detect_kova_profile(compiler: str) -> tuple[str, bool]:
                 has_reset = "pub fn reset(" in arena_block
             else:
                 has_reset = "pub fn reset(" in text
+            if is_v051 and not has_reset:
+                scope_arena_kova = std_mem_dir / "scope_arena.kova"
+                if scope_arena_kova.is_file():
+                    sa_text = scope_arena_kova.read_text(encoding="utf-8", errors="ignore")
+                    sa_start = sa_text.find("impl ScopeArena {")
+                    if sa_start >= 0:
+                        sa_end = sa_text.find("\n}", sa_start)
+                        sa_block = sa_text[sa_start : sa_end + 2] if sa_end >= 0 else sa_text[sa_start:]
+                        has_reset = "pub fn step[" in sa_block or "pub fn step(" in sa_block
             return ("v051" if is_v051 else "v050", has_reset)
     except OSError:
         pass
@@ -119,9 +130,9 @@ def resolve_kova_source_and_mode(
 
     if arena_mode == "reset" and (profile != "v051" or not has_reset):
         raise RuntimeError(
-            "ArenaMgr.reset() requires a Kova v0.5.1 Wave 1+ toolchain "
-            "(detected stdlib without ArenaMgr.reset(); "
-            "pass --arena-mode recreate or use a v0.5.1 Wave 1 compiler)"
+            "Arena reuse reset mode requires a Kova v0.5.1 Wave 1+ toolchain "
+            "(detected stdlib without ArenaMgr.reset() or ScopeArena.step(); "
+            "pass --arena-mode recreate or use a v0.5.1 Wave 1+ compiler)"
         )
 
     if profile == "v051":

@@ -5,6 +5,7 @@ package main
 import std.bytes.bytesize.{ByteSize}
 import std.fmt.{fmt_i64}
 import std.fs.{OsFs}
+import std.io.{eprintln}
 import std.net.{TcpListener, TcpStream, tcp_connect_loopback, tcp_recv_line, tcp_send_line}
 import std.os.{args}
 import std.sync.atomic.{SyncAtomicBool, SyncAtomicI64, SyncMemoryOrder}
@@ -111,8 +112,20 @@ pub fn main() -> i64 {
         if argv_slice[ai] == "--host" && ai + 1 < argv_slice.len() {
             host = argv_slice[ai + 1] + ""
             ai += 2
-        } else if argv_slice[ai] == "--port" && ai + 1 < argv_slice.len() {
-            port = parse_i64(argv_slice[ai + 1]) ?? 0
+        } else if argv_slice[ai] == "--port" {
+            if ai + 1 >= argv_slice.len() {
+                eprintln("invalid --port: missing value")
+                return 2
+            }
+            let Some(parsed_port) = parse_i64(argv_slice[ai + 1]) else {
+                eprintln("invalid --port: expected integer in 0..65535")
+                return 2
+            }
+            if parsed_port < 0 || parsed_port > 65535 {
+                eprintln("invalid --port: expected integer in 0..65535")
+                return 2
+            }
+            port = parsed_port
             ai += 2
         } else if argv_slice[ai] == "--port-dir" && ai + 1 < argv_slice.len() {
             port_dir = argv_slice[ai + 1] + ""
@@ -151,6 +164,7 @@ pub fn main() -> i64 {
     let wave = TaskScope.new(manager, Deadline.none())
     defer wave.destroy()
 
+    let mut spawn_failed = false
     while true {
         if stopping.load(SyncMemoryOrder.SeqCst) catch { true } { break }
 
@@ -161,15 +175,22 @@ pub fn main() -> i64 {
             break
         }
 
+        let permit = match wave.try_spawn_permit[TcpStream]() {
+            Ok(p) => p,
+            Err(_) => {
+                let mut p = move peer
+                p.close()
+                spawn_failed = true
+                break
+            },
+        }
         let stop_child = stopping.retain()
         let idle_child = idle_count.retain()
-        wave.spawn(move || {
+        permit.spawn_with_permit(move || {
             handle_client(move peer, bound_port, t0, t1, t2, t3, move stop_child, move idle_child)
-        }) catch {
-            break
-        }
+        })
     }
 
     wave.join() catch {}
-    return 0
+    return if spawn_failed { 1 } else { 0 }
 }

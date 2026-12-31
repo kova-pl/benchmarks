@@ -135,6 +135,27 @@ class TestCompareKovaCompilers(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.t1c.resolve_kova_source_and_mode(str(v051_recreate_bin), arena_mode_arg="reset")
 
+            # Fake v0.5.2 layout without ArenaMgr.reset() but with ScopeArena.step()
+            v052_bin = root / "v052" / "bin" / "kova"
+            v052_mem = root / "v052" / "std" / "mem" / "mem.kova"
+            v052_sa = root / "v052" / "std" / "mem" / "scope_arena.kova"
+            v052_bin.parent.mkdir(parents=True)
+            v052_mem.parent.mkdir(parents=True)
+            v052_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            v052_mem.write_text(
+                "impl ArenaMgr {\n    pub fn new(budget: ByteSize) -> ArenaMgr\n}\n",
+                encoding="utf-8",
+            )
+            v052_sa.write_text(
+                "impl ScopeArena {\n    pub fn step[R](mut self, f: fn() -> R) -> R\n}\n",
+                encoding="utf-8",
+            )
+            prof, has_reset = self.t1c.detect_kova_profile(str(v052_bin))
+            self.assertEqual((prof, has_reset), ("v051", True))
+            src, resolved_prof, resolved_mode = self.t1c.resolve_kova_source_and_mode(str(v052_bin))
+            self.assertEqual(src.name, "main_v051_reset.kova")
+            self.assertEqual((resolved_prof, resolved_mode), ("v051", "reset"))
+
             # Fake v0.5.1 Wave 1 layout (exercises impl ArenaMgr positive branch)
             v051_bin = root / "v051" / "bin" / "kova"
             v051_mem = root / "v051" / "std" / "mem" / "mem.kova"
