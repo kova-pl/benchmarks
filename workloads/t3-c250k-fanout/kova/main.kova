@@ -8,9 +8,10 @@ import std.fs.{OsFs}
 import std.io.{eprintln}
 import std.net.{TcpListener, TcpStream, tcp_connect_loopback, tcp_recv_line, tcp_send_line}
 import std.os.{args}
+import std.process.{exit}
 import std.sync.atomic.{SyncAtomicBool, SyncAtomicI64, SyncMemoryOrder}
 import std.sync.broadcast.{Broadcast}
-import std.task.{TaskMgr, TaskScope}
+import std.task.{TaskMgr, TaskScope, monotonic_now_ns}
 import std.text.{byte_len, byte_slice, find_byte_offset, parse_i64, starts_with, trim_ascii}
 import std.time.{Deadline}
 
@@ -43,7 +44,9 @@ fn handle_client(
     let mut conn = move stream
     defer conn.close()
     while true {
+        if stopping.load(SyncMemoryOrder.SeqCst) catch { true } { return }
         let raw = tcp_recv_line(conn, ByteSize.b(256)) catch { return }
+        if stopping.load(SyncMemoryOrder.SeqCst) catch { true } { return }
         let line = trim_ascii(raw)
         if byte_len(line) == 0 { continue }
 
@@ -191,6 +194,20 @@ pub fn main() -> i64 {
         })
     }
 
+    if spawn_failed {
+        let _ = stopping.store(true, SyncMemoryOrder.SeqCst)
+        listener.close()
+        t0.close()
+        t1.close()
+        t2.close()
+        t3.close()
+        wave.cancel()
+        if !manager.join(Deadline.at_ns(monotonic_now_ns() + 1000000000)) {
+            exit(1)
+        }
+        wave.join() catch {}
+        return 1
+    }
     wave.join() catch {}
-    return if spawn_failed { 1 } else { 0 }
+    return 0
 }
