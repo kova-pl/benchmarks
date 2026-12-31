@@ -176,10 +176,10 @@ fn run_monomorphized(iters: i64) -> i64 {
 fn run_open_dyn(table: Vec[dyn Step], schedule: Vec[i64], iters: i64) -> i64 {
     let mut acc = INIT_ACC
     let mut i: i64 = 0
+    let engines = table.as_slice()
     while i < iters {
         let slot = schedule.index_get(i & TABLE_MASK)
-        let engine = table.index_get(slot)
-        acc = invoke_dyn(engine, acc, i)
+        acc = invoke_dyn(engines[slot], acc, i)
         i += 1
     }
     return acc
@@ -287,7 +287,7 @@ fn try_inner(acc: i64, i: i64, threshold: i64) -> Result[i64, StepErr] {
 
 @no_suspend
 fn try_outer(acc: i64, i: i64, threshold: i64) -> Result[i64, StepErr] {
-    let v = try try_inner(acc, i, threshold)
+    let v = try_inner(acc, i, threshold)?
     return Ok(((v ^ 85) + 7) & MASK30)
 }
 
@@ -335,19 +335,17 @@ fn fmt_fixed4(num: i64, den: i64) -> String {
 @io
 pub fn main() -> i64 {
     let argv = args()
-    defer argv.destroy()
-    let iters = if argv.len() >= 2 { parse_i64(argv.index_get(1)) ?? -1 } else { 2000000 }
-    let safe_tuned = if argv.len() >= 3 { argv.index_get(2) == "safe-tuned" } else { false }
+    let argv_slice = argv.as_slice()
+    let iters = if argv_slice.len() >= 2 { parse_i64(argv_slice[1]) ?? -1 } else { 2000000 }
+    let safe_tuned = if argv_slice.len() >= 3 { argv_slice[2] == "safe-tuned" } else { false }
     if iters < 4 {
         return 2
     }
 
     let t_total_0 = monotonic_now_ns()
 
-    let pred = Vec[i64].with_capacity(TABLE_LEN)
-    defer pred.destroy()
-    let shuf = Vec[i64].with_capacity(TABLE_LEN)
-    defer shuf.destroy()
+    let mut pred = Vec[i64].with_capacity(TABLE_LEN)
+    let mut shuf = Vec[i64].with_capacity(TABLE_LEN)
     let mut k: i64 = 0
     while k < TABLE_LEN {
         pred.push(k & 3)
@@ -365,8 +363,7 @@ pub fn main() -> i64 {
         idx -= 1
     }
 
-    let open_table = Vec[dyn Step].with_capacity(4)
-    defer open_table.destroy()
+    let mut open_table = Vec[dyn Step].with_capacity(4)
     let d0: dyn Step = Engine0 {}
     let d1: dyn Step = Engine1 {}
     let d2: dyn Step = Engine2 {}
@@ -376,8 +373,7 @@ pub fn main() -> i64 {
     open_table.push(d2)
     open_table.push(d3)
 
-    let closed_table = Vec[ClosedEngine].with_capacity(4)
-    defer closed_table.destroy()
+    let mut closed_table = Vec[ClosedEngine].with_capacity(4)
     closed_table.push(ClosedEngine.V0)
     closed_table.push(ClosedEngine.V1)
     closed_table.push(ClosedEngine.V2)

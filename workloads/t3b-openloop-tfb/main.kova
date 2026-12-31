@@ -9,7 +9,8 @@ import std.task.{TaskMgr}
 fn exchange(conn: HttpKeepAliveConn) -> bool {
     let next = conn.next_request() catch { return false }
     let request = next ?? { return false }
-    conn.respond(response(request), true) catch { return false }
+    let mut reply = response(request)
+    conn.respond(mut reply, true) catch { return false }
     return true
 }
 

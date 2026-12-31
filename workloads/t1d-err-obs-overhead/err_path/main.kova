@@ -27,12 +27,12 @@ fn leaf(index: i64, fail: bool) -> Result[i64, ErrCode] {
 }
 
 fn middle(index: i64, fail: bool) -> Result[i64, ErrCode] {
-    let value = try leaf(index, fail)
+    let value = leaf(index, fail)?
     return Ok(value)
 }
 
 fn root(index: i64, fail: bool) -> Result[i64, ErrCode] {
-    let value = try middle(index, fail)
+    let value = middle(index, fail)?
     return Ok(value)
 }
 
@@ -77,11 +77,9 @@ fn main() -> i64 {
     })
     let manager = ServiceErrMgr.create()
     defer manager.destroy()
-    // The typed Result chain is propagated across three native frames inside
-    // the production error-manager boundary. Expected failures do not trap.
-    with (err: manager) {
-        result.set(hot_loop(calls, rate))
-    }
+    // The typed Result chain is propagated across three native frames.
+    // Expected failures return Err values and do not trap.
+    result.set(hot_loop(calls, rate))
 
     let stats = result.get()
     println("calls=" + fmt_i64(calls) +

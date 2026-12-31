@@ -2,20 +2,22 @@
 
 package main
 
-import std.collections.{Vec}
+import std.bytes.bytesize.{ByteSize}
 import std.fmt.{fmt_i64}
 import std.fs.{OsFs}
 import std.http.{
     HttpKeepAliveConn, HttpRequest, HttpResponse, HttpServer, ServerShutdown, header_value,
 }
 import std.mem.{ArenaMgr}
-import std.obs.{LogFields, LogLevel, Logger, Span}
-import std.os.{args, env_get}
-import std.sync.{Semaphore}
+import std.os.{args}
+import std.process.{env_get}
+import std.sync.atomic.{SyncAtomicI64, SyncMemoryOrder}
+import std.sync.{Channel}
 import std.task.{TaskMgr, TaskScope, monotonic_now_ns}
 import std.text.{
     byte_at, byte_len, byte_slice, find_byte_offset, parse_i64, starts_with, trim_ascii,
 }
+import std.time.{Deadline}
 
 const MASK30: i64 = 1073741823
 const HMAC_SECRET: String = "kova-gw-hmac-key-2026"
@@ -166,26 +168,21 @@ fn handle_h2_frame(body_raw: String) -> HttpResponse {
 }
 
 fn record_obs_span(
-    logger: Logger,
     route: String,
     status: i64,
     elapsed_ns: i64,
-    obs_lock: Semaphore,
-    obs_ring: Vec[String],
-    obs_counters: Vec[i64],
+    obs_seq: SyncAtomicI64,
+    obs_latency_ns: SyncAtomicI64,
+    obs_ring: Channel[String],
 ) -> void {
-    obs_lock.acquire()
-    defer obs_lock.release()
-    let seq = obs_counters[0] + 1
-    let _ = obs_counters.set(0, seq)
-    let _ = obs_counters.set(1, obs_counters[1] + elapsed_ns)
-    let fields = LogFields.empty()
-        .str("route", route)
-        .int("status", status)
-        .int("latency_ns", elapsed_ns)
-        .int("seq", seq)
-    let line = logger.info_line("gw_request", fields)
-    let _ = obs_ring.set(seq & 1023, line)
+    let seq = (obs_seq.fetch_add(1, SyncMemoryOrder.SeqCst) catch { 0 }) + 1
+    let _ = obs_latency_ns.fetch_add(elapsed_ns, SyncMemoryOrder.SeqCst)
+    let line = "{\"level\":\"info\",\"msg\":\"gw_request\",\"route\":\"" + route +
+        "\",\"status\":" + fmt_i64(status) +
+        ",\"latency_ns\":" + fmt_i64(elapsed_ns) +
+        ",\"seq\":" + fmt_i64(seq) + "}"
+    if obs_ring.try_recv().is_some() {}
+    let _ = obs_ring.send(line)
 }
 
 @io
@@ -195,16 +192,15 @@ fn serve_connection(
     obs_enabled: bool,
     obs_mode: String,
     expected_mac: i64,
-    obs_lock: Semaphore,
-    obs_ring: Vec[String],
-    obs_counters: Vec[i64],
+    obs_seq: SyncAtomicI64,
+    obs_latency_ns: SyncAtomicI64,
+    obs_ring: Channel[String],
 ) -> void {
     defer conn.close()
-    let logger = Logger.create(LogLevel.Info)
     while true {
         let readable = conn.wait_readable() catch { return }
         if !readable { return }
-        let arena = ArenaMgr.create(131072)
+        let arena = ArenaMgr.create(ByteSize.b(131072))
         defer arena.destroy()
         let mut keep = true
         with (mem: arena) {
@@ -223,19 +219,14 @@ fn serve_connection(
             if req.method == "GET" && req.path == "/healthz" {
                 resp = HttpResponse.ok_json("{\"ok\":true,\"obs\":\"" + obs_mode + "\"}")
             } else if req.method == "GET" && req.path == "/obs/stats" {
-                obs_lock.acquire()
-                let sp = obs_counters[0]
-                obs_lock.release()
+                let sp = obs_seq.load(SyncMemoryOrder.SeqCst) catch { 0 }
                 resp = HttpResponse.ok_json("{\"obs\":\"" + obs_mode + "\",\"spans\":" + fmt_i64(sp) + "}")
             } else if req.method == "POST" && req.path == "/admin/shutdown" {
                 resp = HttpResponse.ok_json("{\"shutdown\":true}")
                 do_shutdown = true
                 keep = false
             } else {
-                let mut span_opt: Option[Span] = None
-                if obs_enabled {
-                    span_opt = Some(Span.start(req.path, "4bf92f3577b34da6", "00f067aa0ba902b7"))
-                }
+                let span_started = if obs_enabled { monotonic_now_ns() } else { 0 }
 
                 if !verify_bearer_auth(req.headers, expected_mac) {
                     resp = HttpResponse.unauthorized("{\"error\":\"unauthorized\"}")
@@ -245,15 +236,15 @@ fn serve_connection(
                     resp = handle_h2_frame(req.body_text() catch { "" })
                 }
 
-                if let Some(sp) = span_opt {
-                    let elapsed = sp.finish()
-                    record_obs_span(logger, req.path, resp.status, elapsed, obs_lock, obs_ring, obs_counters)
+                if obs_enabled {
+                    let elapsed = monotonic_now_ns() - span_started
+                    record_obs_span(req.path, resp.status, elapsed, obs_seq, obs_latency_ns, obs_ring)
                 }
             }
 
-            conn.respond(resp, keep) catch { keep = false }
+            conn.respond(mut resp, keep) catch { keep = false }
             if do_shutdown {
-                shutdown.signal(monotonic_now_ns() + 100000000)
+                shutdown.signal(Deadline.at_ns(monotonic_now_ns() + 100000000))
             }
         }
         if !keep { return }
@@ -269,19 +260,20 @@ pub fn main() -> i64 {
 
     if let Some(v) = env_get("BENCH_T3_OBS_MODE") { obs_mode = v }
     let argv = args()
+    let argv_slice = argv.as_slice()
     let mut ai: i64 = 1
-    while ai < argv.len() {
-        if argv[ai] == "--host" && ai + 1 < argv.len() {
-            host = argv[ai + 1]
+    while ai < argv_slice.len() {
+        if argv_slice[ai] == "--host" && ai + 1 < argv_slice.len() {
+            host = argv_slice[ai + 1] + ""
             ai += 2
-        } else if argv[ai] == "--port" && ai + 1 < argv.len() {
-            port = parse_i64(argv[ai + 1]) ?? 0
+        } else if argv_slice[ai] == "--port" && ai + 1 < argv_slice.len() {
+            port = parse_i64(argv_slice[ai + 1]) ?? 0
             ai += 2
-        } else if argv[ai] == "--obs" && ai + 1 < argv.len() {
-            obs_mode = argv[ai + 1]
+        } else if argv_slice[ai] == "--obs" && ai + 1 < argv_slice.len() {
+            obs_mode = argv_slice[ai + 1] + ""
             ai += 2
-        } else if argv[ai] == "--port-dir" && ai + 1 < argv.len() {
-            port_dir = argv[ai + 1]
+        } else if argv_slice[ai] == "--port-dir" && ai + 1 < argv_slice.len() {
+            port_dir = argv_slice[ai + 1] + ""
             ai += 2
         } else {
             ai += 1
@@ -291,24 +283,17 @@ pub fn main() -> i64 {
     let obs_enabled = obs_mode == "prod-standard"
     let expected_mac = keyed_hmac_fnv32(HMAC_SECRET, VALID_TOKEN)
 
-    let mut server = HttpServer.bind(host, port) catch { return 1 }
+    let mut server = HttpServer.bind(host, builtin.truncate[u16](port)) catch { return 1 }
     defer server.close()
     let shutdown = ServerShutdown.create() catch { return 1 }
     defer shutdown.close()
 
-    let obs_lock = Semaphore.new(1)
-    defer obs_lock.destroy()
-    let obs_ring = Vec[String].with_capacity(1024)
-    let mut ri: i64 = 0
-    while ri < 1024 {
-        obs_ring.push("")
-        ri += 1
-    }
-    let obs_counters = Vec[i64].with_capacity(2)
-    obs_counters.push(0)
-    obs_counters.push(0)
+    let obs_seq = SyncAtomicI64.new(0)
+    let obs_latency_ns = SyncAtomicI64.new(0)
+    let obs_ring = Channel[String].create(1024)
+    defer obs_ring.destroy()
 
-    let bound_port = server.port()
+    let bound_port = builtin.to[i64](server.port())
     if byte_len(port_dir) > 0 {
         if let Ok(fs) = OsFs.open(port_dir) {
             fs.write_atomic("ready.port", fmt_i64(bound_port) + "\n") catch {}
@@ -319,17 +304,18 @@ pub fn main() -> i64 {
 
     let manager = TaskMgr.isolated(4, 0)
     defer manager.destroy()
-    let wave = TaskScope.create(manager, 0)
+    let wave = TaskScope.new(manager, Deadline.none())
     defer wave.destroy()
 
     while true {
         let next_peer = server.accept_until(shutdown) catch { break }
         let Some(conn) = next_peer else { break }
-        let mode_copy = obs_mode
+        let mode_copy = obs_mode + ""
+        let seq_child = obs_seq.retain()
+        let lat_child = obs_latency_ns.retain()
         wave.spawn(move || {
-            serve_connection(conn, shutdown, obs_enabled, mode_copy, expected_mac, obs_lock, obs_ring, obs_counters)
+            serve_connection(conn, shutdown, obs_enabled, mode_copy, expected_mac, move seq_child, move lat_child, obs_ring)
         }) catch {
-            conn.close()
             break
         }
     }

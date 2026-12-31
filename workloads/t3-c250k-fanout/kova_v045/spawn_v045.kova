@@ -3,9 +3,10 @@
 package main
 
 import std.fmt.{fmt_i64}
-import std.os.{env_get}
+import std.process.{env_get}
 import std.sync.{Channel, SyncErr}
 import std.task.{TaskMgr, monotonic_now_ns}
+import std.time.{Deadline}
 
 fn worker(index: i64, ready: Channel[i64], release: Channel[i64], output: Channel[i64]) -> void {
     let value = (index * index * 17 + index * 31 + 7) % 1000003
@@ -45,7 +46,7 @@ fn batch(count: i64) -> i64 {
         }
     }
     release.close()
-    if !manager.join(deadline) { return -1 }
+    if !manager.join(Deadline.at_ns(deadline)) { return -1 }
     let mut sum: i64 = 0
     for _ in 0..count {
         let val = output.recv() catch { return -1 }

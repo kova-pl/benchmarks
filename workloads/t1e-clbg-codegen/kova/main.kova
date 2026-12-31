@@ -6,6 +6,7 @@ import std.collections.{Vec}
 import std.process.{current_args}
 import std.task.{monotonic_now_ns}
 
+@derive(BitwiseCopy)
 struct Node {
     left: Option[ScopeRef[Node]],
     right: Option[ScopeRef[Node]],
@@ -208,7 +209,8 @@ fn word(data: []u8, i: i64) -> u64 {
         ((data[i+2] as u64) << 16) | ((data[i+3] as u64) << 24)
 }
 
-fn extension(mut dst: Vec[u8], mut n: i64) -> void {
+fn extension(mut dst: Vec[u8], count: i64) -> void {
+    let mut n = count
     if n < 15 { return }
     n -= 15
     while n >= 255 {
@@ -335,15 +337,16 @@ pub fn main() -> i64 {
     let mut steps: i64 = 5000000
     let mut dim: i64 = 2000
     let mut size: i64 = 4194304
-    if args.len() != 1 {
-        if args.len() != 3 || args.index_get(1) != "--scale" { return 2 }
-        if args.index_get(2) == "small" {
+    let arg_items = args.as_slice()
+    if arg_items.len() != 1 {
+        if arg_items.len() != 3 || arg_items[1] != "--scale" { return 2 }
+        if arg_items[2] == "small" {
             depth = 12
             n = 9
             steps = 100000
             dim = 250
             size = 262144
-        } else if args.index_get(2) != "default" { return 2 }
+        } else if arg_items[2] != "default" { return 2 }
     }
     let a = monotonic_now_ns()
     let t = trees(depth) catch _ { return 3 }

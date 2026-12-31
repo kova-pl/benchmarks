@@ -1,8 +1,10 @@
 import std.fmt.{fmt_i64, fmt_u64}
-import std.os.{args, env_get}
+import std.process.{env_get}
+import std.os.{args}
 import std.sync.{Channel, Completion, SyncErr}
 import std.task.{TaskMgr, TaskScope, monotonic_now_ns}
 import std.text.{parse_i64}
+import std.time.{Deadline}
 
 extern "C" fn fflush(stream: i64) -> i32
 extern "C" fn getchar() -> i32
@@ -42,11 +44,11 @@ fn fan_out(tasks: i64) -> Checksum {
     let start = Completion.create()
     defer start.destroy()
     // The scalar channel carries all 64 bits through its i64 ABI.
-    let results = Channel.create(tasks)
+    let results = Channel[i64].create(tasks)
     defer results.destroy()
     let manager = TaskMgr.isolated(4, 0)
     defer manager.destroy()
-    let wave = TaskScope.create(manager, 0)
+    let wave = TaskScope.new(manager, Deadline.none())
     defer wave.destroy()
 
     for id in 0..tasks {
@@ -68,7 +70,7 @@ fn fan_out(tasks: i64) -> Checksum {
     return total
 }
 
-fn produce(messages: Channel, id: i64, stride: i64, count: i64) -> void {
+fn produce(messages: Channel[i64], id: i64, stride: i64, count: i64) -> void {
     let mut item = id
     while item < count {
         let value = mix(builtin.bitcast[u64](item))
@@ -77,7 +79,7 @@ fn produce(messages: Channel, id: i64, stride: i64, count: i64) -> void {
     }
 }
 
-fn consume(messages: Channel, reports: Channel[Checksum]) -> void {
+fn consume(messages: Channel[i64], reports: Channel[Checksum]) -> void {
     let mut total = Checksum.empty()
     while true {
         match messages.recv() {
@@ -92,15 +94,15 @@ fn consume(messages: Channel, reports: Channel[Checksum]) -> void {
 }
 
 fn pipeline(count: i64, producers: i64, consumers: i64, capacity: i64) -> Checksum {
-    let messages = Channel.create(capacity)
+    let messages = Channel[i64].create(capacity)
     defer messages.destroy()
     let reports = Channel[Checksum].create(consumers)
     defer reports.destroy()
     let manager = TaskMgr.isolated(4, 0)
     defer manager.destroy()
-    let writers = TaskScope.create(manager, 0)
+    let writers = TaskScope.new(manager, Deadline.none())
     defer writers.destroy()
-    let readers = TaskScope.create(manager, 0)
+    let readers = TaskScope.new(manager, Deadline.none())
     defer readers.destroy()
 
     for _ in 0..consumers {
@@ -130,15 +132,15 @@ fn number(raw: String, minimum: i64) -> i64 {
 @io
 fn main() -> i64 {
     let argv = args()
-    defer argv.destroy()
-    if argv.len() != 3 && argv.len() != 6 { return 2 }
-    let phase = argv.index_get(1)
-    let count = number(argv.index_get(2), 0)
+    let items = argv.as_slice()
+    if items.len() != 3 && items.len() != 6 { return 2 }
+    let phase = items[1] + ""
+    let count = number(items[2], 0)
     let start = monotonic_now_ns()
-    let total = if phase == "fan-out" && argv.len() == 3 {
+    let total = if phase == "fan-out" && items.len() == 3 {
         fan_out(count)
-    } else if phase == "pipeline" && argv.len() == 6 {
-        pipeline(count, number(argv.index_get(3), 1), number(argv.index_get(4), 1), number(argv.index_get(5), 1))
+    } else if phase == "pipeline" && items.len() == 6 {
+        pipeline(count, number(items[3], 1), number(items[4], 1), number(items[5], 1))
     } else {
         return 2
     }

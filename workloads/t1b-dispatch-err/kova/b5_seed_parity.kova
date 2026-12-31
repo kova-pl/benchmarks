@@ -96,8 +96,8 @@ fn emit(name: String, start: i64, checksum: i64) -> void {
 @io
 fn main() -> i64 {
     let argv = args()
-    defer argv.destroy()
-    let seed: i64 = if argv.len() >= 2 && argv.index_get(1) == "1" { 49 } else { 48 }
+    let argv_slice = argv.as_slice()
+    let seed: i64 = if argv_slice.len() >= 2 && argv_slice[1] == "1" { 49 } else { 48 }
     let n = 5000000
     let salt = if seed % 2 == 0 { 19 } else { 43 }
     let low = Low {}

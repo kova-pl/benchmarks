@@ -18,6 +18,7 @@ import std.fmt.{fmt_i64, fmt_u64}
 import std.io.{eprintln, println}
 import std.json.{JsonBuilder, JsonCursor, JsonDecodeErr}
 import std.mem.{ArenaMgr}
+import std.mem.scope_arena.{ScopeArena}
 import std.os.{args}
 import std.task.{monotonic_now_ns}
 import std.text.{byte_at, byte_len, parse_i64}
@@ -287,12 +288,12 @@ fn fnv_update(state: u64, text: String) -> u64 {
 
 fn arg_value(name: String, fallback: i64) -> i64 {
     let argv = args()
+    let items = argv.as_slice()
     let mut index = 0
-    while index < argv.len() {
-        let Some(value) = argv.get_copy(index) else { break }
-        if value == name {
-            let Some(next) = argv.get_copy(index + 1) else { return fallback }
-            return match parse_i64(next) {
+    while index < items.len() {
+        if items[index] == name {
+            if index + 1 >= items.len() { return fallback }
+            return match parse_i64(items[index + 1]) {
                 Some(parsed) => parsed,
                 None => fallback,
             }
@@ -304,16 +305,68 @@ fn arg_value(name: String, fallback: i64) -> i64 {
 
 fn arg_str(name: String, fallback: String) -> String {
     let argv = args()
+    let items = argv.as_slice()
     let mut index = 0
-    while index < argv.len() {
-        let Some(value) = argv.get_copy(index) else { break }
-        if value == name {
-            let Some(next) = argv.get_copy(index + 1) else { return fallback }
-            return next
+    while index < items.len() {
+        if items[index] == name {
+            if index + 1 >= items.len() { return fallback }
+            return items[index + 1] + ""
         }
         index += 1
     }
     return fallback
+}
+
+struct LineOutcome {
+    ok: bool,
+    matched: i64,
+    output_bytes: i64,
+    checksum: u64,
+}
+
+struct RoundOutcome {
+    parse_err: i64,
+    matched: i64,
+    output_bytes: i64,
+    checksum: u64,
+}
+
+fn process_line(line: String, checksum: u64) -> LineOutcome {
+    let record = read_record(line) catch _ {
+        return LineOutcome { ok: false, matched: 0, output_bytes: 0, checksum: checksum }
+    }
+    if include_record(record) {
+        let projected = projection_to_json(project_record(record))
+        let next_sum = fnv_update(fnv_update(checksum, projected), "\n")
+        return LineOutcome {
+            ok: true,
+            matched: 1,
+            output_bytes: byte_len(projected) + 1,
+            checksum: next_sum,
+        }
+    }
+    return LineOutcome { ok: true, matched: 0, output_bytes: 0, checksum: checksum }
+}
+
+fn process_round(lines: []String, records: i64, initial_checksum: u64) -> RoundOutcome {
+    let mut checksum = initial_checksum
+    let mut matched: i64 = 0
+    let mut output_bytes: i64 = 0
+    let mut line_index: i64 = 0
+    while line_index < records {
+        if line_index >= lines.len() {
+            return RoundOutcome { parse_err: 2, matched: matched, output_bytes: output_bytes, checksum: checksum }
+        }
+        let outcome = process_line(lines[line_index], checksum)
+        if !outcome.ok {
+            return RoundOutcome { parse_err: 1, matched: matched, output_bytes: output_bytes, checksum: checksum }
+        }
+        checksum = outcome.checksum
+        output_bytes += outcome.output_bytes
+        matched += outcome.matched
+        line_index += 1
+    }
+    return RoundOutcome { parse_err: 0, matched: matched, output_bytes: output_bytes, checksum: checksum }
 }
 
 fn main() -> i64 {
@@ -355,34 +408,27 @@ fn main() -> i64 {
     let mut output_bytes: i64 = 0
 
     if reuse_arena {
-        let arena = ArenaMgr.new(ByteSize.b(ARENA_BUDGET_BYTES))
-        defer arena.destroy()
+        let mut arena = ScopeArena.new("t1c", ByteSize.b(ARENA_BUDGET_BYTES)) catch {
+            eprintln("arena init failed")
+            return 3
+        }
+        defer arena.drop()
+        let line_slice = lines.as_slice()
         let mut round: i64 = 0
         while round < rounds {
-            let mut parse_err = 0
-            with (mem: arena) {
-                let mut line_index: i64 = 0
-                while line_index < records {
-                    let Some(line) = lines.get_copy(line_index) else { return 3 }
-                    let record = read_record(line) catch error {
-                        parse_err = 1
-                        break
-                    }
-                    if include_record(record) {
-                        let projected = projection_to_json(project_record(record))
-                        checksum = fnv_update(checksum, projected)
-                        checksum = fnv_update(checksum, "\n")
-                        output_bytes += byte_len(projected) + 1
-                        matched += 1
-                    }
-                    line_index += 1
-                }
+            let outcome = arena.step(|| {
+                return process_round(line_slice, records, checksum)
+            })
+            if outcome.parse_err == 2 {
+                return 3
             }
-            arena.reset()
-            if parse_err != 0 {
+            if outcome.parse_err != 0 {
                 eprintln("parse failed")
                 return 3
             }
+            checksum = outcome.checksum
+            output_bytes += outcome.output_bytes
+            matched += outcome.matched
             round += 1
         }
     } else {
@@ -393,18 +439,17 @@ fn main() -> i64 {
             with (mem: arena) {
                 let mut line_index: i64 = 0
                 while line_index < records {
-                    let Some(line) = lines.get_copy(line_index) else { return 3 }
-                    let record = read_record(line) catch error {
+                    if line_index >= lines.len() { return 3 }
+                    let Some(outcome) = lines.view_at(line_index, |line| {
+                        return process_line(line, checksum)
+                    }) else { return 3 }
+                    if !outcome.ok {
                         parse_err = 1
                         break
                     }
-                    if include_record(record) {
-                        let projected = projection_to_json(project_record(record))
-                        checksum = fnv_update(checksum, projected)
-                        checksum = fnv_update(checksum, "\n")
-                        output_bytes += byte_len(projected) + 1
-                        matched += 1
-                    }
+                    checksum = outcome.checksum
+                    output_bytes += outcome.output_bytes
+                    matched += outcome.matched
                     line_index += 1
                 }
             }

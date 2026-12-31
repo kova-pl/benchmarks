@@ -1,12 +1,17 @@
-//! T1-C JSON/text workload — Kova v0.5.0 implementation.
+//! T1-C JSON/text workload — Kova v0.5.1 implementation (`ByteSize` arena budgets, recreate mode).
 //!
 //! Generates 10,000 deterministic NDJSON API records with nested arrays,
 //! escaped quotes, integers, booleans, and strings; parses each line with
 //! std.json, filters and projects typed records, re-serializes canonical NDJSON
 //! with std.json, and hashes the result using FNV-1a 64.
+//!
+//! Used for Kova v0.5.0+/v0.5.1 toolchains that accept `ByteSize` arena budgets
+//! when running in `--arena-mode recreate` (or when `ArenaMgr.reset()` is not
+//! exposed by the SDK).
 
 package main
 
+import std.bytes.bytesize.{ByteSize}
 import std.collections.{Vec}
 import std.fmt.{fmt_i64, fmt_u64}
 import std.io.{eprintln, println}
@@ -18,6 +23,7 @@ import std.text.{byte_at, byte_len, parse_i64}
 
 const DEFAULT_RECORDS: i64 = 10000
 const DEFAULT_ROUNDS: i64 = 5
+const ARENA_BUDGET_BYTES: u64 = 67108864
 const FNV_OFFSET: u64 = 14695981039346656037
 const FNV_PRIME: u64 = 1099511628211
 const REGION_COUNT: i64 = 4
@@ -114,21 +120,21 @@ fn record_to_json(record: Record) -> String {
 }
 
 fn read_check(cursor: JsonCursor) -> Result[Check, JsonDecodeErr] {
-    try cursor.expect_object_start()
+    cursor.expect_object_start()?
     let mut name: String = ""
     let mut ok: bool = false
     let mut name_set = false
     let mut ok_set = false
     while true {
-        let Some(key) = (try cursor.next_object_field()) else { break }
+        let Some(key) = cursor.next_object_field()? else { break }
         if key == "name" {
-            name = try cursor.read_string()
+            name = cursor.read_string()?
             name_set = true
         } else if key == "ok" {
-            ok = try cursor.read_bool()
+            ok = cursor.read_bool()?
             ok_set = true
         } else {
-            try cursor.skip_value()
+            cursor.skip_value()?
         }
     }
     if !name_set || !ok_set {
@@ -139,7 +145,7 @@ fn read_check(cursor: JsonCursor) -> Result[Check, JsonDecodeErr] {
 
 fn read_record(text: String) -> Result[Record, JsonDecodeErr] {
     let cursor = JsonCursor.create(text)
-    try cursor.expect_object_start()
+    cursor.expect_object_start()?
     let mut id: i64 = 0
     let mut tenant: String = ""
     let mut region: String = ""
@@ -162,26 +168,26 @@ fn read_record(text: String) -> Result[Record, JsonDecodeErr] {
     let mut checked_checks = false
     let mut checked_message = false
     while true {
-        let Some(key) = (try cursor.next_object_field()) else { break }
+        let Some(key) = cursor.next_object_field()? else { break }
         if key == "id" {
-            id = try cursor.read_i64()
+            id = cursor.read_i64()?
             checked_id = true
         } else if key == "tenant" {
-            tenant = try cursor.read_string()
+            tenant = cursor.read_string()?
             checked_tenant = true
         } else if key == "region" {
-            region = try cursor.read_string()
+            region = cursor.read_string()?
             checked_region = true
         } else if key == "amount" {
-            amount = try cursor.read_i64()
+            amount = cursor.read_i64()?
             checked_amount = true
         } else if key == "active" {
-            active = try cursor.read_bool()
+            active = cursor.read_bool()?
             checked_active = true
         } else if key == "tags" {
-            try cursor.expect_array_start()
-            while try cursor.next_array_elem() {
-                let tag = try cursor.read_string()
+            cursor.expect_array_start()?
+            while cursor.next_array_elem()? {
+                let tag = cursor.read_string()?
                 if tag_count == 0 { tag0 = tag }
                 else if tag_count == 1 { tag1 = tag }
                 else if tag_count == 2 { tag2 = tag }
@@ -189,22 +195,22 @@ fn read_record(text: String) -> Result[Record, JsonDecodeErr] {
             }
             checked_tags = true
         } else if key == "checks" {
-            try cursor.expect_array_start()
-            while try cursor.next_array_elem() {
-                let check = try read_check(cursor)
+            cursor.expect_array_start()?
+            while cursor.next_array_elem()? {
+                let check = read_check(cursor)?
                 if check_count == 0 { check0 = check }
                 else if check_count == 1 { check1 = check }
                 check_count += 1
             }
             checked_checks = true
         } else if key == "message" {
-            message = try cursor.read_string()
+            message = cursor.read_string()?
             checked_message = true
         } else {
-            try cursor.skip_value()
+            cursor.skip_value()?
         }
     }
-    try cursor.expect_eof()
+    cursor.expect_eof()?
     if !checked_id || !checked_tenant || !checked_region || !checked_amount ||
         !checked_active || !checked_tags || !checked_checks || !checked_message {
         return Err(JsonDecodeErr.MissingField)
@@ -280,19 +286,57 @@ fn fnv_update(state: u64, text: String) -> u64 {
 
 fn arg_value(name: String, fallback: i64) -> i64 {
     let argv = args()
+    let items = argv.as_slice()
     let mut index = 0
-    while index < argv.len() {
-        let Some(value) = argv.get(index) else { break }
-        if value == name {
-            let Some(next) = argv.get(index + 1) else { return fallback }
-            return match parse_i64(next) {
-                Some(value) => value,
+    while index < items.len() {
+        if items[index] == name {
+            if index + 1 >= items.len() { return fallback }
+            return match parse_i64(items[index + 1]) {
+                Some(parsed) => parsed,
                 None => fallback,
             }
         }
         index += 1
     }
     return fallback
+}
+
+fn arg_str(name: String, fallback: String) -> String {
+    let argv = args()
+    let items = argv.as_slice()
+    let mut index = 0
+    while index < items.len() {
+        if items[index] == name {
+            if index + 1 >= items.len() { return fallback }
+            return items[index + 1] + ""
+        }
+        index += 1
+    }
+    return fallback
+}
+
+struct LineOutcome {
+    ok: bool,
+    matched: i64,
+    output_bytes: i64,
+    checksum: u64,
+}
+
+fn process_line(line: String, checksum: u64) -> LineOutcome {
+    let record = read_record(line) catch _ {
+        return LineOutcome { ok: false, matched: 0, output_bytes: 0, checksum: checksum }
+    }
+    if include_record(record) {
+        let projected = projection_to_json(project_record(record))
+        let next_sum = fnv_update(fnv_update(checksum, projected), "\n")
+        return LineOutcome {
+            ok: true,
+            matched: 1,
+            output_bytes: byte_len(projected) + 1,
+            checksum: next_sum,
+        }
+    }
+    return LineOutcome { ok: true, matched: 0, output_bytes: 0, checksum: checksum }
 }
 
 fn main() -> i64 {
@@ -307,8 +351,13 @@ fn main() -> i64 {
 
     let records = arg_value("--records", DEFAULT_RECORDS)
     let rounds = arg_value("--rounds", DEFAULT_ROUNDS)
+    let arena_mode = arg_str("--arena-mode", "recreate")
     if records < 1 || rounds < 1 {
         eprintln("--records and --rounds must be >= 1")
+        return 2
+    }
+    if arena_mode != "recreate" {
+        eprintln("main_v051.kova only supports --arena-mode recreate")
         return 2
     }
 
@@ -326,25 +375,25 @@ fn main() -> i64 {
     let mut checksum = FNV_OFFSET
     let mut matched: i64 = 0
     let mut output_bytes: i64 = 0
+
     let mut round: i64 = 0
     while round < rounds {
-        let arena = ArenaMgr.create(67108864)
+        let arena = ArenaMgr.new(ByteSize.b(ARENA_BUDGET_BYTES))
         let mut parse_err = 0
         with (mem: arena) {
             let mut line_index: i64 = 0
             while line_index < records {
-                let Some(line) = lines.get(line_index) else { return 3 }
-                let record = read_record(line) catch error {
+                if line_index >= lines.len() { return 3 }
+                let Some(outcome) = lines.view_at(line_index, |line| {
+                    return process_line(line, checksum)
+                }) else { return 3 }
+                if !outcome.ok {
                     parse_err = 1
                     break
                 }
-                if include_record(record) {
-                    let projected = projection_to_json(project_record(record))
-                    checksum = fnv_update(checksum, projected)
-                    checksum = fnv_update(checksum, "\n")
-                    output_bytes += byte_len(projected) + 1
-                    matched += 1
-                }
+                checksum = outcome.checksum
+                output_bytes += outcome.output_bytes
+                matched += outcome.matched
                 line_index += 1
             }
         }
@@ -355,14 +404,15 @@ fn main() -> i64 {
         }
         round += 1
     }
+
     let wall_ns = monotonic_now_ns() - started
-    let wall_ms = wall_ns / 1000000
     println("METRICS {\"matched\":" + fmt_i64(matched) +
         ",\"records\":" + fmt_i64(records) +
         ",\"rounds\":" + fmt_i64(rounds) +
         ",\"input_bytes\":" + fmt_i64(input_bytes) +
         ",\"output_bytes\":" + fmt_i64(output_bytes) +
-        ",\"wall_ns\":" + fmt_i64(wall_ns) + "}")
+        ",\"wall_ns\":" + fmt_i64(wall_ns) +
+        ",\"arena_mode\":\"recreate\"}")
     println(fmt_u64(checksum))
     return 0
 }

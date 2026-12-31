@@ -2,12 +2,14 @@
 
 package main
 
+import std.bytes.bytesize.{ByteSize}
 import std.fmt.{fmt_i64}
 import std.http.{HttpKeepAliveConn, HttpRequest, HttpResponse, HttpServer}
 import std.mem.{ArenaMgr}
-import std.os.{env_get}
+import std.process.{env_get}
 import std.task.{TaskMgr, TaskScope}
 import std.text.{byte_at, byte_len, byte_slice, parse_i64, starts_with}
+import std.time.{Deadline}
 
 pub struct Order {
     pub id: i64,
@@ -86,12 +88,13 @@ pub fn workers() -> i64 {
 fn exchange(conn: HttpKeepAliveConn) -> bool {
     let readable = conn.wait_readable() catch { return false }
     if !readable { return false }
-    let arena = ArenaMgr.create(65536)
+    let arena = ArenaMgr.create(ByteSize.b(65536))
     defer arena.destroy()
     with (mem: arena) {
         let next = conn.next_request() catch { return false }
         let request = next ?? { return false }
-        conn.respond(response(request), true) catch { return false }
+        let mut reply = response(request)
+        conn.respond(mut reply, true) catch { return false }
     }
     return true
 }
@@ -108,13 +111,12 @@ pub fn main() -> i64 {
     defer server.close()
     let manager = TaskMgr.isolated(workers(), 0)
     defer manager.destroy()
-    let wave = TaskScope.create(manager, 0)
+    let wave = TaskScope.new(manager, Deadline.none())
     defer wave.destroy()
-    println("ready " + fmt_i64(server.port()))
+    println("ready " + fmt_i64(builtin.to[i64](server.port())))
     while true {
         let conn = server.accept_conn() catch { return 1 }
         wave.spawn(move || { serve(conn) }) catch {
-            conn.close()
             return 1
         }
     }

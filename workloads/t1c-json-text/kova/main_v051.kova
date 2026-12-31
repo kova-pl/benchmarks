@@ -286,12 +286,12 @@ fn fnv_update(state: u64, text: String) -> u64 {
 
 fn arg_value(name: String, fallback: i64) -> i64 {
     let argv = args()
+    let items = argv.as_slice()
     let mut index = 0
-    while index < argv.len() {
-        let Some(value) = argv.get_copy(index) else { break }
-        if value == name {
-            let Some(next) = argv.get_copy(index + 1) else { return fallback }
-            return match parse_i64(next) {
+    while index < items.len() {
+        if items[index] == name {
+            if index + 1 >= items.len() { return fallback }
+            return match parse_i64(items[index + 1]) {
                 Some(parsed) => parsed,
                 None => fallback,
             }
@@ -303,16 +303,40 @@ fn arg_value(name: String, fallback: i64) -> i64 {
 
 fn arg_str(name: String, fallback: String) -> String {
     let argv = args()
+    let items = argv.as_slice()
     let mut index = 0
-    while index < argv.len() {
-        let Some(value) = argv.get_copy(index) else { break }
-        if value == name {
-            let Some(next) = argv.get_copy(index + 1) else { return fallback }
-            return next
+    while index < items.len() {
+        if items[index] == name {
+            if index + 1 >= items.len() { return fallback }
+            return items[index + 1] + ""
         }
         index += 1
     }
     return fallback
+}
+
+struct LineOutcome {
+    ok: bool,
+    matched: i64,
+    output_bytes: i64,
+    checksum: u64,
+}
+
+fn process_line(line: String, checksum: u64) -> LineOutcome {
+    let record = read_record(line) catch _ {
+        return LineOutcome { ok: false, matched: 0, output_bytes: 0, checksum: checksum }
+    }
+    if include_record(record) {
+        let projected = projection_to_json(project_record(record))
+        let next_sum = fnv_update(fnv_update(checksum, projected), "\n")
+        return LineOutcome {
+            ok: true,
+            matched: 1,
+            output_bytes: byte_len(projected) + 1,
+            checksum: next_sum,
+        }
+    }
+    return LineOutcome { ok: true, matched: 0, output_bytes: 0, checksum: checksum }
 }
 
 fn main() -> i64 {
@@ -359,18 +383,17 @@ fn main() -> i64 {
         with (mem: arena) {
             let mut line_index: i64 = 0
             while line_index < records {
-                let Some(line) = lines.get_copy(line_index) else { return 3 }
-                let record = read_record(line) catch error {
+                if line_index >= lines.len() { return 3 }
+                let Some(outcome) = lines.view_at(line_index, |line| {
+                    return process_line(line, checksum)
+                }) else { return 3 }
+                if !outcome.ok {
                     parse_err = 1
                     break
                 }
-                if include_record(record) {
-                    let projected = projection_to_json(project_record(record))
-                    checksum = fnv_update(checksum, projected)
-                    checksum = fnv_update(checksum, "\n")
-                    output_bytes += byte_len(projected) + 1
-                    matched += 1
-                }
+                checksum = outcome.checksum
+                output_bytes += outcome.output_bytes
+                matched += outcome.matched
                 line_index += 1
             }
         }

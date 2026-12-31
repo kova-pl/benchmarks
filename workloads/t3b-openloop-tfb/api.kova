@@ -5,6 +5,7 @@ import std.json.{JsonBuilder}
 import std.fmt.{fmt_i64}
 import std.http.types.{HttpRequest, HttpResponse, HttpStatus}
 import std.os.{cpu_count}
+import std.text.{byte_at, byte_len, byte_slice}
 
 extern "c" fn fflush(stream: i64) -> i32
 extern "c" fn getenv(name: String) -> String
@@ -53,8 +54,9 @@ fn fortunes() -> HttpResponse {
         out.append_str(fmt_i64(id)) catch { return HttpResponse.internal_error("oom") }
         out.append_str("</td><td>") catch { return HttpResponse.internal_error("oom") }
         let mut start = 0
-        for k in 0..msg.len() {
-            let b = msg[k]
+        let msg_len = byte_len(msg)
+        for k in 0..msg_len {
+            let b = byte_at(msg, k)
             let entity = if b == 38 { "&amp;" }
                 else if b == 60 { "&lt;" }
                 else if b == 62 { "&gt;" }
@@ -62,15 +64,15 @@ fn fortunes() -> HttpResponse {
                 else if b == 39 { "&#x27;" }
                 else { continue }
             if start < k {
-                out.append_str(msg[start..k]) catch { return HttpResponse.internal_error("oom") }
+                out.append_str(byte_slice(msg, start, k)) catch { return HttpResponse.internal_error("oom") }
             }
             out.append_str(entity) catch { return HttpResponse.internal_error("oom") }
             start = k + 1
         }
         if start == 0 {
             out.append_str(msg) catch { return HttpResponse.internal_error("oom") }
-        } else if start < msg.len() {
-            out.append_str(msg[start..msg.len()]) catch { return HttpResponse.internal_error("oom") }
+        } else if start < msg_len {
+            out.append_str(byte_slice(msg, start, msg_len)) catch { return HttpResponse.internal_error("oom") }
         }
         out.append_str("</td></tr>") catch { return HttpResponse.internal_error("oom") }
     }
